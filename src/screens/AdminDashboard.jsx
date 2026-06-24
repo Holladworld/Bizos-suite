@@ -8,6 +8,7 @@ import ComplianceSnapshot from '../components/ComplianceSnapshot'
 import LedgerOverlay from '../components/LedgerOverlay'
 import DocumentApproval from '../components/DocumentApproval'
 import Approvals from './Approvals'
+import Billing from './Billing'
 import InvestorPortal from './InvestorPortal'
 import AuditLogs from './AuditLogs'
 import LegalScreen from './LegalScreen'
@@ -65,6 +66,7 @@ export default function AdminDashboard({
   if (tab === 'reports') return <ReportsView currency={currency} />
   if (tab === 'ledger') return <LedgerRoute currency={currency} dateFormat={dateFormat} />
   if (tab === 'brand') return <Brand companyName={companyName} isPublic={isPublic} onTogglePublic={setIsPublic} />
+  if (tab === 'billing') return <Billing currentPlan="growth" onNavigateBilling={() => {}} />
   if (tab === 'discover') return <Discover />
 
   return (

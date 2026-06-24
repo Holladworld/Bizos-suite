@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Building2, DollarSign, Handshake, FileCheck, Check, X, RefreshCw, Eye, ShieldCheck, ShieldX, Clock, Download, Archive, UserCheck, ChevronRight } from 'lucide-react'
 import CompanyDetail from './CompanyDetail'
+import { SkeletonTable } from '../components/Skeleton'
 import {
   platformKpis,
   platformCompanies,
@@ -269,6 +270,13 @@ function GlobalDocQueue() {
   const [assignTarget, setAssignTarget] = useState(null)
   const [rejectTarget, setRejectTarget] = useState(null)
   const [rejectReason, setRejectReason] = useState('')
+  const [loading, setLoading] = useState(false)
+
+  useEffect(() => {
+    setLoading(true)
+    const t = setTimeout(() => setLoading(false), 1000)
+    return () => clearTimeout(t)
+  }, [filter])
 
   const setStatus = (id, status, extra = {}) =>
     setQueue((prev) => prev.map((d) => (d.id === id ? { ...d, status, ...extra } : d)))
@@ -320,6 +328,9 @@ function GlobalDocQueue() {
         ))}
       </div>
 
+      {loading ? (
+        <SkeletonTable rows={5} cols={6} />
+      ) : (
       <div className="surface">
         <div className="grid grid-cols-12 px-6 py-3 border-b border-neutral-200 text-[11px] font-semibold uppercase tracking-[0.1em] text-neutral-500">
           <div className="col-span-3">Company</div>
@@ -382,6 +393,7 @@ function GlobalDocQueue() {
           )}
         </div>
       </div>
+      )}
 
       {/* Assign to Agent modal */}
       {assignTarget && (

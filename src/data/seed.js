@@ -163,30 +163,59 @@ const doc = (id, label, tier, status, critical = false, rejectReason = null) => 
 })
 
 export const governanceDocs = [
-  // Tier 1 — Foundation
+  // Category 1: Corporate & Structure
   doc('incorp', 'Incorporation Documents', 1, 'uploaded'),
   doc('founder-agmt', 'Founder Agreement', 1, 'uploaded', true),
   doc('cap-table', 'Cap Table', 1, 'uploaded'),
   doc('shareholders', 'Shareholders Agreement', 1, 'uploaded'),
   doc('tax-id', 'Dynamic Tax ID (RC Number / EIN / ABN)', 1, 'uploaded'),
-  doc('ip-assign', 'IP Assignment Agreement', 1, 'draft', true),
-  doc('pitch-deck', 'Pitch Deck', 1, 'uploaded'),
-  doc('fin-model', 'Financial Model', 1, 'awaiting'),
-  // Tier 2 — Operational
-  doc('nda', 'NDA (Non-Disclosure Agreement)', 2, 'uploaded'),
-  doc('privacy', 'Privacy Policy', 2, 'uploaded'),
-  doc('tos', 'Terms of Service', 2, 'uploaded'),
-  doc('hr-policies', 'HR Policies', 2, 'missing'),
-  doc('offer-letters', 'Offer Letters', 2, 'uploaded'),
-  doc('emp-contracts', 'Employee Contracts', 2, 'rejected', false, 'Document is incomplete — missing signature page. Please re-upload a signed version.'),
-  doc('trademark', 'Trademark / IP Documents', 2, 'missing'),
-  // Tier 3 — Institutional
-  doc('term-sheet', 'Term Sheet (if funded)', 3, 'missing'),
+  doc('cac-reg', 'CAC / Tax Registration', 1, 'uploaded'),
+  // Category 2: Core Financials
+  doc('pitch-deck', 'Pitch Deck', 2, 'uploaded'),
+  doc('fin-model', 'Financial Model', 2, 'awaiting'),
+  doc('hist-ledgers', 'Historical Ledgers', 2, 'uploaded'),
+  doc('tax-filings', 'Tax Filings', 2, 'missing'),
+  doc('audit-reports', 'Audit Reports', 2, 'missing'),
+  // Category 3: Team & Human Capital
+  doc('emp-contracts', 'Employee Contracts', 3, 'rejected', false, 'Document is incomplete — missing signature page. Please re-upload a signed version.'),
+  doc('offer-letters', 'Offer Letters', 3, 'uploaded'),
+  doc('hr-policies', 'HR Policies', 3, 'missing'),
   doc('esop', 'Employee Stock Option Plan (ESOP)', 3, 'missing'),
-  doc('cofounder-exit', 'Co-founder Exit Clause', 3, 'missing'),
-  doc('abac', 'Anti-Bribery & Anti-Corruption Policy', 3, 'missing'),
-  doc('ehs', 'Environmental, Health & Safety (EHS)', 3, 'pending'),
-  doc('reg-filings', 'Regulatory Filings', 3, 'uploaded'),
+  doc('ip-assign', 'IP Assignment Agreement', 3, 'draft', true),
+  // Category 4: Risk, Compliance & ESG
+  doc('abac', 'Anti-Bribery & Anti-Corruption Policy', 4, 'missing'),
+  doc('data-privacy', 'Data Privacy Policy', 4, 'missing'),
+  doc('ehs', 'Environmental, Health & Safety (EHS)', 4, 'pending'),
+  doc('cofounder-exit', 'Co-founder Exit Clause', 4, 'missing'),
+  doc('reg-filings', 'Regulatory Filings', 4, 'uploaded'),
+  // Category 5: Legal & Protection
+  doc('nda', 'NDA (Non-Disclosure Agreement)', 5, 'uploaded'),
+  doc('privacy', 'Privacy Policy', 5, 'uploaded'),
+  doc('tos', 'Terms of Service', 5, 'uploaded'),
+  doc('trademark', 'Trademark / IP Documents', 5, 'missing'),
+  doc('term-sheet', 'Term Sheet (if funded)', 5, 'missing'),
+]
+
+export const DOC_CATEGORIES = [
+  { id: 1, name: 'Corporate & Structure', icon: 'Building2' },
+  { id: 2, name: 'Core Financials', icon: 'Wallet' },
+  { id: 3, name: 'Team & Human Capital', icon: 'Users' },
+  { id: 4, name: 'Risk, Compliance & ESG', icon: 'ShieldCheck' },
+  { id: 5, name: 'Legal & Protection', icon: 'Scale' },
+]
+
+export const CATEGORY_ACCESS = {
+  seed: [1, 2],
+  growth: [1, 2, 3],
+  enterprise: [1, 2, 3, 4, 5],
+}
+
+export const CATEGORY_BREAKDOWN = [
+  { label: 'Corporate', key: 'corporate', value: 100 },
+  { label: 'Financial', key: 'financial', value: 45 },
+  { label: 'Team', key: 'team', value: 30 },
+  { label: 'Risk', key: 'risk', value: 60 },
+  { label: 'Legal', key: 'legal', value: 80 },
 ]
 
 /* --------------------------- Platform Admin Data --------------------------- */

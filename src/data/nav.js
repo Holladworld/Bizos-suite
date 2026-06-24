@@ -68,6 +68,7 @@ export const COMPANY_NAV = [
       { id: 'preferences', label: 'Preferences', route: 'preferences' },
       { id: 'integrations', label: 'Integrations', route: 'integrations' },
       { id: 'brand', label: 'Brand', route: 'brand' },
+      { id: 'billing', label: 'Billing', route: 'billing' },
     ],
   },
 ]

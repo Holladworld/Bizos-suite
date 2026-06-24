@@ -1,9 +1,30 @@
-import { useState } from 'react'
-import { Building2 } from 'lucide-react'
+import { useState, useEffect } from 'react'
+import { Building2, X, FileText, Scroll, Check } from 'lucide-react'
 import { COUNTRIES, getDefaultCurrency } from '../lib/localization'
+
+const COOKIE_KEY = 'bizosCookieConsent'
+
+const TERMS_TEXT = `Terms of Service\n\n1. Acceptance of Terms\nBy accessing and using Bizos Suite ("the Platform"), you agree to be bound by these Terms of Service. If you do not agree, please discontinue use immediately.\n\n2. Platform Description\nBizos Suite provides enterprise finance governance, compliance document management, and investor portal infrastructure for registered companies. The Platform is not a financial advisor, legal counsel, or investment broker.\n\n3. User Responsibilities\nYou are responsible for the accuracy of all documents uploaded to the Platform. You must maintain truthful financial records and comply with all applicable local and international regulations.\n\n4. Subscription and Billing\nAccess to certain features requires a paid subscription. Subscriptions are billed monthly in your selected currency. Agent service tokens are non-refundable once purchased.\n\n5. Intellectual Property\nAll templates, blueprints, and compliance matrices provided through the Platform remain the intellectual property of Bizos Suite. You receive a limited license to use these materials within your registered company.\n\n6. Limitation of Liability\nBizos Suite shall not be liable for any indirect, incidental, or consequential damages arising from the use of the Platform. All investment decisions made through the Platform are solely at your own risk.\n\n7. Termination\nWe reserve the right to suspend or terminate accounts that violate these Terms or engage in fraudulent activity.`
+
+const PRIVACY_TEXT = `Privacy Policy\n\n1. Data Collection\nBizos Suite collects company information, founder identity data, financial records, and compliance documents necessary for platform operation. We do not sell your data to third parties.\n\n2. Data Storage and Security\nAll data is encrypted at rest and in transit. Documents are stored in isolated tenant containers with row-level security policies. Access is logged through our audit trail system.\n\n3. Data Usage\nYour data is used to provide governance tools, generate compliance reports, and facilitate investor access upon your explicit approval. We use analytical data nodes to ensure institutional compliance integrity.\n\n4. Investor Access\nInvestors may only view your documents through time-limited access tokens that you explicitly generate and approve. You may revoke access at any time.\n\n5. Data Retention\nFinancial records are retained for the duration of your subscription. Upon cancellation, you may export your data for 30 days before it is permanently deleted.\n\n6. Cookie Usage\nWe use essential cookies to maintain session integrity and authentication. Analytical cookies help us improve platform performance and compliance monitoring.\n\n7. Your Rights\nYou may request data export, correction, or deletion at any time. Contact compliance@bizossuite.com for data-related inquiries.`
 
 export default function Login({ onOnboarded }) {
   const [tab, setTab] = useState('signin')
+  const [legalModal, setLegalModal] = useState(null)
+  const [cookieAccepted, setCookieAccepted] = useState(false)
+
+  useEffect(() => {
+    try {
+      setCookieAccepted(localStorage.getItem(COOKIE_KEY) === 'true')
+    } catch {
+      setCookieAccepted(true)
+    }
+  }, [])
+
+  const acceptCookies = () => {
+    try { localStorage.setItem(COOKIE_KEY, 'true') } catch {}
+    setCookieAccepted(true)
+  }
 
   // sign-in fields
   const [email, setEmail] = useState('')
@@ -159,7 +180,52 @@ export default function Login({ onOnboarded }) {
             <>Already registered? <button onClick={() => setTab('signin')} className="link-secondary">Sign in</button></>
           )}
         </p>
+
+        {/* Footer links */}
+        <div className="flex items-center justify-center gap-4 mt-6 pb-4">
+          <button onClick={() => setLegalModal('terms')} className="text-xs text-muted hover:text-brand transition-colors flex items-center gap-1">
+            <Scroll size={12} /> Terms of Service
+          </button>
+          <span className="text-neutral-300">|</span>
+          <button onClick={() => setLegalModal('privacy')} className="text-xs text-muted hover:text-brand transition-colors flex items-center gap-1">
+            <FileText size={12} /> Privacy Policy
+          </button>
+        </div>
       </div>
+
+      {/* Cookie Consent Banner */}
+      {!cookieAccepted && (
+        <div className="fixed bottom-0 left-0 right-0 z-50 bg-surface border-t border-brand px-6 py-4 animate-slide-in">
+          <div className="max-w-[440px] mx-auto flex items-center justify-between gap-4">
+            <p className="text-xs text-muted leading-relaxed">
+              We utilize essential analytical data nodes to ensure institutional compliance integrity.
+            </p>
+            <button onClick={acceptCookies} className="btn-primary text-xs whitespace-nowrap flex items-center gap-1.5">
+              <Check size={13} /> Accept &amp; Proceed
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Legal Modal */}
+      {legalModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
+          <div className="absolute inset-0 bg-ink/40" onClick={() => setLegalModal(null)} aria-hidden />
+          <div className="relative bg-surface border border-neutral-200 w-full max-w-2xl max-h-[80vh] flex flex-col animate-fade-in">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-neutral-200 shrink-0">
+              <h2 className="text-sm font-semibold text-ink flex items-center gap-2">
+                {legalModal === 'terms' ? <><Scroll size={15} /> Terms of Service</> : <><FileText size={15} /> Privacy Policy</>}
+              </h2>
+              <button onClick={() => setLegalModal(null)} className="text-neutral-400 hover:text-ink"><X size={18} /></button>
+            </div>
+            <div className="px-6 py-5 overflow-y-auto">
+              <pre className="text-xs text-neutral-600 leading-relaxed whitespace-pre-wrap font-sans">
+                {legalModal === 'terms' ? TERMS_TEXT : PRIVACY_TEXT}
+              </pre>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

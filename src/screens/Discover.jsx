@@ -1,9 +1,11 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Globe, TrendingUp, ArrowRight, ShieldAlert } from 'lucide-react'
 import { publicCompanies } from '../data/seed'
 import { formatCurrency } from '../lib/format'
 import AccessRequestModal from '../components/AccessRequestModal'
 import InvestorVault from './InvestorVault'
+import { SkeletonCardGrid } from '../components/Skeleton'
+import { useToast } from '../lib/ToastContext'
 
 function readinessColor(score) {
   if (score >= 70) return 'text-emerald-700 bg-emerald-50 border-emerald-300'
@@ -15,6 +17,14 @@ export default function Discover({ onAccessRequest }) {
   const [modalTarget, setModalTarget] = useState(null)
   const [pendingRequests, setPendingRequests] = useState({})
   const [vaultToken, setVaultToken] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const { toast } = useToast()
+
+  useEffect(() => {
+    setLoading(true)
+    const t = setTimeout(() => setLoading(false), 1000)
+    return () => clearTimeout(t)
+  }, [])
 
   const handleRequest = (company) => setModalTarget(company)
 
@@ -22,6 +32,7 @@ export default function Discover({ onAccessRequest }) {
     if (modalTarget) {
       setPendingRequests((prev) => ({ ...prev, [modalTarget.id]: true }))
       onAccessRequest?.({ ...payload, companyId: modalTarget.id, companyName: modalTarget.name })
+      toast(`Access request sent to ${modalTarget.name} founder.`, 'success')
     }
     setModalTarget(null)
   }
@@ -50,6 +61,9 @@ export default function Discover({ onAccessRequest }) {
           </p>
         </div>
 
+        {loading ? (
+          <SkeletonCardGrid count={6} />
+        ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
           {publicCompanies.map((c) => {
             const pending = pendingRequests[c.id]
@@ -83,6 +97,7 @@ export default function Discover({ onAccessRequest }) {
             )
           })}
         </div>
+        )}
 
         <AccessRequestModal
           open={!!modalTarget}

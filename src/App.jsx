@@ -5,6 +5,7 @@ import DashboardShell from './screens/DashboardShell'
 import OnboardingWizard from './components/OnboardingWizard'
 import UpgradeModal from './components/UpgradeModal'
 import { LedgerProvider } from './lib/LedgerContext'
+import { ToastProvider } from './lib/ToastContext'
 import { COMPANY_NAV, STAFF_NAV, PLATFORM_NAV } from './data/nav'
 import { companyName as defaultCompany, adminUser, staffUser } from './data/seed'
 import Discover from './screens/Discover'
@@ -56,6 +57,7 @@ export default function App() {
 
   return (
     <div className="min-h-full flex flex-col">
+      <ToastProvider>
       <DevToggle activeView={view} onToggle={setView} />
       <div className="pt-9 flex-1">
         <LedgerProvider>
@@ -125,6 +127,7 @@ export default function App() {
         onClose={() => setShowUpgrade(false)}
         onUpgrade={handleUpgrade}
       />
+      </ToastProvider>
     </div>
   )
 }

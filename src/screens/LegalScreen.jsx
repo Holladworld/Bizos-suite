@@ -1,54 +1,76 @@
-import { useState } from 'react'
-import { ChevronDown, CheckCircle2, AlertTriangle, Upload, FileText, X, ShieldAlert, Lock, Handshake, Download, Check, Clock, RefreshCw } from 'lucide-react'
-import { governanceDocs } from '../data/seed'
+import { useState, useMemo } from 'react'
+import {
+  ChevronDown, CheckCircle2, AlertTriangle, Upload, FileText, X, ShieldAlert,
+  Lock, Handshake, Download, Check, Clock, RefreshCw, FileEdit, Archive, XCircle,
+  Building2, Wallet, Users, ShieldCheck, Scale, ArrowRight,
+} from 'lucide-react'
+import { governanceDocs, DOC_CATEGORIES, CATEGORY_ACCESS, CATEGORY_BREAKDOWN } from '../data/seed'
 import { getLocalizedLabels } from '../lib/localization'
 import AgentModal from '../components/AgentModal'
+import { useToast } from '../lib/ToastContext'
 
 const STATUS_META = {
-  uploaded: { label: 'Verified', cls: 'border-emerald-300 text-emerald-700 bg-emerald-50', icon: CheckCircle2 },
+  uploaded: { label: 'Uploaded', cls: 'border-amber-300 text-amber-700 bg-amber-50', icon: Upload },
   pending: { label: 'Processing', cls: 'border-amber-300 text-amber-700 bg-amber-50', icon: AlertTriangle },
   missing: { label: 'Missing', cls: 'border-rose-300 text-rose-700 bg-rose-50', icon: AlertTriangle },
-  draft: { label: 'Draft Pending Review', cls: 'border-blue-300 text-blue-700 bg-blue-50', icon: Clock },
+  draft: { label: 'Draft Pending Review', cls: 'border-blue-300 text-blue-700 bg-blue-50', icon: FileEdit },
   awaiting: { label: 'Awaiting Verification', cls: 'border-violet-300 text-violet-700 bg-violet-50', icon: Clock },
   verified: { label: 'Verified', cls: 'border-emerald-300 text-emerald-700 bg-emerald-50', icon: CheckCircle2 },
-  rejected: { label: 'Closed - Rejected', cls: 'border-rose-300 text-rose-700 bg-rose-50', icon: AlertTriangle },
+  rejected: { label: 'Closed - Rejected', cls: 'border-rose-300 text-rose-700 bg-rose-50', icon: XCircle },
+  archived: { label: 'Closed - Archived', cls: 'border-neutral-300 text-neutral-600 bg-neutral-50', icon: Archive },
 }
 
-const TIERS = [
-  { id: 1, name: 'Foundation', subtitle: 'Seed / Pre-Seed Ready' },
-  { id: 2, name: 'Operational Protection', subtitle: 'Growth Ready' },
-  { id: 3, name: 'Institutional Governance', subtitle: 'Series A+ Ready' },
-]
+const CATEGORY_ICONS = { Building2, Wallet, Users, ShieldCheck, Scale }
 
-export default function LegalScreen({ country, companyName, onAgentRequest }) {
+function healthColor(score) {
+  if (score >= 70) return { bar: 'bg-emerald-500', text: 'text-emerald-700', label: 'Venture-Grade' }
+  if (score >= 41) return { bar: 'bg-amber-500', text: 'text-amber-700', label: 'Building' }
+  return { bar: 'bg-rose-500', text: 'text-rose-700', label: 'Early Stage' }
+}
+
+export default function LegalScreen({ country, companyName, onAgentRequest, currentPlan = 'growth', onNavigateBilling }) {
   const [docs, setDocs] = useState(governanceDocs)
-  const [openTiers, setOpenTiers] = useState({ 1: true, 2: true, 3: true })
+  const [openCats, setOpenCats] = useState({ 1: true, 2: true, 3: true, 4: true, 5: true })
   const [agentTarget, setAgentTarget] = useState(null)
+  const [templateModal, setTemplateModal] = useState(null)
+  const { toast } = useToast()
   const regulatoryItems = getLocalizedLabels(country)
 
-  const toggleTier = (id) => setOpenTiers((p) => ({ ...p, [id]: !p[id] }))
+  const accessibleCats = CATEGORY_ACCESS[currentPlan] || [1, 2]
+
+  const toggleCat = (id) => setOpenCats((p) => ({ ...p, [id]: !p[id] }))
 
   const handleUpload = (docId) => {
-    setDocs((prev) =>
-      prev.map((d) =>
-        d.id === docId
-          ? { ...d, status: 'uploaded', fileName: `${d.label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.pdf` }
-          : d,
-      ),
-    )
+    setDocs((prev) => prev.map((d) => (d.id === docId ? { ...d, status: 'uploaded', fileName: `${d.label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.pdf` } : d)))
+    toast(`Document uploaded: ${docs.find((d) => d.id === docId)?.label}`, 'success')
   }
 
   const handleApproveDraft = (docId) => {
     setDocs((prev) => prev.map((d) => (d.id === docId ? { ...d, status: 'awaiting' } : d)))
+    toast('Draft approved and pushed to vault for platform verification.', 'success')
   }
 
   const handleReupload = (docId) => {
     setDocs((prev) => prev.map((d) => (d.id === docId ? { ...d, status: 'pending', rejectReason: null } : d)))
+    toast('Document re-uploaded for review.', 'info')
   }
 
   const handleRemove = (docId) => {
     setDocs((prev) => prev.map((d) => (d.id === docId ? { ...d, status: 'missing', fileName: null } : d)))
   }
+
+  const handleAgentRequest = (payload) => {
+    onAgentRequest?.(payload)
+    toast(`Agent request submitted for: ${payload.docName}`, 'success')
+  }
+
+  // Governance Health Score calculation
+  const healthScore = useMemo(() => {
+    const good = docs.filter((d) => ['uploaded', 'awaiting', 'verified'].includes(d.status)).length
+    return Math.round((good / docs.length) * 100)
+  }, [docs])
+
+  const hc = healthColor(healthScore)
 
   const ipMissing = docs.find((d) => d.id === 'ip-assign')?.status === 'missing'
   const founderMissing = docs.find((d) => d.id === 'founder-agmt')?.status === 'missing'
@@ -60,9 +82,41 @@ export default function LegalScreen({ country, companyName, onAgentRequest }) {
       <div>
         <h1 className="text-2xl font-bold text-ink">Legal & Compliance</h1>
         <p className="text-sm text-muted mt-1">
-          Three-tier governance architecture · Regulatory identifiers ({country || 'Nigeria'})
+          Functional governance architecture · Regulatory identifiers ({country || 'Nigeria'})
         </p>
       </div>
+
+      {/* Governance Health Score */}
+      <section className="surface p-6">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-sm font-semibold text-ink">Governance Health Score</h3>
+          <div className="flex items-center gap-2">
+            <span className={`text-2xl font-bold font-mono ${hc.text}`}>{healthScore}%</span>
+            <span className={`inline-flex items-center px-2 py-0.5 text-[11px] font-semibold border ${hc.text} border-current bg-transparent`}>
+              {hc.label}
+            </span>
+          </div>
+        </div>
+        <div className="w-full h-2.5 bg-neutral-100 mb-5">
+          <div className={`h-full transition-all duration-500 ${hc.bar}`} style={{ width: `${healthScore}%` }} />
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
+          {CATEGORY_BREAKDOWN.map((c) => {
+            const cc = healthColor(c.value)
+            return (
+              <div key={c.key}>
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-neutral-500">{c.label}</span>
+                  <span className={`text-xs font-mono font-semibold ${cc.text}`}>{c.value}%</span>
+                </div>
+                <div className="w-full h-1.5 bg-neutral-100">
+                  <div className={`h-full ${cc.bar}`} style={{ width: `${c.value}%` }} />
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      </section>
 
       {/* Regulatory identifiers */}
       <section>
@@ -73,11 +127,7 @@ export default function LegalScreen({ country, companyName, onAgentRequest }) {
           {regulatoryItems.map((item) => (
             <div key={item.id} className="px-6 py-4 flex items-center justify-between">
               <div className="flex items-center gap-3">
-                {item.status === 'ok' ? (
-                  <CheckCircle2 size={16} className="text-emerald-600" />
-                ) : (
-                  <AlertTriangle size={16} className="text-amber-600" />
-                )}
+                {item.status === 'ok' ? <CheckCircle2 size={16} className="text-emerald-600" /> : <AlertTriangle size={16} className="text-amber-600" />}
                 <span className="text-sm text-ink font-medium">{item.label}</span>
               </div>
               <span className={`font-mono text-xs ${item.status === 'warn' || item.status === 'pending' ? 'text-amber-700' : 'text-neutral-600'}`}>
@@ -113,174 +163,196 @@ export default function LegalScreen({ country, companyName, onAgentRequest }) {
         </div>
       )}
 
-      {/* Three tiers */}
-      {TIERS.map((tier) => {
-        const tierDocs = docs.filter((d) => d.tier === tier.id)
-        const isOpen = openTiers[tier.id]
+      {/* Functional Categories (de-tiered) */}
+      {DOC_CATEGORIES.map((cat) => {
+        const catDocs = docs.filter((d) => d.tier === cat.id)
+        const isOpen = openCats[cat.id]
+        const isLocked = !accessibleCats.includes(cat.id)
+        const CatIcon = CATEGORY_ICONS[cat.icon] || FileText
         return (
-          <section key={tier.id}>
+          <section key={cat.id}>
             <button
-              onClick={() => toggleTier(tier.id)}
+              onClick={() => toggleCat(cat.id)}
               className="w-full flex items-center justify-between pb-3 border-b border-neutral-200"
             >
-              <div className="text-left">
-                <h2 className="text-sm font-semibold text-ink">
-                  Tier {tier.id}: {tier.name}
-                </h2>
-                <p className="text-xs text-muted mt-0.5">{tier.subtitle}</p>
+              <div className="flex items-center gap-3 text-left">
+                <div className="w-8 h-8 border border-neutral-200 bg-neutral-50 flex items-center justify-center">
+                  <CatIcon size={15} className="text-neutral-500" />
+                </div>
+                <div>
+                  <h2 className="text-sm font-semibold text-ink flex items-center gap-2">
+                    {cat.name}
+                    {isLocked && <Lock size={12} className="text-neutral-400" />}
+                  </h2>
+                  <p className="text-xs text-muted mt-0.5">{catDocs.length} documents</p>
+                </div>
               </div>
-              <ChevronDown
-                size={18}
-                className={`text-neutral-400 transition-transform ${isOpen ? 'rotate-180' : ''}`}
-              />
+              <ChevronDown size={18} className={`text-neutral-400 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
             </button>
 
             {isOpen && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-5 animate-fade-in">
-                {tierDocs.map((doc) => {
-                  const meta = STATUS_META[doc.status]
-                  const Icon = meta.icon
-                  return (
-                    <div
-                      key={doc.id}
-                      className={`surface p-5 flex flex-col ${doc.critical && doc.status === 'missing' ? 'border-rose-300' : ''}`}
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex items-start gap-3">
-                          <div className="w-9 h-9 border border-neutral-200 bg-neutral-50 flex items-center justify-center shrink-0">
-                            <FileText size={15} className="text-neutral-400" />
-                          </div>
-                          <div>
-                            <p className="text-sm font-medium text-ink leading-tight flex items-center gap-1.5">
-                              {doc.label}
-                              {doc.critical && (
-                                <span className="text-[9px] font-bold uppercase tracking-wide text-rose-600">
-                                  Critical
-                                </span>
-                              )}
-                            </p>
-                            {doc.fileName ? (
-                              <p className="font-mono text-[11px] text-neutral-500 mt-1 break-all">{doc.fileName}</p>
-                            ) : (
-                              <p className="text-[11px] text-neutral-400 mt-1">No file uploaded</p>
-                            )}
-                          </div>
-                        </div>
-                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold border ${meta.cls}`}>
-                          <Icon size={11} /> {meta.label}
-                        </span>
-                      </div>
-                      <div className="flex gap-2 mt-4 pt-4 border-t border-neutral-200 flex-wrap">
-                        {/* Missing: Upload + Contact Agent */}
-                        {doc.status === 'missing' && (
-                          <>
-                            <button
-                              onClick={() => handleUpload(doc.id)}
-                              className="btn-ghost text-xs flex items-center gap-1.5 flex-1 justify-center"
-                            >
-                              <Upload size={13} /> Upload
-                            </button>
-                            <button
-                              onClick={() => setAgentTarget({ docName: doc.label, companyName: companyName || 'Your Company' })}
-                              className="btn-primary text-xs flex items-center gap-1.5 shrink-0"
-                            >
-                              <Handshake size={13} /> Contact Agent
-                            </button>
-                            {doc.critical && <Lock size={13} className="text-rose-400 self-center" />}
-                          </>
-                        )}
-
-                        {/* Uploaded: Re-upload + Remove */}
-                        {doc.status === 'uploaded' && (
-                          <>
-                            <button
-                              onClick={() => handleUpload(doc.id)}
-                              className="btn-ghost text-xs flex items-center gap-1.5 flex-1 justify-center"
-                            >
-                              <Upload size={13} /> Re-upload
-                            </button>
-                            <button
-                              onClick={() => handleRemove(doc.id)}
-                              className="text-neutral-400 hover:text-rose-600 px-2 transition-colors"
-                              aria-label={`Remove ${doc.label}`}
-                            >
-                              <X size={14} />
-                            </button>
-                          </>
-                        )}
-
-                        {/* Pending: Processing */}
-                        {doc.status === 'pending' && (
-                          <span className="text-xs text-muted flex items-center gap-1.5 py-1">
-                            <Clock size={13} className="text-amber-500" /> Processing upload...
-                          </span>
-                        )}
-
-                        {/* Draft Pending Client Review: Download/Review + Approve & Push to Vault */}
-                        {doc.status === 'draft' && (
-                          <>
-                            <button
-                              onClick={() => handleUpload(doc.id)}
-                              className="btn-secondary text-xs flex items-center gap-1.5 flex-1 justify-center"
-                            >
-                              <Download size={13} /> Review Draft
-                            </button>
-                            <button
-                              onClick={() => handleApproveDraft(doc.id)}
-                              className="btn-primary text-xs flex items-center gap-1.5 flex-1 justify-center"
-                            >
-                              <Check size={13} /> Approve &amp; Push to Vault
-                            </button>
-                          </>
-                        )}
-
-                        {/* Awaiting Platform Verification: badge + expected date */}
-                        {doc.status === 'awaiting' && (
-                          <div className="w-full">
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold border border-violet-300 bg-violet-50 text-violet-700">
-                              <Clock size={11} /> Awaiting Platform Verification
-                            </span>
-                            <p className="text-[11px] text-muted mt-1.5">Expected completion: 2-3 business days</p>
-                          </div>
-                        )}
-
-                        {/* Verified: green badge */}
-                        {doc.status === 'verified' && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold border border-emerald-300 bg-emerald-50 text-emerald-700">
-                            <CheckCircle2 size={11} /> Verified — visible to investors
-                          </span>
-                        )}
-
-                        {/* Closed - Rejected: red badge + reason + re-upload */}
-                        {doc.status === 'rejected' && (
-                          <div className="w-full space-y-2">
-                            <div className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold border border-rose-300 bg-rose-50 text-rose-700">
-                              <AlertTriangle size={11} /> Closed - Rejected
-                            </div>
-                            {doc.rejectReason && <p className="text-[11px] text-rose-600">Reason: {doc.rejectReason}</p>}
-                            <button
-                              onClick={() => handleReupload(doc.id)}
-                              className="btn-ghost text-xs flex items-center gap-1.5"
-                            >
-                              <RefreshCw size={13} /> Re-upload
-                            </button>
-                          </div>
-                        )}
-                      </div>
+              <div className="relative mt-5 animate-fade-in">
+                {isLocked && (
+                  <div className="absolute inset-0 z-10 flex items-center justify-center">
+                    <div className="bg-surface border border-brand px-6 py-5 max-w-md text-center">
+                      <Lock size={20} className="text-brand mx-auto mb-3" />
+                      <p className="text-sm font-semibold text-ink">Premium Governance Upgrade Required</p>
+                      <p className="text-xs text-muted mt-1.5 mb-4">
+                        Upgrade to the Growth or Enterprise Plan to unlock operational risk vectors and templates.
+                      </p>
+                      <button
+                        onClick={() => onNavigateBilling?.()}
+                        className="btn-primary text-xs flex items-center gap-1.5 mx-auto"
+                      >
+                        Upgrade Workspace Plan <ArrowRight size={12} />
+                      </button>
                     </div>
-                  )
-                })}
+                  </div>
+                )}
+                <div className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 ${isLocked ? 'blur-sm pointer-events-none' : ''}`}>
+                  {catDocs.map((doc) => {
+                    const meta = STATUS_META[doc.status] || STATUS_META.missing
+                    const Icon = meta.icon
+                    return (
+                      <div
+                        key={doc.id}
+                        className={`surface p-5 flex flex-col ${doc.critical && doc.status === 'missing' ? 'border-rose-300' : ''}`}
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-start gap-3">
+                            <div className="w-9 h-9 border border-neutral-200 bg-neutral-50 flex items-center justify-center shrink-0">
+                              <FileText size={15} className="text-neutral-400" />
+                            </div>
+                            <div>
+                              <p className="text-sm font-medium text-ink leading-tight flex items-center gap-1.5">
+                                {doc.label}
+                                {doc.critical && <span className="text-[9px] font-bold uppercase tracking-wide text-rose-600">Critical</span>}
+                              </p>
+                              {doc.fileName ? (
+                                <p className="font-mono text-[11px] text-neutral-500 mt-1 break-all">{doc.fileName}</p>
+                              ) : (
+                                <p className="text-[11px] text-neutral-400 mt-1">No file uploaded</p>
+                              )}
+                            </div>
+                          </div>
+                          <span className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold border ${meta.cls}`}>
+                            <Icon size={11} /> {meta.label}
+                          </span>
+                        </div>
+                        <div className="flex gap-2 mt-4 pt-4 border-t border-neutral-200 flex-wrap">
+                          {doc.status === 'missing' && (
+                            <>
+                              <button onClick={() => handleUpload(doc.id)} className="btn-ghost text-xs flex items-center gap-1.5 flex-1 justify-center">
+                                <Upload size={13} /> Upload
+                              </button>
+                              <button
+                                onClick={() => setAgentTarget({ docName: doc.label, companyName: companyName || 'Your Company' })}
+                                className="btn-primary text-xs flex items-center gap-1.5 shrink-0"
+                              >
+                                <Handshake size={13} /> Contact Agent
+                              </button>
+                              <button
+                                onClick={() => setTemplateModal(doc)}
+                                className="w-full text-[11px] text-brand hover:text-brand-dark text-left mt-1"
+                              >
+                                Access Bizos Template
+                              </button>
+                            </>
+                          )}
+                          {doc.status === 'uploaded' && (
+                            <>
+                              <button onClick={() => handleUpload(doc.id)} className="btn-ghost text-xs flex items-center gap-1.5 flex-1 justify-center">
+                                <Upload size={13} /> Re-upload
+                              </button>
+                              <button onClick={() => handleRemove(doc.id)} className="text-neutral-400 hover:text-rose-600 px-2 transition-colors" aria-label={`Remove ${doc.label}`}>
+                                <X size={14} />
+                              </button>
+                            </>
+                          )}
+                          {doc.status === 'pending' && (
+                            <span className="text-xs text-muted flex items-center gap-1.5 py-1">
+                              <Clock size={13} className="text-amber-500" /> Processing upload...
+                            </span>
+                          )}
+                          {doc.status === 'draft' && (
+                            <>
+                              <button onClick={() => handleUpload(doc.id)} className="btn-secondary text-xs flex items-center gap-1.5 flex-1 justify-center">
+                                <Download size={13} /> Review Draft
+                              </button>
+                              <button onClick={() => handleApproveDraft(doc.id)} className="btn-primary text-xs flex items-center gap-1.5 flex-1 justify-center">
+                                <Check size={13} /> Approve &amp; Push to Vault
+                              </button>
+                            </>
+                          )}
+                          {doc.status === 'awaiting' && (
+                            <div className="w-full">
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold border border-violet-300 bg-violet-50 text-violet-700">
+                                <Clock size={11} /> Awaiting Platform Verification
+                              </span>
+                              <p className="text-[11px] text-muted mt-1.5">Expected completion: 2-3 business days</p>
+                            </div>
+                          )}
+                          {doc.status === 'verified' && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold border border-emerald-300 bg-emerald-50 text-emerald-700">
+                              <CheckCircle2 size={11} /> Verified — visible to investors
+                            </span>
+                          )}
+                          {doc.status === 'rejected' && (
+                            <div className="w-full space-y-2">
+                              <div className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold border border-rose-300 bg-rose-50 text-rose-700">
+                                <XCircle size={11} /> Closed - Rejected
+                              </div>
+                              {doc.rejectReason && <p className="text-[11px] text-rose-600">Reason: {doc.rejectReason}</p>}
+                              <button onClick={() => handleReupload(doc.id)} className="btn-ghost text-xs flex items-center gap-1.5">
+                                <RefreshCw size={13} /> Re-upload
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
               </div>
             )}
           </section>
         )
       })}
+
+      {/* Template Lock Modal */}
+      {templateModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
+          <div className="absolute inset-0 bg-ink/40" onClick={() => setTemplateModal(null)} aria-hidden />
+          <div className="relative bg-surface border border-neutral-200 w-full max-w-sm animate-fade-in">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-neutral-200">
+              <h2 className="text-sm font-semibold text-ink">Bizos Template Library</h2>
+              <button onClick={() => setTemplateModal(null)} className="text-neutral-400 hover:text-ink"><X size={18} /></button>
+            </div>
+            <div className="px-6 py-5 space-y-4">
+              <div className="w-10 h-10 bg-brand-soft flex items-center justify-center">
+                <FileText size={18} className="text-brand" />
+              </div>
+              <p className="text-sm font-semibold text-ink">Unlock Institutional Blueprints</p>
+              <p className="text-xs text-muted leading-relaxed">
+                Upgrade your workspace plan to access our verified library of premium enterprise templates, legal frameworks, and compliance matrices.
+              </p>
+              <button
+                onClick={() => { setTemplateModal(null); onNavigateBilling?.() }}
+                className="btn-primary text-xs w-full justify-center flex items-center gap-1.5"
+              >
+                Go to Billing <ArrowRight size={12} />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <AgentModal
         open={!!agentTarget}
         onClose={() => setAgentTarget(null)}
         docName={agentTarget?.docName}
         companyName={agentTarget?.companyName}
-        onSubmit={(payload) => onAgentRequest?.(payload)}
+        onSubmit={handleAgentRequest}
       />
     </div>
   )
