@@ -5,12 +5,13 @@ import { profilesApi, companiesApi } from '../lib/api'
 import { useToast } from '../lib/ToastContext'
 import { supabase } from '../lib/supabase'
 
-const EMPTY_KYC = { fullName: '', idType: '', phone: '', address: '' }
+const EMPTY_KYC = { fullName: '', idType: '', idNumber: '', phone: '', address: '' }
 const EMPTY_BIZ = {
   businessName: '',
   country: 'Nigeria',
   corporateAddress: '',
   industry: INDUSTRIES[0],
+  website: '',
 }
 
 export default function ProfileScreen({ profile, onSave, companyId, userId }) {
@@ -94,6 +95,10 @@ export default function ProfileScreen({ profile, onSave, companyId, userId }) {
               </select>
             </div>
             <div>
+              <label className="label-above">ID Number</label>
+              <input type="text" value={kyc.idNumber} onChange={(e) => setK('idNumber', e.target.value)} className="input-flat font-mono" placeholder="Enter your government ID number" />
+            </div>
+            <div>
               <label className="label-above">Phone Number</label>
               <input type="tel" value={kyc.phone} onChange={(e) => setK('phone', e.target.value)} className="input-flat font-mono" placeholder="+234 800 000 0000" />
             </div>
@@ -128,6 +133,10 @@ export default function ProfileScreen({ profile, onSave, companyId, userId }) {
               <select value={biz.industry} onChange={(e) => setB('industry', e.target.value)} className="input-flat">
                 {INDUSTRIES.map((i) => (<option key={i}>{i}</option>))}
               </select>
+            </div>
+            <div>
+              <label className="label-above">Website URL</label>
+              <input type="text" value={biz.website} onChange={(e) => setB('website', e.target.value)} className="input-flat font-mono" placeholder="https://yourcompany.com" />
             </div>
           </div>
 

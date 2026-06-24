@@ -1,19 +1,79 @@
-import { useState } from 'react'
-import { Image, Palette, Eye, EyeOff, AlertTriangle, Check } from 'lucide-react'
+import { useState, useEffect } from 'react'
+import { Image, Palette, Eye, EyeOff, AlertTriangle, Check, Link as LinkIcon, X } from 'lucide-react'
+import { companiesApi } from '../lib/api'
+import { useToast } from '../lib/ToastContext'
 
-export default function Brand({ companyName, isPublic, onTogglePublic }) {
+function generateSlug(name) {
+  return (name || '')
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+}
+
+export default function Brand({ companyName, isPublic, onTogglePublic, companyId }) {
   const [logo, setLogo] = useState('')
   const [primaryColor, setPrimaryColor] = useState('#5D2A86')
   const [saved, setSaved] = useState(false)
   const [listing, setListing] = useState(isPublic ? 'public' : 'private')
+  const [slug, setSlug] = useState(generateSlug(companyName))
+  const [slugAvailable, setSlugAvailable] = useState(null)
+  const [showVisibilityModal, setShowVisibilityModal] = useState(false)
+  const [pendingListing, setPendingListing] = useState(null)
+  const { toast } = useToast()
+
+  useEffect(() => {
+    setSlug(generateSlug(companyName))
+  }, [companyName])
+
+  useEffect(() => {
+    if (!slug) return
+    let mounted = true
+    const t = setTimeout(async () => {
+      const { data } = await companiesApi.getBySlug(slug)
+      if (!mounted) return
+      setSlugAvailable(!data)
+    }, 500)
+    return () => { mounted = false; clearTimeout(t) }
+  }, [slug])
 
   const handleListingChange = (val) => {
-    setListing(val)
-    onTogglePublic?.(val === 'public')
+    setPendingListing(val)
+    setShowVisibilityModal(true)
   }
 
-  const save = () => {
+  const confirmVisibilityChange = async () => {
+    const val = pendingListing
+    setListing(val)
+    setShowVisibilityModal(false)
+    onTogglePublic?.(val === 'public')
+    if (companyId) {
+      const { error } = await companiesApi.update(companyId, {
+        public_visibility: val === 'public',
+        slug: val === 'public' ? slug : null,
+      })
+      if (error) {
+        toast('Failed to update visibility: ' + error, 'error')
+      } else {
+        toast(val === 'public' ? 'Company is now publicly visible on Discover.' : 'Company is now private.', 'success')
+      }
+    } else {
+      toast(val === 'public' ? 'Company is now publicly visible.' : 'Company is now private.', 'success')
+    }
+  }
+
+  const save = async () => {
+    if (companyId) {
+      const { error } = await companiesApi.update(companyId, {
+        slug: listing === 'public' ? slug : null,
+      })
+      if (error) {
+        toast('Failed to save brand settings: ' + error, 'error')
+        return
+      }
+    }
     setSaved(true)
+    toast('Brand settings saved.', 'success')
     setTimeout(() => setSaved(false), 2200)
   }
 
@@ -53,6 +113,30 @@ export default function Brand({ companyName, isPublic, onTogglePublic }) {
             </div>
           </div>
         </div>
+      </div>
+
+      {/* Public URL Slug */}
+      <div className="surface p-7 max-w-2xl space-y-5">
+        <h3 className="text-sm font-semibold text-ink flex items-center gap-2"><LinkIcon size={15} /> Public Profile URL</h3>
+        <p className="text-xs text-muted">Your public profile slug determines your discoverable URL.</p>
+        <div>
+          <label className="label-above">Profile Slug</label>
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-muted font-mono whitespace-nowrap">bizossuite.com/company/</span>
+            <input
+              type="text"
+              value={slug}
+              onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}
+              className="input-flat font-mono flex-1"
+              placeholder="your-company-slug"
+            />
+          </div>
+          {slug && (
+            <p className={`text-[11px] mt-1.5 ${slugAvailable === false ? 'text-rose-600' : slugAvailable === true ? 'text-emerald-600' : 'text-muted'}`}>
+              {slugAvailable === false ? 'This slug is already taken.' : slugAvailable === true ? 'Slug is available.' : 'Checking availability...'}
+            </p>
+          )}
+        </div>
         <button onClick={save} className="btn-primary">Save Brand Settings</button>
       </div>
 
@@ -87,6 +171,33 @@ export default function Brand({ companyName, isPublic, onTogglePublic }) {
           </div>
         )}
       </div>
+
+      {/* Visibility Confirmation Modal */}
+      {showVisibilityModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
+          <div className="absolute inset-0 bg-ink/40" onClick={() => setShowVisibilityModal(false)} aria-hidden />
+          <div className="relative bg-surface border border-neutral-200 w-full max-w-sm animate-fade-in">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-neutral-200">
+              <h2 className="text-sm font-semibold text-ink">Confirm Visibility Change</h2>
+              <button onClick={() => setShowVisibilityModal(false)} className="text-neutral-400 hover:text-ink"><X size={18} /></button>
+            </div>
+            <div className="px-6 py-5 space-y-4">
+              <div className="flex items-start gap-3">
+                <AlertTriangle size={18} className="text-amber-600 mt-0.5 shrink-0" />
+                <p className="text-xs text-muted leading-relaxed">
+                  {pendingListing === 'public'
+                    ? 'Making your company public will expose your name, industry, country, and governance score to all visitors on the Bizos Discover directory. Sensitive documents remain gated behind access requests. Do you wish to proceed?'
+                    : 'Making your company private will remove it from the public Discover directory. Existing investor tokens will remain active until revoked. Do you wish to proceed?'}
+                </p>
+              </div>
+              <div className="flex gap-3 pt-1">
+                <button onClick={() => setShowVisibilityModal(false)} className="btn-secondary">Cancel</button>
+                <button onClick={confirmVisibilityChange} className="btn-primary">Confirm</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

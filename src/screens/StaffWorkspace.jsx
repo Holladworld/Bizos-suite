@@ -1,9 +1,12 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { CheckCircle2, AlertTriangle, Upload, Lock, Pencil, Trash2, Plus, BookOpen, FileText, ClipboardList } from 'lucide-react'
 import { useLedger } from '../lib/LedgerContext'
 import { categories, docCategories } from '../data/seed'
 import { formatCurrency, formatDate } from '../lib/format'
 import LedgerOverlay from '../components/LedgerOverlay'
+import { documentsApi } from '../lib/api'
+import { useAuth } from '../hooks/useAuth'
+import { useToast } from '../lib/ToastContext'
 
 const TIME_WINDOW_MS = 30 * 60 * 1000
 
@@ -256,13 +259,41 @@ function DocsTab() {
   const { docQueue, addDocument } = useLedger()
   const [category, setCategory] = useState(docCategories[0])
   const [fileName, setFileName] = useState('')
+  const [uploading, setUploading] = useState(false)
+  const fileInputRef = useRef(null)
+  const { user, profile, company } = useAuth()
+  const { toast } = useToast()
 
-  const handleUpload = (e) => {
+  const handleUpload = async (e) => {
     e.preventDefault()
     const name = fileName.trim()
     if (!name) return
-    addDocument({ name, category, uploadedBy: 'Tunde' })
-    setFileName('')
+    if (!company?.id) {
+      addDocument({ name, category, uploadedBy: profile?.full_name || 'Staff' })
+      setFileName('')
+      return
+    }
+    setUploading(true)
+    try {
+      const file = fileInputRef.current?.files?.[0]
+      const { data, error } = await documentsApi.upload(file || new File([], name), {
+        company_id: company.id,
+        label: name,
+        category: 1,
+        uploaded_by: profile?.full_name || 'Staff',
+      })
+      if (error) {
+        toast('Upload failed: ' + error, 'error')
+      } else {
+        addDocument({ name, category, uploadedBy: profile?.full_name || 'Staff' })
+        toast('Document uploaded successfully.', 'success')
+      }
+    } catch (err) {
+      toast('Upload failed: ' + (err.message || 'Unknown error'), 'error')
+    } finally {
+      setUploading(false)
+      setFileName('')
+    }
   }
 
   return (
@@ -280,14 +311,14 @@ function DocsTab() {
             <label className="label-above">File (PDF, DOCX, XLSX)</label>
             <div className="flex gap-3">
               <input
-                type="text"
-                value={fileName}
-                onChange={(e) => setFileName(e.target.value)}
+                type="file"
+                ref={fileInputRef}
+                onChange={(e) => setFileName(e.target.files?.[0]?.name || '')}
                 className="input-flat"
-                placeholder="e.g. tax-clearance-2025.pdf"
+                accept=".pdf,.docx,.xlsx,.png,.jpg"
               />
-              <button type="submit" className="btn-primary text-xs flex items-center gap-1.5 shrink-0">
-                <Upload size={14} /> Upload
+              <button type="submit" className="btn-primary text-xs flex items-center gap-1.5 shrink-0" disabled={uploading}>
+                <Upload size={14} /> {uploading ? 'Uploading...' : 'Upload'}
               </button>
             </div>
           </div>

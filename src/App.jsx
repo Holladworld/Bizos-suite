@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import DevToggle from './components/DevToggle'
 import Login from './screens/Login'
 import DashboardShell from './screens/DashboardShell'
@@ -10,6 +10,7 @@ import { AuthProvider } from './context/AuthContext'
 import { COMPANY_NAV, STAFF_NAV, PLATFORM_NAV } from './data/nav'
 import { companyName as defaultCompany, adminUser, staffUser } from './data/seed'
 import Discover from './screens/Discover'
+import PublicCompanyProfile from './screens/PublicCompanyProfile'
 
 const isProfileComplete = (profile) => {
   if (!profile) return false
@@ -32,6 +33,13 @@ export default function App() {
   const [showUpgrade, setShowUpgrade] = useState(false)
   const [prefs, setPrefs] = useState(DEFAULT_PREFS)
   const [agentRequests, setAgentRequests] = useState([])
+  const [publicSlug, setPublicSlug] = useState(null)
+
+  useEffect(() => {
+    const path = window.location.pathname
+    const match = path.match(/^\/company\/([a-z0-9-]+)/i)
+    if (match) setPublicSlug(match[1])
+  }, [])
 
   const profileComplete = isProfileComplete(profile)
   const country = prefs.country || profile?.business?.country || 'Nigeria'
@@ -107,6 +115,9 @@ export default function App() {
           )}
           {view === 'discover' && (
             <Discover onAccessRequest={handleAgentRequest} />
+          )}
+          {publicSlug && (
+            <PublicCompanyProfile slug={publicSlug} />
           )}
         </LedgerProvider>
       </div>

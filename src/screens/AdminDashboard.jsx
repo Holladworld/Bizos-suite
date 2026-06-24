@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { ArrowRight, Plus, Users, Plus as PlusIcon, Trash2 } from 'lucide-react'
 import KpiCard from '../components/KpiCard'
 import TransactionsTable from '../components/TransactionsTable'
@@ -20,14 +20,11 @@ import { useLedger } from '../lib/LedgerContext'
 import { legalCompliance } from '../data/seed'
 import { TasksTab } from './StaffWorkspace'
 import { formatCurrency } from '../lib/format'
+import { useAuth } from '../hooks/useAuth'
+import { staffApi } from '../lib/api'
 
 const TIMEFRAMES = ['Monthly', 'Quarterly', 'Yearly']
 const SCALE = { Monthly: 1, Quarterly: 3, Yearly: 12 }
-
-const STAFF_SEED = [
-  { id: 's1', name: 'Tunde Adebayo', email: 'tunde@acme.io', role: 'Staff Accountant' },
-  { id: 's2', name: 'Chidi Okafor', email: 'chidi@acme.io', role: 'Compliance Officer' },
-]
 
 export default function AdminDashboard({
   activeTab,
@@ -45,9 +42,12 @@ export default function AdminDashboard({
 }) {
   const tab = activeTab || 'dashboard'
   const [isPublic, setIsPublic] = useState(false)
+  const { user, company: authCompany } = useAuth()
+  const companyId = authCompany?.id
+  const userId = user?.id
 
   if (tab === 'audit-logs') return <AuditLogs />
-  if (tab === 'legal') return <LegalScreen country={country} companyName={companyName} onAgentRequest={onAgentRequest} />
+  if (tab === 'legal') return <LegalScreen country={country} companyName={companyName} onAgentRequest={onAgentRequest} companyId={companyId} currentPlan={authCompany?.subscription_tier || 'growth'} onNavigateBilling={() => onNavigate?.('billing')} />
   if (tab === 'tokens' || tab === 'investor')
     return (
       <InvestorPortal
@@ -56,17 +56,18 @@ export default function AdminDashboard({
         isPremium={isPremium}
         onUpgrade={onUpgrade}
         currency={currency}
+        companyId={companyId}
       />
     )
-  if (tab === 'profile') return <ProfileScreen profile={profile} onSave={onSaveProfile} />
+  if (tab === 'profile') return <ProfileScreen profile={profile} onSave={onSaveProfile} companyId={companyId} userId={userId} />
   if (tab === 'integrations') return <Integrations />
-  if (tab === 'approvals') return <Approvals />
+  if (tab === 'approvals') return <Approvals companyId={companyId} />
   if (tab === 'tasks') return <AdminTasksPanel />
-  if (tab === 'staff') return <StaffManagement />
+  if (tab === 'staff') return <StaffManagement companyId={companyId} />
   if (tab === 'reports') return <ReportsView currency={currency} />
   if (tab === 'ledger') return <LedgerRoute currency={currency} dateFormat={dateFormat} />
-  if (tab === 'brand') return <Brand companyName={companyName} isPublic={isPublic} onTogglePublic={setIsPublic} />
-  if (tab === 'billing') return <Billing currentPlan="growth" onNavigateBilling={() => {}} />
+  if (tab === 'brand') return <Brand companyName={companyName} isPublic={isPublic} onTogglePublic={setIsPublic} companyId={companyId} />
+  if (tab === 'billing') return <Billing currentPlan={authCompany?.subscription_tier || 'growth'} onNavigateBilling={() => {}} companyId={companyId} />
   if (tab === 'discover') return <Discover />
 
   return (
@@ -181,19 +182,37 @@ function ReportsView({ currency }) {
   )
 }
 
-function StaffManagement() {
-  const [staff, setStaff] = useState(STAFF_SEED)
+function StaffManagement({ companyId }) {
+  const [staff, setStaff] = useState([])
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
+  const [loading, setLoading] = useState(true)
 
-  const addStaff = (e) => {
+  useEffect(() => {
+    if (!companyId) { setLoading(false); return }
+    let mounted = true
+    ;(async () => {
+      const { data, error } = await staffApi.list(companyId)
+      if (!mounted) return
+      if (!error && data) setStaff(data)
+      setLoading(false)
+    })()
+    return () => { mounted = false }
+  }, [companyId])
+
+  const addStaff = async (e) => {
     e.preventDefault()
-    if (!name || !email) return
-    setStaff((prev) => [...prev, { id: `s${prev.length + 1}`, name, email, role: 'Staff' }])
+    if (!name || !email || !companyId) return
+    const { data, error } = await staffApi.create({ company_id: companyId, name, email, role: 'staff', permissions: ['read'] })
+    if (error) return
+    setStaff((prev) => [...prev, data])
     setName(''); setEmail('')
   }
 
-  const removeStaff = (id) => setStaff((prev) => prev.filter((s) => s.id !== id))
+  const removeStaff = async (id) => {
+    setStaff((prev) => prev.filter((s) => s.id !== id))
+    await staffApi.remove(id)
+  }
 
   return (
     <div className="p-8 lg:p-10 space-y-8 animate-fade-in">
