@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import {
   ChevronDown, CheckCircle2, AlertTriangle, Upload, FileText, X, ShieldAlert,
   Lock, Handshake, Download, Check, Clock, RefreshCw, FileEdit, Archive, XCircle,
@@ -8,6 +8,8 @@ import { governanceDocs, DOC_CATEGORIES, CATEGORY_ACCESS, CATEGORY_BREAKDOWN } f
 import { getLocalizedLabels } from '../lib/localization'
 import AgentModal from '../components/AgentModal'
 import { useToast } from '../lib/ToastContext'
+import { documentsApi, agentRequestsApi } from '../lib/api'
+import { calculateScore } from '../lib/governanceScore'
 
 const STATUS_META = {
   uploaded: { label: 'Uploaded', cls: 'border-amber-300 text-amber-700 bg-amber-50', icon: Upload },
@@ -28,7 +30,7 @@ function healthColor(score) {
   return { bar: 'bg-rose-500', text: 'text-rose-700', label: 'Early Stage' }
 }
 
-export default function LegalScreen({ country, companyName, onAgentRequest, currentPlan = 'growth', onNavigateBilling }) {
+export default function LegalScreen({ country, companyName, onAgentRequest, currentPlan = 'growth', onNavigateBilling, companyId }) {
   const [docs, setDocs] = useState(governanceDocs)
   const [openCats, setOpenCats] = useState({ 1: true, 2: true, 3: true, 4: true, 5: true })
   const [agentTarget, setAgentTarget] = useState(null)
@@ -36,22 +38,49 @@ export default function LegalScreen({ country, companyName, onAgentRequest, curr
   const { toast } = useToast()
   const regulatoryItems = getLocalizedLabels(country)
 
+  useEffect(() => {
+    if (!companyId) return
+    let mounted = true
+    ;(async () => {
+      const { data, error } = await documentsApi.list(companyId)
+      if (!mounted) return
+      if (!error && data && data.length > 0) {
+        setDocs(data.map((d) => ({
+          id: d.id,
+          label: d.label,
+          tier: d.category,
+          status: d.status,
+          fileName: d.file_name,
+          critical: d.critical,
+          rejectReason: d.reject_reason,
+        })))
+      }
+    })()
+    return () => { mounted = false }
+  }, [companyId])
+
   const accessibleCats = CATEGORY_ACCESS[currentPlan] || [1, 2]
 
   const toggleCat = (id) => setOpenCats((p) => ({ ...p, [id]: !p[id] }))
 
-  const handleUpload = (docId) => {
+  const handleUpload = async (docId) => {
     setDocs((prev) => prev.map((d) => (d.id === docId ? { ...d, status: 'uploaded', fileName: `${d.label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.pdf` } : d)))
+    if (companyId) {
+      const doc = docs.find((d) => d.id === docId)
+      if (doc) await documentsApi.updateStatus(docId, 'uploaded', { file_name: `${doc.label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.pdf` })
+    }
     toast(`Document uploaded: ${docs.find((d) => d.id === docId)?.label}`, 'success')
   }
 
-  const handleApproveDraft = (docId) => {
+  const handleApproveDraft = async (docId) => {
     setDocs((prev) => prev.map((d) => (d.id === docId ? { ...d, status: 'awaiting' } : d)))
+    if (companyId) await documentsApi.updateStatus(docId, 'awaiting')
     toast('Draft approved and pushed to vault for platform verification.', 'success')
   }
 
-  const handleReupload = (docId) => {
+  const handleReupload = async (docId) => {
     setDocs((prev) => prev.map((d) => (d.id === docId ? { ...d, status: 'pending', rejectReason: null } : d)))
+    if (companyId) await documentsApi.updateStatus(docId, 'pending', { reject_reason: null })
     toast('Document re-uploaded for review.', 'info')
   }
 
@@ -59,8 +88,11 @@ export default function LegalScreen({ country, companyName, onAgentRequest, curr
     setDocs((prev) => prev.map((d) => (d.id === docId ? { ...d, status: 'missing', fileName: null } : d)))
   }
 
-  const handleAgentRequest = (payload) => {
+  const handleAgentRequest = async (payload) => {
     onAgentRequest?.(payload)
+    if (companyId) {
+      await agentRequestsApi.create({ company_id: companyId, document_name: payload.docName, status: 'Assigned' })
+    }
     toast(`Agent request submitted for: ${payload.docName}`, 'success')
   }
 

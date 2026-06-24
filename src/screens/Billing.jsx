@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { CreditCard, Coins, FileText, Check, ArrowRight, Receipt } from 'lucide-react'
 import ServiceTokenModal from '../components/ServiceTokenModal'
 import { useToast } from '../lib/ToastContext'
 import { formatCurrency } from '../lib/format'
+import { subscriptionsApi, tokensApi, invoicesApi } from '../lib/api'
 
 const PLANS = [
   {
@@ -45,17 +46,49 @@ const invoiceStatusBadge = (s) => {
   return <span className={`inline-flex items-center px-2 py-0.5 text-[11px] font-semibold border ${map[s] || 'border-neutral-300 text-neutral-600 bg-neutral-50'}`}>{s}</span>
 }
 
-export default function Billing({ currentPlan = 'growth', onNavigateBilling }) {
+export default function Billing({ currentPlan = 'growth', onNavigateBilling, companyId }) {
   const [plan, setPlan] = useState(currentPlan)
   const [tokens, setTokens] = useState(2)
   const [tokenModalOpen, setTokenModalOpen] = useState(false)
+  const [invoices, setInvoices] = useState(INVOICES)
   const { toast } = useToast()
+
+  useEffect(() => {
+    if (!companyId) return
+    let mounted = true
+    ;(async () => {
+      const { data: sub } = await subscriptionsApi.get(companyId)
+      if (!mounted) return
+      if (sub?.plan) setPlan(sub.plan)
+      const { data: wallet } = await tokensApi.getWallet(companyId)
+      if (!mounted) return
+      if (wallet?.available != null) setTokens(wallet.available)
+      const { data: invData } = await invoicesApi.list(companyId)
+      if (!mounted) return
+      if (invData && invData.length > 0) {
+        setInvoices(invData.map((inv) => ({
+          id: inv.invoice_id,
+          service: inv.service_type,
+          amount: inv.amount,
+          date: inv.date,
+          status: inv.status.charAt(0).toUpperCase() + inv.status.slice(1),
+        })))
+      }
+    })()
+    return () => { mounted = false }
+  }, [companyId])
 
   const activePlan = PLANS.find((p) => p.id === plan)
 
-  const handleUpgrade = (newPlan) => {
+  const handleUpgrade = async (newPlan) => {
     setPlan(newPlan)
-    toast(`Workspace upgraded to ${PLANS.find((p) => p.id === newPlan).name}.`, 'success')
+    if (companyId) {
+      const { error } = await subscriptionsApi.createOrUpgrade(companyId, newPlan)
+      if (error) toast('Upgrade failed: ' + error, 'error')
+      else toast(`Workspace upgraded to ${PLANS.find((p) => p.id === newPlan).name}.`, 'success')
+    } else {
+      toast(`Workspace upgraded to ${PLANS.find((p) => p.id === newPlan).name}.`, 'success')
+    }
   }
 
   return (
@@ -183,7 +216,12 @@ export default function Billing({ currentPlan = 'growth', onNavigateBilling }) {
       <ServiceTokenModal
         open={tokenModalOpen}
         onClose={() => setTokenModalOpen(false)}
-        onPurchase={(count) => setTokens((prev) => prev + count)}
+        onPurchase={async (count) => {
+          setTokens((prev) => prev + count)
+          if (companyId) {
+            await tokensApi.purchase(companyId, count, count === 5 ? 60000 : 15000)
+          }
+        }}
       />
     </div>
   )

@@ -1,8 +1,10 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import { Search, Eye, X, Check, Ban, Clock, ShieldCheck } from 'lucide-react'
 import { accessRequests } from '../data/seed'
 import { formatDate } from '../lib/format'
 import DocumentApproval from '../components/DocumentApproval'
+import { accessRequestsApi } from '../lib/api'
+import { useToast } from '../lib/ToastContext'
 
 const statusBadge = (status) => {
   const map = {
@@ -22,10 +24,35 @@ const accountBadge = (status) => {
   return <span className={`inline-flex items-center px-2 py-0.5 text-[11px] font-semibold border ${map[status] || 'border-neutral-300 text-neutral-600 bg-neutral-50'}`}>{status}</span>
 }
 
-export default function Approvals({ accessRequests: propRequests, onApproveAccess, onDenyAccess }) {
+export default function Approvals({ accessRequests: propRequests, onApproveAccess, onDenyAccess, companyId }) {
   const [requests, setRequests] = useState(propRequests || accessRequests)
   const [query, setQuery] = useState('')
   const [profileTarget, setProfileTarget] = useState(null)
+  const { toast } = useToast()
+
+  useEffect(() => {
+    if (!companyId) return
+    let mounted = true
+    ;(async () => {
+      const { data, error } = await accessRequestsApi.list(companyId)
+      if (!mounted) return
+      if (!error && data && data.length > 0) {
+        setRequests(data.map((r) => ({
+          id: r.id,
+          investorName: r.investor_name,
+          fund: r.investor_fund || 'Independent',
+          email: r.investor_email,
+          role: r.investor_role || 'Investor',
+          stageFocus: r.stage_focus || [],
+          checkSize: r.check_size || '—',
+          date: (r.created_at || '').split('T')[0],
+          status: r.status,
+          accountStatus: r.account_status || 'Active',
+        })))
+      }
+    })()
+    return () => { mounted = false }
+  }, [companyId])
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -33,13 +60,19 @@ export default function Approvals({ accessRequests: propRequests, onApproveAcces
     return requests.filter((r) => [r.investorName, r.fund, r.email].join(' ').toLowerCase().includes(q))
   }, [query, requests])
 
-  const handleApprove = (id) => {
+  const handleApprove = async (id) => {
     setRequests((prev) => prev.map((r) => (r.id === id ? { ...r, status: 'Approved' } : r)))
+    const { error } = await accessRequestsApi.approve(id)
+    if (error) toast('Failed to approve: ' + error, 'error')
+    else toast('Access request approved.', 'success')
     onApproveAccess?.(id)
   }
 
-  const handleDeny = (id) => {
+  const handleDeny = async (id) => {
     setRequests((prev) => prev.map((r) => (r.id === id ? { ...r, status: 'Denied' } : r)))
+    const { error } = await accessRequestsApi.deny(id)
+    if (error) toast('Failed to deny: ' + error, 'error')
+    else toast('Access request denied.', 'info')
     onDenyAccess?.(id)
   }
 

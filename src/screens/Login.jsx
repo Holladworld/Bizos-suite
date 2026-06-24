@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react'
-import { Building2, X, FileText, Scroll, Check } from 'lucide-react'
+import { Building2, X, FileText, Scroll, Check, AlertCircle } from 'lucide-react'
 import { COUNTRIES, getDefaultCurrency } from '../lib/localization'
+import { supabase } from '../lib/supabase'
+import { useToast } from '../lib/ToastContext'
 
 const COOKIE_KEY = 'bizosCookieConsent'
 
@@ -12,6 +14,9 @@ export default function Login({ onOnboarded }) {
   const [tab, setTab] = useState('signin')
   const [legalModal, setLegalModal] = useState(null)
   const [cookieAccepted, setCookieAccepted] = useState(false)
+  const [authError, setAuthError] = useState(null)
+  const [submitting, setSubmitting] = useState(false)
+  const { toast } = useToast()
 
   useEffect(() => {
     try {
@@ -36,15 +41,52 @@ export default function Login({ onOnboarded }) {
   const [regPassword, setRegPassword] = useState('')
   const [country, setCountry] = useState('Nigeria')
 
-  const signIn = (e) => {
+  const signIn = async (e) => {
     e.preventDefault()
+    setAuthError(null)
+    setSubmitting(true)
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({ email, password })
+      if (error) throw error
+      toast('Signed in successfully.', 'success')
+      const { data: profile } = await supabase.from('profiles').select('role, company_id').eq('id', data.user.id).maybeSingle()
+      const role = profile?.role || 'founder'
+      onOnboarded?.({ email, role, companyId: profile?.company_id })
+    } catch (err) {
+      setAuthError(err.message || 'Invalid credentials')
+      toast('Sign-in failed: ' + (err.message || 'Invalid credentials'), 'error')
+    } finally {
+      setSubmitting(false)
+    }
   }
 
-  const createAccount = (e) => {
+  const createAccount = async (e) => {
     e.preventDefault()
+    setAuthError(null)
     if (!company || !founderEmail || !regPassword) return
-    const defaultCurrency = getDefaultCurrency(country).code
-    onOnboarded?.({ company, founderEmail, country, currency: defaultCurrency })
+    setSubmitting(true)
+    try {
+      const { data, error } = await supabase.auth.signUp({ email: founderEmail, password: regPassword })
+      if (error) throw error
+      const defaultCurrency = getDefaultCurrency(country).code
+      const slug = company.toLowerCase().replace(/[^a-z0-9]+/g, '-')
+      const { data: newCompany } = await supabase
+        .from('companies')
+        .insert({ name: company, slug, country, currency: defaultCurrency, subscription_tier: 'seed', owner_id: data.user.id })
+        .select()
+        .single()
+      if (newCompany) {
+        await supabase.from('profiles').insert({ id: data.user.id, email: founderEmail, role: 'founder', company_id: newCompany.id })
+        await supabase.from('subscriptions').insert({ company_id: newCompany.id, plan: 'seed', status: 'active', renewal_date: new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0] })
+      }
+      toast('Account created successfully.', 'success')
+      onOnboarded?.({ company, founderEmail, country, currency: defaultCurrency, role: 'founder', companyId: newCompany?.id })
+    } catch (err) {
+      setAuthError(err.message || 'Failed to create account')
+      toast('Sign-up failed: ' + (err.message || 'Email already exists'), 'error')
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
@@ -116,7 +158,12 @@ export default function Login({ onOnboarded }) {
                 <div className="flex justify-end">
                   <button type="button" className="link-secondary">Forgot password?</button>
                 </div>
-                <button type="submit" className="btn-primary w-full">Sign In</button>
+                <button type="submit" className="btn-primary w-full" disabled={submitting}>{submitting ? 'Signing in...' : 'Sign In'}</button>
+                {authError && (
+                  <div className="flex items-center gap-2 text-xs text-rose-600 border border-rose-200 bg-rose-50 px-3 py-2">
+                    <AlertCircle size={14} /> {authError}
+                  </div>
+                )}
               </form>
             ) : (
               <form onSubmit={createAccount} className="space-y-5">
@@ -167,7 +214,12 @@ export default function Login({ onOnboarded }) {
                     ))}
                   </select>
                 </div>
-                <button type="submit" className="btn-primary w-full">Create Account</button>
+                <button type="submit" className="btn-primary w-full" disabled={submitting}>{submitting ? 'Creating account...' : 'Create Account'}</button>
+                {authError && (
+                  <div className="flex items-center gap-2 text-xs text-rose-600 border border-rose-200 bg-rose-50 px-3 py-2">
+                    <AlertCircle size={14} /> {authError}
+                  </div>
+                )}
               </form>
             )}
           </div>

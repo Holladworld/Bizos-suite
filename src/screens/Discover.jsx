@@ -6,6 +6,7 @@ import AccessRequestModal from '../components/AccessRequestModal'
 import InvestorVault from './InvestorVault'
 import { SkeletonCardGrid } from '../components/Skeleton'
 import { useToast } from '../lib/ToastContext'
+import { companiesApi, accessRequestsApi } from '../lib/api'
 
 function readinessColor(score) {
   if (score >= 70) return 'text-emerald-700 bg-emerald-50 border-emerald-300'
@@ -18,21 +19,48 @@ export default function Discover({ onAccessRequest }) {
   const [pendingRequests, setPendingRequests] = useState({})
   const [vaultToken, setVaultToken] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [companies, setCompanies] = useState(publicCompanies)
   const { toast } = useToast()
 
   useEffect(() => {
+    let mounted = true
     setLoading(true)
-    const t = setTimeout(() => setLoading(false), 1000)
-    return () => clearTimeout(t)
+    ;(async () => {
+      const { data, error } = await companiesApi.listPublic()
+      if (!mounted) return
+      if (!error && data && data.length > 0) {
+        setCompanies(data.map((c) => ({
+          ...c,
+          pitch: `${c.industry || 'Technology'} company based in ${c.country}`,
+          traction: `${c.governance_score || 0}% governance score`,
+          readiness: c.readiness_score || c.governance_score || 0,
+        })))
+      }
+      setLoading(false)
+    })()
+    return () => { mounted = false }
   }, [])
 
   const handleRequest = (company) => setModalTarget(company)
 
-  const handleSubmit = (payload) => {
+  const handleSubmit = async (payload) => {
     if (modalTarget) {
       setPendingRequests((prev) => ({ ...prev, [modalTarget.id]: true }))
       onAccessRequest?.({ ...payload, companyId: modalTarget.id, companyName: modalTarget.name })
-      toast(`Access request sent to ${modalTarget.name} founder.`, 'success')
+      const { error } = await accessRequestsApi.create({
+        company_id: modalTarget.id,
+        investor_name: payload.name,
+        investor_fund: payload.fund,
+        investor_email: payload.email,
+        investor_role: payload.role,
+        stage_focus: payload.stageFocus || [],
+        check_size: payload.checkSize,
+      })
+      if (error) {
+        toast('Access request failed: ' + error, 'error')
+      } else {
+        toast(`Access request sent to ${modalTarget.name} founder.`, 'success')
+      }
     }
     setModalTarget(null)
   }

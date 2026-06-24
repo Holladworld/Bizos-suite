@@ -1,6 +1,9 @@
 import { useState } from 'react'
 import { User, Building2, Plus, Trash2 } from 'lucide-react'
 import { COUNTRIES, INDUSTRIES, ID_TYPES } from '../lib/localization'
+import { profilesApi, companiesApi } from '../lib/api'
+import { useToast } from '../lib/ToastContext'
+import { supabase } from '../lib/supabase'
 
 const EMPTY_KYC = { fullName: '', idType: '', phone: '', address: '' }
 const EMPTY_BIZ = {
@@ -10,13 +13,14 @@ const EMPTY_BIZ = {
   industry: INDUSTRIES[0],
 }
 
-export default function ProfileScreen({ profile, onSave }) {
+export default function ProfileScreen({ profile, onSave, companyId, userId }) {
   const [tab, setTab] = useState('kyc')
   const [kyc, setKyc] = useState(profile?.kyc || EMPTY_KYC)
   const [biz, setBiz] = useState(profile?.business || EMPTY_BIZ)
   const [directors, setDirectors] = useState(profile?.directors || [])
   const [newDirector, setNewDirector] = useState('')
   const [saved, setSaved] = useState(false)
+  const { toast } = useToast()
 
   const setK = (k, v) => setKyc((p) => ({ ...p, [k]: v }))
   const setB = (k, v) => setBiz((p) => ({ ...p, [k]: v }))
@@ -30,8 +34,28 @@ export default function ProfileScreen({ profile, onSave }) {
 
   const removeDirector = (id) => setDirectors((prev) => prev.filter((d) => d.id !== id))
 
-  const save = () => {
+  const save = async () => {
     onSave?.({ kyc, business: biz, directors })
+    try {
+      if (userId) {
+        await profilesApi.update(userId, {
+          full_name: kyc.fullName,
+          phone: kyc.phone,
+          id_verification: kyc.idType,
+        })
+      }
+      if (companyId) {
+        await companiesApi.update(companyId, {
+          name: biz.businessName,
+          country: biz.country,
+          corporate_address: biz.corporateAddress,
+          industry: biz.industry,
+        })
+      }
+      toast('Profile saved successfully.', 'success')
+    } catch (err) {
+      toast('Failed to save profile: ' + (err.message || 'Unknown error'), 'error')
+    }
     setSaved(true)
     setTimeout(() => setSaved(false), 2000)
   }

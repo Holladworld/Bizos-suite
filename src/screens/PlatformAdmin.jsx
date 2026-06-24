@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { Building2, DollarSign, Handshake, FileCheck, Check, X, RefreshCw, Eye, ShieldCheck, ShieldX, Clock, Download, Archive, UserCheck, ChevronRight } from 'lucide-react'
 import CompanyDetail from './CompanyDetail'
 import { SkeletonTable } from '../components/Skeleton'
+import { companiesApi, documentsApi, agentRequestsApi, accessRequestsApi } from '../lib/api'
 import {
   platformKpis,
   platformCompanies,
@@ -208,6 +209,20 @@ function CountryTable() {
 
 function CompaniesView({ onSelect }) {
   const [companies, setCompanies] = useState(platformCompanies)
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    let mounted = true
+    ;(async () => {
+      const { data, error } = await companiesApi.list()
+      if (!mounted) return
+      if (!error && data && data.length > 0) setCompanies(data)
+      setLoading(false)
+    })()
+    return () => { mounted = false }
+  }, [])
+
+  if (loading) return <div className="p-8 lg:p-10"><SkeletonTable rows={6} cols={5} /></div>
 
   const toggleStatus = (id) => {
     setCompanies((prev) =>
@@ -271,15 +286,43 @@ function GlobalDocQueue() {
   const [rejectTarget, setRejectTarget] = useState(null)
   const [rejectReason, setRejectReason] = useState('')
   const [loading, setLoading] = useState(false)
+  const [dataLoaded, setDataLoaded] = useState(false)
 
   useEffect(() => {
+    let mounted = true
+    if (!dataLoaded) {
+      ;(async () => {
+        const { data, error } = await documentsApi.queue()
+        if (!mounted) return
+        if (!error && data && data.length > 0) {
+          setQueue(data.map((d) => ({
+            id: d.id,
+            company: d.companies?.name || 'Unknown',
+            docName: d.file_name || d.label,
+            uploadedBy: d.uploaded_by || 'Founder',
+            date: (d.created_at || '').split('T')[0],
+            status: d.status,
+          })))
+        }
+        setDataLoaded(true)
+      })()
+    }
+    return () => { mounted = false }
+  }, [dataLoaded])
+
+  useEffect(() => {
+    if (!dataLoaded) return
     setLoading(true)
     const t = setTimeout(() => setLoading(false), 1000)
     return () => clearTimeout(t)
-  }, [filter])
+  }, [filter, dataLoaded])
 
-  const setStatus = (id, status, extra = {}) =>
+  const setStatus = async (id, status, extra = {}) => {
     setQueue((prev) => prev.map((d) => (d.id === id ? { ...d, status, ...extra } : d)))
+    if (status === 'Verified') await documentsApi.verify(id)
+    else if (status === 'Closed - Rejected') await documentsApi.reject(id, extra.rejectReason || '')
+    else await documentsApi.updateStatus(id, status, extra)
+  }
 
   const filtered = filter === 'All' ? queue : queue.filter((d) => d.status === filter || (filter === 'Closed' && d.status.startsWith('Closed')))
 
@@ -455,6 +498,34 @@ function GlobalDocQueue() {
 function AgentTracker() {
   const [requests, setRequests] = useState(agentRequestTimeline)
   const [progressTarget, setProgressTarget] = useState(null)
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    let mounted = true
+    ;(async () => {
+      const { data, error } = await agentRequestsApi.list()
+      if (!mounted) return
+      if (!error && data && data.length > 0) {
+        setRequests(data.map((r) => ({
+          id: r.id,
+          agentName: r.agent_partners?.name || 'Unassigned',
+          document: r.document_name,
+          company: r.companies?.name || 'Unknown',
+          date: (r.assigned_date || '').split('T')[0],
+          status: r.status,
+          timeline: {
+            assigned: (r.assigned_date || '').split('T')[0],
+            draftUploaded: r.draft_uploaded_date ? r.draft_uploaded_date.split('T')[0] : null,
+            clientApproved: r.client_approved_date ? r.client_approved_date.split('T')[0] : null,
+          },
+        })))
+      }
+      setLoading(false)
+    })()
+    return () => { mounted = false }
+  }, [])
+
+  if (loading) return <div className="p-8 lg:p-10"><SkeletonTable rows={5} cols={6} /></div>
 
   const setStatus = (id, status) => setRequests((prev) => prev.map((r) => (r.id === id ? { ...r, status } : r)))
 
@@ -550,6 +621,31 @@ function TimelineRow({ label, value, done }) {
 function InvestorDirectory() {
   const [investors, setInvestors] = useState(platformInvestors)
   const [profileTarget, setProfileTarget] = useState(null)
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    let mounted = true
+    ;(async () => {
+      const { data, error } = await accessRequestsApi.listAll()
+      if (!mounted) return
+      if (!error && data && data.length > 0) {
+        setInvestors(data.map((r) => ({
+          id: r.id,
+          name: r.investor_name,
+          fund: r.investor_fund || 'Independent',
+          email: r.investor_email,
+          role: r.investor_role || 'Investor',
+          stageFocus: r.stage_focus || [],
+          checkSize: r.check_size || '—',
+          status: r.account_status || 'Active',
+        })))
+      }
+      setLoading(false)
+    })()
+    return () => { mounted = false }
+  }, [])
+
+  if (loading) return <div className="p-8 lg:p-10"><SkeletonTable rows={5} cols={7} /></div>
   const setInvestorStatus = (id, status) => setInvestors((prev) => prev.map((i) => (i.id === id ? { ...i, status } : i)))
 
   const investorStatusBadge = (s) => {
