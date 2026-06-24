@@ -1,0 +1,173 @@
+import { useState } from 'react'
+import { Plug, CheckCircle2, Plus, X, Webhook } from 'lucide-react'
+
+const APPS = [
+  { id: 'quickbooks', name: 'QuickBooks', desc: 'Sync chart of accounts and invoices automatically.' },
+  { id: 'zoho', name: 'Zoho', desc: 'Connect Zoho Books for expense and billing sync.' },
+  { id: 'salesforce', name: 'Salesforce', desc: 'Push customer and revenue data to your CRM.' },
+  { id: 'odoo', name: 'Odoo', desc: 'Two-way ERP sync for invoices, bills, and inventory.' },
+]
+
+const BIZOS_FIELDS = [
+  'transaction.id',
+  'transaction.date',
+  'transaction.amount',
+  'transaction.description',
+  'transaction.category',
+  'transaction.type',
+  'company.name',
+  'company.currency',
+]
+
+export default function Integrations() {
+  const [connected, setConnected] = useState({})
+  const [showCustom, setShowCustom] = useState(false)
+  const [customConnected, setCustomConnected] = useState(false)
+  const [endpoint, setEndpoint] = useState('')
+  const [apiKey, setApiKey] = useState('')
+  const [mappings, setMappings] = useState({})
+
+  const handleConnect = (id) => {
+    setConnected((prev) => ({ ...prev, [id]: 'loading' }))
+    setTimeout(() => {
+      setConnected((prev) => ({ ...prev, [id]: 'connected' }))
+    }, 2000)
+  }
+
+  const handleCustomConnect = () => {
+    setCustomConnected(true)
+    setTimeout(() => setShowCustom(false), 1500)
+  }
+
+  return (
+    <div className="p-8 lg:p-10 space-y-8 animate-fade-in">
+      <div>
+        <h1 className="text-2xl font-bold text-ink">Integrations</h1>
+        <p className="text-sm text-muted mt-1">Connect your accounting and CRM tools for automatic sync.</p>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        {APPS.map((app) => {
+          const state = connected[app.id]
+          return (
+            <div key={app.id} className="surface p-6 flex flex-col">
+              <div className="flex items-start justify-between mb-4">
+                <div className="w-10 h-10 border border-neutral-200 bg-neutral-50 flex items-center justify-center">
+                  <Plug size={18} className="text-brand" />
+                </div>
+                {state === 'connected' && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 border border-emerald-300 bg-emerald-50 text-emerald-700 text-[11px] font-semibold">
+                    <CheckCircle2 size={11} /> Connected &amp; Synced
+                  </span>
+                )}
+              </div>
+              <h3 className="text-sm font-semibold text-ink">{app.name}</h3>
+              <p className="text-xs text-muted mt-1 mb-5 flex-1">{app.desc}</p>
+              <button
+                onClick={() => handleConnect(app.id)}
+                disabled={state === 'loading' || state === 'connected'}
+                className={state === 'connected' ? 'btn-secondary text-xs' : 'btn-primary text-xs'}
+              >
+                {state === 'loading' ? 'Connecting…' : state === 'connected' ? 'Connected' : 'Connect Tool'}
+              </button>
+            </div>
+          )
+        })}
+
+        {/* Custom ERP/CRM card */}
+        <div className="surface p-6 flex flex-col border-dashed">
+          <div className="flex items-start justify-between mb-4">
+            <div className="w-10 h-10 border border-neutral-200 bg-neutral-50 flex items-center justify-center">
+              <Webhook size={18} className="text-brand" />
+            </div>
+            {customConnected && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 border border-emerald-300 bg-emerald-50 text-emerald-700 text-[11px] font-semibold">
+                <CheckCircle2 size={11} /> Connected &amp; Synced
+              </span>
+            )}
+          </div>
+          <h3 className="text-sm font-semibold text-ink">Custom ERP / CRM</h3>
+          <p className="text-xs text-muted mt-1 mb-5 flex-1">Connect any external system via webhook with field mapping.</p>
+          <button
+            onClick={() => setShowCustom(true)}
+            className="btn-secondary text-xs flex items-center gap-1.5 justify-center"
+          >
+            <Plus size={14} /> Connect Custom ERP/CRM
+          </button>
+        </div>
+      </div>
+
+      {showCustom && (
+        <div className="fixed inset-0 z-50 flex justify-end">
+          <div className="absolute inset-0 bg-ink/40" onClick={() => setShowCustom(false)} aria-hidden />
+          <div className="relative bg-surface border-l border-neutral-200 w-full max-w-md h-full overflow-y-auto animate-fade-in">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-neutral-200 sticky top-0 bg-surface">
+              <div className="flex items-center gap-2.5">
+                <Webhook size={16} className="text-brand" />
+                <h2 className="text-sm font-semibold text-ink">Connect Custom ERP / CRM</h2>
+              </div>
+              <button onClick={() => setShowCustom(false)} className="text-neutral-400 hover:text-ink" aria-label="Close">
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="px-6 py-5 space-y-5">
+              <div>
+                <label className="label-above">API Endpoint URL</label>
+                <input
+                  type="url"
+                  value={endpoint}
+                  onChange={(e) => setEndpoint(e.target.value)}
+                  className="input-flat font-mono"
+                  placeholder="https://api.your-erp.com/v1/webhook"
+                />
+              </div>
+              <div>
+                <label className="label-above">API Key / Authentication</label>
+                <input
+                  type="password"
+                  value={apiKey}
+                  onChange={(e) => setApiKey(e.target.value)}
+                  className="input-flat font-mono"
+                  placeholder="sk-••••••••••••••••"
+                />
+              </div>
+
+              <div>
+                <label className="label-above">Data Mapping</label>
+                <p className="text-[11px] text-muted mb-3">Map your external fields to Bizos fields.</p>
+                <div className="space-y-2.5">
+                  {BIZOS_FIELDS.map((field) => (
+                    <div key={field} className="grid grid-cols-2 gap-2">
+                      <div className="px-3 py-2 bg-neutral-50 border border-neutral-200 font-mono text-xs text-neutral-600">
+                        {field}
+                      </div>
+                      <input
+                        type="text"
+                        value={mappings[field] || ''}
+                        onChange={(e) => setMappings((p) => ({ ...p, [field]: e.target.value }))}
+                        className="input-flat font-mono text-xs"
+                        placeholder="external_field"
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex gap-3 pt-2">
+                <button onClick={() => setShowCustom(false)} className="btn-secondary">Cancel</button>
+                <button
+                  onClick={handleCustomConnect}
+                  disabled={!endpoint || !apiKey}
+                  className="btn-primary"
+                >
+                  {customConnected ? 'Connected' : 'Connect'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

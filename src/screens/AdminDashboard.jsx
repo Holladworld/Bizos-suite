@@ -1,0 +1,280 @@
+import { useState } from 'react'
+import { ArrowRight, Plus, Users, Plus as PlusIcon, Trash2 } from 'lucide-react'
+import KpiCard from '../components/KpiCard'
+import TransactionsTable from '../components/TransactionsTable'
+import LegalCompliance from '../components/LegalCompliance'
+import ProfileBanner from '../components/ProfileBanner'
+import ComplianceSnapshot from '../components/ComplianceSnapshot'
+import LedgerOverlay from '../components/LedgerOverlay'
+import DocumentApproval from '../components/DocumentApproval'
+import Approvals from './Approvals'
+import InvestorPortal from './InvestorPortal'
+import AuditLogs from './AuditLogs'
+import LegalScreen from './LegalScreen'
+import ProfileScreen from './ProfileScreen'
+import Integrations from './Integrations'
+import Brand from './Brand'
+import Discover from './Discover'
+import { useLedger } from '../lib/LedgerContext'
+import { legalCompliance } from '../data/seed'
+import { TasksTab } from './StaffWorkspace'
+import { formatCurrency } from '../lib/format'
+
+const TIMEFRAMES = ['Monthly', 'Quarterly', 'Yearly']
+const SCALE = { Monthly: 1, Quarterly: 3, Yearly: 12 }
+
+const STAFF_SEED = [
+  { id: 's1', name: 'Tunde Adebayo', email: 'tunde@acme.io', role: 'Staff Accountant' },
+  { id: 's2', name: 'Chidi Okafor', email: 'chidi@acme.io', role: 'Compliance Officer' },
+]
+
+export default function AdminDashboard({
+  activeTab,
+  onNavigate,
+  profileComplete,
+  profile,
+  isPremium,
+  onSaveProfile,
+  onUpgrade,
+  country,
+  currency = 'NGN',
+  dateFormat = 'DD/MM/YYYY',
+  companyName,
+  onAgentRequest,
+}) {
+  const tab = activeTab || 'dashboard'
+  const [isPublic, setIsPublic] = useState(false)
+
+  if (tab === 'audit-logs') return <AuditLogs />
+  if (tab === 'legal') return <LegalScreen country={country} companyName={companyName} onAgentRequest={onAgentRequest} />
+  if (tab === 'tokens' || tab === 'investor')
+    return (
+      <InvestorPortal
+        compliance={legalCompliance}
+        profileComplete={profileComplete}
+        isPremium={isPremium}
+        onUpgrade={onUpgrade}
+        currency={currency}
+      />
+    )
+  if (tab === 'profile') return <ProfileScreen profile={profile} onSave={onSaveProfile} />
+  if (tab === 'integrations') return <Integrations />
+  if (tab === 'approvals') return <Approvals />
+  if (tab === 'tasks') return <AdminTasksPanel />
+  if (tab === 'staff') return <StaffManagement />
+  if (tab === 'reports') return <ReportsView currency={currency} />
+  if (tab === 'ledger') return <LedgerRoute currency={currency} dateFormat={dateFormat} />
+  if (tab === 'brand') return <Brand companyName={companyName} isPublic={isPublic} onTogglePublic={setIsPublic} />
+  if (tab === 'discover') return <Discover />
+
+  return (
+    <DashboardView
+      onNavigate={onNavigate}
+      profileComplete={profileComplete}
+      currency={currency}
+      dateFormat={dateFormat}
+      companyName={companyName}
+    />
+  )
+}
+
+function DashboardView({ onNavigate, profileComplete, currency, dateFormat, companyName }) {
+  const { kpis, transactions } = useLedger()
+  const [timeframe, setTimeframe] = useState('Monthly')
+  const [ledgerOpen, setLedgerOpen] = useState(false)
+
+  const scaled = kpis.map((k) => ({
+    ...k,
+    value: Math.round(k.value * SCALE[timeframe]),
+    delta: Math.round(k.delta * SCALE[timeframe]),
+  }))
+
+  const recent = transactions.slice(0, 6)
+
+  return (
+    <div className="p-8 lg:p-10 space-y-8 animate-fade-in">
+      <div>
+        <h1 className="text-2xl font-bold text-ink">Dashboard</h1>
+        <p className="text-sm text-muted mt-1">Financial overview for {companyName}</p>
+      </div>
+
+      {!profileComplete && <ProfileBanner onNavigate={onNavigate} />}
+
+      <ComplianceSnapshot />
+
+      <div className="flex items-center justify-between">
+        <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-neutral-500">Financial KPIs</h2>
+        <div className="flex border border-neutral-200 bg-surface">
+          {TIMEFRAMES.map((tf) => (
+            <button
+              key={tf}
+              onClick={() => setTimeframe(tf)}
+              className={`px-4 py-1.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-brand ${
+                timeframe === tf ? 'bg-brand text-white' : 'text-neutral-500 hover:text-ink'
+              }`}
+            >
+              {tf}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+        {scaled.map((k) => (
+          <KpiCard key={k.id} {...k} value={formatCurrency(k.value, currency)} delta={k.delta} label={k.label} />
+        ))}
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="lg:col-span-2">
+          <TransactionsTable rows={recent} onViewAll={() => setLedgerOpen(true)} />
+        </div>
+        <div className="space-y-6">
+          <LegalCompliance items={legalCompliance} />
+          <InvestorPortalCard onNavigate={onNavigate} />
+        </div>
+      </div>
+
+      <div className="flex justify-start">
+        <button className="btn-primary flex items-center gap-2" onClick={() => onNavigate?.('add')}>
+          <Plus size={16} /> Add Transaction
+        </button>
+      </div>
+
+      <LedgerOverlay open={ledgerOpen} onClose={() => setLedgerOpen(false)} role="admin" currency={currency} dateFormat={dateFormat} />
+    </div>
+  )
+}
+
+function LedgerRoute({ currency, dateFormat }) {
+  const [open, setOpen] = useState(true)
+  return (
+    <div className="p-8 lg:p-10 animate-fade-in">
+      <div className="mb-6">
+        <h1 className="text-2xl font-bold text-ink">Ledger</h1>
+        <p className="text-sm text-muted mt-1">Full historical ledger with time filters.</p>
+      </div>
+      <LedgerOverlay open={open} onClose={() => setOpen(true)} role="admin" currency={currency} dateFormat={dateFormat} />
+    </div>
+  )
+}
+
+function ReportsView({ currency }) {
+  const { kpis } = useLedger()
+  return (
+    <div className="p-8 lg:p-10 space-y-8 animate-fade-in">
+      <div>
+        <h1 className="text-2xl font-bold text-ink">Reports</h1>
+        <p className="text-sm text-muted mt-1">Financial summary across periods.</p>
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+        {kpis.map((k) => (
+          <div key={k.id} className="surface p-5">
+            <p className="text-xs text-muted">{k.label}</p>
+            <p className="text-2xl font-bold text-ink mt-1">{formatCurrency(k.value, currency)}</p>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function StaffManagement() {
+  const [staff, setStaff] = useState(STAFF_SEED)
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+
+  const addStaff = (e) => {
+    e.preventDefault()
+    if (!name || !email) return
+    setStaff((prev) => [...prev, { id: `s${prev.length + 1}`, name, email, role: 'Staff' }])
+    setName(''); setEmail('')
+  }
+
+  const removeStaff = (id) => setStaff((prev) => prev.filter((s) => s.id !== id))
+
+  return (
+    <div className="p-8 lg:p-10 space-y-8 animate-fade-in">
+      <div>
+        <h1 className="text-2xl font-bold text-ink flex items-center gap-2"><Users size={22} /> Staff Management</h1>
+        <p className="text-sm text-muted mt-1">Manage your team members and their access.</p>
+      </div>
+
+      <form onSubmit={addStaff} className="surface p-6 flex flex-wrap gap-3 items-end">
+        <div className="flex-1 min-w-[180px]">
+          <label className="label-above">Name</label>
+          <input type="text" value={name} onChange={(e) => setName(e.target.value)} className="input-flat" placeholder="Full name" />
+        </div>
+        <div className="flex-1 min-w-[180px]">
+          <label className="label-above">Email</label>
+          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="input-flat" placeholder="email@company.com" />
+        </div>
+        <button type="submit" className="btn-primary flex items-center gap-1.5"><PlusIcon size={14} /> Add Staff</button>
+      </form>
+
+      <div className="surface">
+        <div className="grid grid-cols-12 px-6 py-3 border-b border-neutral-200 text-[11px] font-semibold uppercase tracking-[0.1em] text-neutral-500">
+          <div className="col-span-4">Name</div>
+          <div className="col-span-4">Email</div>
+          <div className="col-span-3">Role</div>
+          <div className="col-span-1 text-right">Action</div>
+        </div>
+        <div className="divide-y divide-neutral-200">
+          {staff.map((s) => (
+            <div key={s.id} className="grid grid-cols-12 px-6 py-3 text-sm items-center">
+              <div className="col-span-4 text-ink">{s.name}</div>
+              <div className="col-span-4 text-neutral-600">{s.email}</div>
+              <div className="col-span-3 text-neutral-600">{s.role}</div>
+              <div className="col-span-1 text-right">
+                <button onClick={() => removeStaff(s.id)} className="text-neutral-400 hover:text-rose-600" aria-label={`Remove ${s.name}`}>
+                  <Trash2 size={14} />
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function DocumentApprovalPanel() {
+  return (
+    <div className="p-8 lg:p-10 space-y-8 animate-fade-in">
+      <div>
+        <h1 className="text-2xl font-bold text-ink">Document Approvals</h1>
+        <p className="text-sm text-muted mt-1">Review and approve staff-submitted documents.</p>
+      </div>
+      <DocumentApproval />
+    </div>
+  )
+}
+
+function AdminTasksPanel() {
+  return (
+    <div className="p-8 lg:p-10 space-y-8 animate-fade-in">
+      <div>
+        <h1 className="text-2xl font-bold text-ink">Compliance Tasks</h1>
+        <p className="text-sm text-muted mt-1">Assign and manage compliance tasks for your team.</p>
+      </div>
+      <TasksTab isAdmin={true} />
+    </div>
+  )
+}
+
+function InvestorPortalCard({ onNavigate }) {
+  return (
+    <div className="surface p-6">
+      <h3 className="text-sm font-semibold text-ink mb-1">Investor Portal</h3>
+      <p className="text-xs text-muted mb-5">
+        Active Links: <span className="font-mono text-ink">2</span> | Last accessed: <span className="font-mono text-xs">Jan 15, 2025</span>
+      </p>
+      <div className="flex gap-2">
+        <button className="btn-secondary text-xs flex items-center gap-1.5" onClick={() => onNavigate?.('investor')}>
+          Manage Access <ArrowRight size={12} />
+        </button>
+        <button className="btn-primary text-xs" onClick={() => onNavigate?.('investor')}>Generate</button>
+      </div>
+    </div>
+  )
+}

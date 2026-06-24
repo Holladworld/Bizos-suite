@@ -1,0 +1,81 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-neutral-50 text-ink font-sans antialiased;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  h1, h2, h3, h4 {
+    @apply tracking-tight;
+  }
+}
+
+@layer components {
+  .input-flat {
+    @apply w-full bg-transparent border-0 border-b border-neutral-200 px-0 py-3 text-sm text-ink
+      transition-colors duration-200
+      focus:border-brand focus:outline-none focus:ring-0 placeholder:text-neutral-400;
+  }
+  .input-box {
+    @apply w-full bg-white border border-neutral-200 px-4 py-3 text-sm text-ink
+      transition-colors duration-200
+      focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/10 placeholder:text-neutral-400;
+  }
+  .label-above {
+    @apply block text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-500 mb-2;
+  }
+  .btn-primary {
+    @apply bg-brand text-white text-sm font-semibold px-6 py-3
+      transition-all duration-200
+      hover:bg-brand-dark active:bg-brand-dark
+      focus:outline-none focus:ring-2 focus:ring-brand focus:ring-offset-2 disabled:opacity-40 disabled:cursor-not-allowed;
+  }
+  .btn-secondary {
+    @apply bg-white text-ink text-sm font-semibold px-6 py-3 border border-neutral-200
+      transition-all duration-200 hover:border-brand hover:text-brand
+      focus:outline-none focus:ring-2 focus:ring-brand focus:ring-offset-2;
+  }
+  .btn-ghost {
+    @apply bg-transparent text-brand text-sm font-semibold px-4 py-2
+      transition-colors duration-200 hover:bg-brand-soft
+      focus:outline-none focus:ring-2 focus:ring-brand focus:ring-offset-2;
+  }
+  .link-secondary {
+    @apply text-brand text-sm font-medium hover:text-brand-dark transition-colors hover:underline underline-offset-4;
+  }
+  .surface {
+    @apply bg-surface border border-neutral-200;
+  }
+  .tab-btn {
+    @apply flex-1 py-3 text-sm font-semibold tracking-wide transition-all duration-200
+      focus:outline-none focus:ring-2 focus:ring-brand;
+  }
+  .tab-btn-active {
+    @apply text-brand;
+  }
+  .tab-btn-inactive {
+    @apply text-neutral-400 hover:text-neutral-600;
+  }
+  .drawer-enter {
+    @apply translate-x-0 transition-transform duration-300 ease-out;
+  }
+  .drawer-exit {
+    @apply -translate-x-full transition-transform duration-300 ease-out;
+  }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.animate-fade-in {
+  animation: fade-in 0.25s ease-out;
+}

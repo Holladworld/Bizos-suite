@@ -1,0 +1,165 @@
+import { useState } from 'react'
+import { ArrowLeft, ShieldCheck, FileText, Download, Lock, CheckCircle2, AlertTriangle, Eye } from 'lucide-react'
+import { legalCompliance } from '../data/seed'
+import { formatCurrency } from '../lib/format'
+
+const SAMPLE_KPIS = [
+  { id: 'income', label: 'Income', value: 4250000 },
+  { id: 'expenses', label: 'Expenses', value: 2100000 },
+  { id: 'profit', label: 'Profit', value: 2150000 },
+]
+
+const VAULT_DOCS = [
+  { id: 'cac', label: 'CAC Certificate', fileName: 'cac-cert-2024.pdf' },
+  { id: 'tin', label: 'TIN Letter', fileName: 'tin-letter.pdf' },
+  { id: 'vat', label: 'VAT Certificate', fileName: 'vat-cert.pdf' },
+  { id: 'bank', label: 'Bank Statement', fileName: 'bank-h2.pdf' },
+]
+
+// Mock chain integrity hashes
+const CHAIN_HASH = 'a1b2c3d4e5f6789012345678901234567890abcdef1234567890abcdef1234'
+
+export default function InvestorVault({ token, onExit }) {
+  const [verified, setVerified] = useState(null)
+  const [company] = useState({ name: 'Acme Innovations Ltd', country: 'Nigeria', currency: 'NGN' })
+  const [chainCheck, setChainCheck] = useState({ checking: false, passed: null })
+
+  // Mock token validation
+  useState(() => {
+    setVerified(token && token.startsWith('INV-TOK'))
+  })
+
+  const verifyChain = () => {
+    setChainCheck({ checking: true, passed: null })
+    setTimeout(() => {
+      setChainCheck({ checking: false, passed: true })
+    }, 1200)
+  }
+
+  if (verified === false) {
+    return (
+      <div className="min-h-full flex items-center justify-center bg-neutral-50 p-8">
+        <div className="surface p-8 max-w-md text-center">
+          <div className="w-12 h-12 bg-rose-50 mx-auto flex items-center justify-center mb-4">
+            <AlertTriangle size={22} className="text-rose-600" />
+          </div>
+          <h2 className="text-sm font-semibold text-ink">Invalid or expired token</h2>
+          <p className="text-xs text-muted mt-2">The access link you used is no longer valid. Please request a new token from the company.</p>
+          {onExit && (
+            <button onClick={onExit} className="btn-secondary text-xs mt-5">Go Back</button>
+          )}
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="min-h-full bg-neutral-50">
+      {/* Read-only banner — no sidebar, no edit */}
+      <div className="bg-surface border-b border-neutral-200">
+        <div className="max-w-5xl mx-auto px-6 py-4 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            {onExit && (
+              <button onClick={onExit} className="flex items-center gap-1.5 text-sm text-neutral-500 hover:text-ink transition-colors">
+                <ArrowLeft size={16} /> Exit
+              </button>
+            )}
+            <div className="h-5 w-px bg-neutral-200" />
+            <div>
+              <h1 className="text-base font-semibold text-ink">{company.name}</h1>
+              <p className="text-xs text-muted">{company.country}</p>
+            </div>
+          </div>
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold border border-neutral-300 bg-neutral-50 text-neutral-600">
+            <Lock size={11} /> Read-Only Investor Vault
+          </span>
+        </div>
+      </div>
+
+      <div className="max-w-5xl mx-auto px-6 py-8 space-y-8">
+        {/* Financial summaries (read-only) */}
+        <section>
+          <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-neutral-500 mb-4">Financial Summary</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+            {SAMPLE_KPIS.map((k) => (
+              <div key={k.id} className="surface p-5">
+                <p className="text-xs text-muted">{k.label}</p>
+                <p className="text-2xl font-bold text-ink mt-1">{formatCurrency(k.value, company.currency)}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Legal compliance summary (read-only) */}
+        <section>
+          <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-neutral-500 mb-4">Legal Compliance Summary</h2>
+          <div className="surface divide-y divide-neutral-200">
+            {legalCompliance.map((item) => (
+              <div key={item.id} className="px-6 py-4 flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  {item.status === 'ok' ? <CheckCircle2 size={16} className="text-emerald-600" /> : <AlertTriangle size={16} className="text-amber-600" />}
+                  <span className="text-sm text-ink font-medium">{item.label}</span>
+                </div>
+                <span className="font-mono text-xs text-neutral-600">{item.value || '—'}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Chain integrity verification */}
+        <section>
+          <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-neutral-500 mb-4 flex items-center gap-2">
+            <ShieldCheck size={15} /> Chain Integrity
+          </h2>
+          <div className="surface p-6">
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <p className="text-sm text-ink">Tamper-evident audit chain</p>
+                <p className="font-mono text-xs text-neutral-500 mt-1 break-all">Hash: {CHAIN_HASH}</p>
+              </div>
+              <button onClick={verifyChain} disabled={chainCheck.checking} className="btn-primary text-xs">
+                {chainCheck.checking ? 'Verifying…' : 'Verify Chain Integrity'}
+              </button>
+            </div>
+            {chainCheck.passed && (
+              <div className="flex items-center gap-2 text-sm text-emerald-700 animate-fade-in">
+                <CheckCircle2 size={16} />
+                <span className="font-semibold">Chain verified — no tampering detected.</span>
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* Document downloads (read-only) */}
+        <section>
+          <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-neutral-500 mb-4 flex items-center gap-2">
+            <FileText size={15} /> Investor Documents
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {VAULT_DOCS.map((doc) => (
+              <div key={doc.id} className="surface p-5 flex flex-col">
+                <div className="flex items-start gap-3 mb-4">
+                  <div className="w-9 h-9 border border-neutral-200 bg-neutral-50 flex items-center justify-center shrink-0">
+                    <FileText size={15} className="text-neutral-400" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-ink leading-tight">{doc.label}</p>
+                    <p className="font-mono text-[11px] text-neutral-500 mt-1 break-all">{doc.fileName}</p>
+                  </div>
+                </div>
+                <div className="flex gap-1 mt-auto pt-4 border-t border-neutral-200">
+                  <button className="btn-ghost text-xs flex items-center gap-1 flex-1 justify-center" title="View">
+                    <Eye size={12} /> View
+                  </button>
+                  <button className="btn-ghost text-xs flex items-center gap-1 flex-1 justify-center" title="Download">
+                    <Download size={12} /> Download
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
+    </div>
+  )
+}
