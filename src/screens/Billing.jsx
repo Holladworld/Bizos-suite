@@ -200,7 +200,7 @@ export default function Billing({ currentPlan = 'growth', onNavigateBilling, com
             <div className="col-span-1 text-right">Status</div>
           </div>
           <div className="divide-y divide-neutral-200">
-            {INVOICES.map((inv) => (
+            {invoices.map((inv) => (
               <div key={inv.id} className="grid grid-cols-12 px-6 py-3 text-sm items-center">
                 <div className="col-span-3 font-mono text-xs text-ink">{inv.id}</div>
                 <div className="col-span-4 text-neutral-600">{inv.service}</div>

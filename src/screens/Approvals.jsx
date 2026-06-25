@@ -28,15 +28,16 @@ export default function Approvals({ accessRequests: propRequests, onApproveAcces
   const [requests, setRequests] = useState(propRequests || accessRequests)
   const [query, setQuery] = useState('')
   const [profileTarget, setProfileTarget] = useState(null)
+  const [loading, setLoading] = useState(true)
   const { toast } = useToast()
 
   useEffect(() => {
-    if (!companyId) return
     let mounted = true
     ;(async () => {
+      if (!companyId) { setLoading(false); return }
       const { data, error } = await accessRequestsApi.list(companyId)
       if (!mounted) return
-      if (!error && data && data.length > 0) {
+      if (!error && data) {
         setRequests(data.map((r) => ({
           id: r.id,
           investorName: r.investor_name,
@@ -50,6 +51,7 @@ export default function Approvals({ accessRequests: propRequests, onApproveAcces
           accountStatus: r.account_status || 'Active',
         })))
       }
+      setLoading(false)
     })()
     return () => { mounted = false }
   }, [companyId])
@@ -120,7 +122,10 @@ export default function Approvals({ accessRequests: propRequests, onApproveAcces
           </div>
 
           <div className="divide-y divide-neutral-200">
-            {filtered.map((r) => (
+            {loading && (
+              <div className="px-6 py-10 text-center text-sm text-muted">Loading access requests...</div>
+            )}
+            {!loading && filtered.map((r) => (
               <div key={r.id} className="grid grid-cols-12 px-6 py-3 text-sm items-center">
                 <div className="col-span-2">
                   <p className="text-ink">{r.investorName}</p>
@@ -152,7 +157,7 @@ export default function Approvals({ accessRequests: propRequests, onApproveAcces
                 </div>
               </div>
             ))}
-            {filtered.length === 0 && (
+            {!loading && filtered.length === 0 && (
               <div className="px-6 py-10 text-center text-sm text-muted">No access requests match your search.</div>
             )}
           </div>

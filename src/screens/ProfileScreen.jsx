@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { User, Building2, Plus, Trash2 } from 'lucide-react'
 import { COUNTRIES, INDUSTRIES, ID_TYPES } from '../lib/localization'
 import { profilesApi, companiesApi } from '../lib/api'
@@ -22,6 +22,20 @@ export default function ProfileScreen({ profile, onSave, companyId, userId }) {
   const [newDirector, setNewDirector] = useState('')
   const [saved, setSaved] = useState(false)
   const { toast } = useToast()
+
+  useEffect(() => {
+    if (!companyId) return
+    let mounted = true
+    ;(async () => {
+      const { data } = await companiesApi.get(companyId)
+      if (!mounted) return
+      if (data?.directors && Array.isArray(data.directors) && data.directors.length > 0) {
+        setDirectors(data.directors.map((name, i) => ({ id: `d-${i}`, name })))
+      }
+      if (data?.name) setBiz((prev) => ({ ...prev, businessName: data.name, country: data.country || prev.country, corporateAddress: data.corporate_address || prev.corporateAddress, industry: data.industry || prev.industry }))
+    })()
+    return () => { mounted = false }
+  }, [companyId])
 
   const setK = (k, v) => setKyc((p) => ({ ...p, [k]: v }))
   const setB = (k, v) => setBiz((p) => ({ ...p, [k]: v }))
@@ -51,6 +65,7 @@ export default function ProfileScreen({ profile, onSave, companyId, userId }) {
           country: biz.country,
           corporate_address: biz.corporateAddress,
           industry: biz.industry,
+          directors: directors.map((d) => d.name),
         })
       }
       toast('Profile saved successfully.', 'success')

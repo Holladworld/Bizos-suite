@@ -2,7 +2,7 @@ import { useState, useMemo, useEffect } from 'react'
 import {
   ChevronDown, CheckCircle2, AlertTriangle, Upload, FileText, X, ShieldAlert,
   Lock, Handshake, Download, Check, Clock, RefreshCw, FileEdit, Archive, XCircle,
-  Building2, Wallet, Users, ShieldCheck, Scale, ArrowRight,
+  Building2, Wallet, Users, ShieldCheck, Scale, ArrowRight, ExternalLink,
 } from 'lucide-react'
 import { governanceDocs, DOC_CATEGORIES, CATEGORY_ACCESS, CATEGORY_BREAKDOWN } from '../data/seed'
 import { getLocalizedLabels } from '../lib/localization'
@@ -10,6 +10,7 @@ import AgentModal from '../components/AgentModal'
 import { useToast } from '../lib/ToastContext'
 import { documentsApi, agentRequestsApi } from '../lib/api'
 import { calculateScore } from '../lib/governanceScore'
+import { getSignedUrlByPath } from '../lib/storage'
 
 const STATUS_META = {
   uploaded: { label: 'Uploaded', cls: 'border-amber-300 text-amber-700 bg-amber-50', icon: Upload },
@@ -35,6 +36,7 @@ export default function LegalScreen({ country, companyName, onAgentRequest, curr
   const [openCats, setOpenCats] = useState({ 1: true, 2: true, 3: true, 4: true, 5: true })
   const [agentTarget, setAgentTarget] = useState(null)
   const [templateModal, setTemplateModal] = useState(null)
+  const [signedUrls, setSignedUrls] = useState({})
   const { toast } = useToast()
   const regulatoryItems = getLocalizedLabels(country)
 
@@ -51,9 +53,20 @@ export default function LegalScreen({ country, companyName, onAgentRequest, curr
           tier: d.category,
           status: d.status,
           fileName: d.file_name,
+          fileUrl: d.file_url,
           critical: d.critical,
           rejectReason: d.reject_reason,
         })))
+        const urls = {}
+        for (const doc of data) {
+          if (doc.file_url) {
+            try {
+              const url = await getSignedUrlByPath(doc.file_url, 60)
+              if (url) urls[doc.id] = url
+            } catch {}
+          }
+        }
+        if (mounted) setSignedUrls(urls)
       }
     })()
     return () => { mounted = false }
@@ -261,7 +274,14 @@ export default function LegalScreen({ country, companyName, onAgentRequest, curr
                                 {doc.critical && <span className="text-[9px] font-bold uppercase tracking-wide text-rose-600">Critical</span>}
                               </p>
                               {doc.fileName ? (
-                                <p className="font-mono text-[11px] text-neutral-500 mt-1 break-all">{doc.fileName}</p>
+                                <div>
+                                  <p className="font-mono text-[11px] text-neutral-500 mt-1 break-all">{doc.fileName}</p>
+                                  {signedUrls[doc.id] && (
+                                    <a href={signedUrls[doc.id]} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[11px] text-brand hover:text-brand-dark mt-1">
+                                      <ExternalLink size={10} /> View file
+                                    </a>
+                                  )}
+                                </div>
                               ) : (
                                 <p className="text-[11px] text-neutral-400 mt-1">No file uploaded</p>
                               )}

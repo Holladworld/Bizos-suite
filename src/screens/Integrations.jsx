@@ -1,5 +1,8 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Plug, CheckCircle2, Plus, X, Webhook } from 'lucide-react'
+import { companiesApi } from '../lib/api'
+import { useToast } from '../lib/ToastContext'
+import { useAuth } from '../hooks/useAuth'
 
 const APPS = [
   { id: 'quickbooks', name: 'QuickBooks', desc: 'Sync chart of accounts and invoices automatically.' },
@@ -26,16 +29,55 @@ export default function Integrations() {
   const [endpoint, setEndpoint] = useState('')
   const [apiKey, setApiKey] = useState('')
   const [mappings, setMappings] = useState({})
+  const { toast } = useToast()
+  const { company } = useAuth()
+  const companyId = company?.id
 
-  const handleConnect = (id) => {
+  useEffect(() => {
+    if (!companyId) return
+    let mounted = true
+    ;(async () => {
+      const { data } = await companiesApi.get(companyId)
+      if (!mounted || !data?.preferences) return
+      const prefs = data.preferences
+      if (prefs.connected) setConnected(prefs.connected)
+      if (prefs.customConnected) setCustomConnected(prefs.customConnected)
+      if (prefs.endpoint) setEndpoint(prefs.endpoint)
+      if (prefs.mappings) setMappings(prefs.mappings)
+    })()
+    return () => { mounted = false }
+  }, [companyId])
+
+  const savePreferences = async (prefs) => {
+    if (!companyId) return
+    const { data: current } = await companiesApi.get(companyId)
+    const existing = current?.preferences || {}
+    await companiesApi.update(companyId, { preferences: { ...existing, ...prefs } })
+  }
+
+  const handleConnect = async (id) => {
     setConnected((prev) => ({ ...prev, [id]: 'loading' }))
-    setTimeout(() => {
+    setTimeout(async () => {
       setConnected((prev) => ({ ...prev, [id]: 'connected' }))
+      await savePreferences({ connected: { ...connected, [id]: 'connected' } })
+      toast(`${APPS.find((a) => a.id === id)?.name} connected successfully.`, 'success')
     }, 2000)
   }
 
-  const handleCustomConnect = () => {
+  const handleDisconnect = async (id) => {
+    setConnected((prev) => {
+      const next = { ...prev }
+      delete next[id]
+      return next
+    })
+    await savePreferences({ connected: { ...connected, [id]: undefined } })
+    toast(`${APPS.find((a) => a.id === id)?.name} disconnected.`, 'info')
+  }
+
+  const handleCustomConnect = async () => {
     setCustomConnected(true)
+    await savePreferences({ customConnected: true, endpoint, apiKey, mappings })
+    toast('Custom ERP/CRM connected successfully.', 'success')
     setTimeout(() => setShowCustom(false), 1500)
   }
 
@@ -64,11 +106,11 @@ export default function Integrations() {
               <h3 className="text-sm font-semibold text-ink">{app.name}</h3>
               <p className="text-xs text-muted mt-1 mb-5 flex-1">{app.desc}</p>
               <button
-                onClick={() => handleConnect(app.id)}
-                disabled={state === 'loading' || state === 'connected'}
+                onClick={() => state === 'connected' ? handleDisconnect(app.id) : handleConnect(app.id)}
+                disabled={state === 'loading'}
                 className={state === 'connected' ? 'btn-secondary text-xs' : 'btn-primary text-xs'}
               >
-                {state === 'loading' ? 'Connecting…' : state === 'connected' ? 'Connected' : 'Connect Tool'}
+                {state === 'loading' ? 'Connecting…' : state === 'connected' ? 'Disconnect' : 'Connect Tool'}
               </button>
             </div>
           )

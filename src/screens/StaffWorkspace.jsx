@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { CheckCircle2, AlertTriangle, Upload, Lock, Pencil, Trash2, Plus, BookOpen, FileText, ClipboardList } from 'lucide-react'
+import { CheckCircle2, AlertTriangle, Upload, Lock, Pencil, Trash2, Plus, BookOpen, FileText, ClipboardList, ExternalLink } from 'lucide-react'
 import { useLedger } from '../lib/LedgerContext'
 import { categories, docCategories } from '../data/seed'
 import { formatCurrency, formatDate } from '../lib/format'
@@ -7,6 +7,7 @@ import LedgerOverlay from '../components/LedgerOverlay'
 import { documentsApi } from '../lib/api'
 import { useAuth } from '../hooks/useAuth'
 import { useToast } from '../lib/ToastContext'
+import { getSignedUrlByPath } from '../lib/storage'
 
 const TIME_WINDOW_MS = 30 * 60 * 1000
 
@@ -260,9 +261,30 @@ function DocsTab() {
   const [category, setCategory] = useState(docCategories[0])
   const [fileName, setFileName] = useState('')
   const [uploading, setUploading] = useState(false)
+  const [signedUrls, setSignedUrls] = useState({})
   const fileInputRef = useRef(null)
   const { user, profile, company } = useAuth()
   const { toast } = useToast()
+
+  useEffect(() => {
+    if (!company?.id) return
+    let mounted = true
+    ;(async () => {
+      const { data } = await documentsApi.list(company.id)
+      if (!mounted || !data) return
+      const urls = {}
+      for (const doc of data) {
+        if (doc.file_url) {
+          try {
+            const url = await getSignedUrlByPath(doc.file_url, 60)
+            if (url) urls[doc.id] = url
+          } catch {}
+        }
+      }
+      if (mounted) setSignedUrls(urls)
+    })()
+    return () => { mounted = false }
+  }, [company?.id])
 
   const handleUpload = async (e) => {
     e.preventDefault()
@@ -286,6 +308,12 @@ function DocsTab() {
         toast('Upload failed: ' + error, 'error')
       } else {
         addDocument({ name, category, uploadedBy: profile?.full_name || 'Staff' })
+        if (data?.file_url) {
+          try {
+            const url = await getSignedUrlByPath(data.file_url, 60)
+            if (url) setSignedUrls((prev) => ({ ...prev, [data.id]: url }))
+          } catch {}
+        }
         toast('Document uploaded successfully.', 'success')
       }
     } catch (err) {
@@ -336,6 +364,11 @@ function DocsTab() {
               <div className="col-span-4">
                 <p className="text-ink">{d.name}</p>
                 <p className="font-mono text-[11px] text-neutral-500 mt-0.5">{d.id}</p>
+                {signedUrls[d.id] && (
+                  <a href={signedUrls[d.id]} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[11px] text-brand hover:text-brand-dark mt-1">
+                    <ExternalLink size={10} /> View file
+                  </a>
+                )}
               </div>
               <div className="col-span-3 text-xs text-neutral-600">{d.category}</div>
               <div className="col-span-2 font-mono text-xs text-neutral-600">{formatDate(d.uploadedAt)}</div>
