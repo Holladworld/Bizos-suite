@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { User, Building2, Plus, Trash2 } from 'lucide-react'
-import { COUNTRIES, INDUSTRIES, ID_TYPES } from '../lib/localization'
+import { COUNTRIES, INDUSTRIES } from '../lib/localization'
+import { getCountryIdTypes } from '../lib/idTypes'
 import { profilesApi, companiesApi } from '../lib/api'
 import { useToast } from '../lib/ToastContext'
 import { supabase } from '../lib/supabase'
@@ -56,7 +57,9 @@ export default function ProfileScreen({ profile, onSave, companyId, userId }) {
         await profilesApi.update(userId, {
           full_name: kyc.fullName,
           phone: kyc.phone,
-          id_verification: kyc.idType,
+          id_type: kyc.idType,
+          id_number: kyc.idNumber,
+          home_address: kyc.address,
         })
       }
       if (companyId) {
@@ -76,7 +79,7 @@ export default function ProfileScreen({ profile, onSave, companyId, userId }) {
     setTimeout(() => setSaved(false), 2000)
   }
 
-  const idTypes = ID_TYPES[kyc.idType ? biz.country : 'Nigeria'] || ID_TYPES.Nigeria
+  const idTypes = getCountryIdTypes(biz.country)
 
   return (
     <div className="p-8 lg:p-10 space-y-8 animate-fade-in">

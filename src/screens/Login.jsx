@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react'
-import { Building2, X, FileText, Scroll, Check, AlertCircle } from 'lucide-react'
+import { Building2, X, FileText, Scroll, Check, AlertCircle, Eye, EyeOff } from 'lucide-react'
 import { COUNTRIES, getDefaultCurrency } from '../lib/localization'
 import { supabase } from '../lib/supabase'
 import { useToast } from '../lib/ToastContext'
+import { getCountryIdTypes } from '../lib/idTypes'
 
 function GoogleIcon({ size = 16 }) {
   return (
@@ -50,7 +51,26 @@ export default function Login({ onOnboarded }) {
   const [company, setCompany] = useState('')
   const [founderEmail, setFounderEmail] = useState('')
   const [regPassword, setRegPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [country, setCountry] = useState('Nigeria')
+  const [showCountryModal, setShowCountryModal] = useState(false)
+  const [googleCountry, setGoogleCountry] = useState('Nigeria')
+
+  const passwordStrength = (() => {
+    const p = regPassword
+    if (!p) return { score: 0, label: '', color: '', suggestions: [] }
+    let score = 0
+    const suggestions = []
+    if (p.length >= 8) score++; else suggestions.push('Use at least 8 characters')
+    if (/[A-Z]/.test(p)) score++; else suggestions.push('Include uppercase letters')
+    if (/[a-z]/.test(p)) score++; else suggestions.push('Include lowercase letters')
+    if (/[0-9]/.test(p)) score++; else suggestions.push('Include numbers')
+    if (/[^A-Za-z0-9]/.test(p)) score++; else suggestions.push('Include special characters')
+    const labels = ['Very Weak', 'Weak', 'Fair', 'Strong', 'Very Strong']
+    const colors = ['bg-rose-500', 'bg-rose-400', 'bg-amber-400', 'bg-emerald-400', 'bg-emerald-500']
+    const idx = Math.min(score, 4)
+    return { score, label: labels[idx], color: colors[idx], suggestions }
+  })()
 
   const signInWithGoogle = async () => {
     setAuthError(null)
@@ -66,6 +86,36 @@ export default function Login({ onOnboarded }) {
     }
   }
 
+  // After Google OAuth redirect, check if user needs country selection
+  useEffect(() => {
+    const checkGoogleUser = async () => {
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session?.user) return
+      const { data: profile } = await supabase.from('profiles').select('id, company_id, onboarding_complete').eq('id', session.user.id).maybeSingle()
+      if (profile && !profile.onboarding_complete && !profile.company_id) {
+        setShowCountryModal(true)
+      }
+    }
+    checkGoogleUser()
+  }, [])
+
+  const saveGoogleCountry = async () => {
+    const { data: { session } } = await supabase.auth.getSession()
+    if (!session?.user) return
+    const defaultCurrency = getDefaultCurrency(googleCountry).code
+    const { data: newCompany } = await supabase
+      .from('companies')
+      .insert({ name: session.user.email.split('@')[0] + ' Business', slug: session.user.email.split('@')[0].toLowerCase().replace(/[^a-z0-9]+/g, '-'), country: googleCountry, currency: defaultCurrency, subscription_tier: 'seed', owner_id: session.user.id })
+      .select().single()
+    if (newCompany) {
+      await supabase.from('profiles').upsert({ id: session.user.id, email: session.user.email, role: 'founder', company_id: newCompany.id, onboarding_complete: false })
+      await supabase.from('subscriptions').insert({ company_id: newCompany.id, plan: 'seed', status: 'active', renewal_date: new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0] })
+    }
+    setShowCountryModal(false)
+    toast('Country saved. Complete your profile to finish onboarding.', 'success')
+    onOnboarded?.({ founderEmail: session.user.email, country: googleCountry, currency: defaultCurrency, role: 'founder', companyId: newCompany?.id })
+  }
+
   const signIn = async (e) => {
     e.preventDefault()
     setAuthError(null)
@@ -74,9 +124,9 @@ export default function Login({ onOnboarded }) {
       const { data, error } = await supabase.auth.signInWithPassword({ email, password })
       if (error) throw error
       toast('Signed in successfully.', 'success')
-      const { data: profile } = await supabase.from('profiles').select('role, company_id').eq('id', data.user.id).maybeSingle()
+      const { data: profile } = await supabase.from('profiles').select('role, company_id, onboarding_complete').eq('id', data.user.id).maybeSingle()
       const role = profile?.role || 'founder'
-      onOnboarded?.({ email, role, companyId: profile?.company_id })
+      onOnboarded?.({ email, role, companyId: profile?.company_id, onboardingComplete: profile?.onboarding_complete })
     } catch (err) {
       setAuthError(err.message || 'Invalid credentials')
       toast('Sign-in failed: ' + (err.message || 'Invalid credentials'), 'error')
@@ -101,11 +151,11 @@ export default function Login({ onOnboarded }) {
         .select()
         .single()
       if (newCompany) {
-        await supabase.from('profiles').insert({ id: data.user.id, email: founderEmail, role: 'founder', company_id: newCompany.id })
+        await supabase.from('profiles').insert({ id: data.user.id, email: founderEmail, role: 'founder', company_id: newCompany.id, onboarding_complete: false })
         await supabase.from('subscriptions').insert({ company_id: newCompany.id, plan: 'seed', status: 'active', renewal_date: new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0] })
       }
       toast('Account created successfully.', 'success')
-      onOnboarded?.({ company, founderEmail, country, currency: defaultCurrency, role: 'founder', companyId: newCompany?.id })
+      onOnboarded?.({ company, founderEmail, country, currency: defaultCurrency, role: 'founder', companyId: newCompany?.id, onboardingComplete: false })
     } catch (err) {
       setAuthError(err.message || 'Failed to create account')
       toast('Sign-up failed: ' + (err.message || 'Email already exists'), 'error')
@@ -224,14 +274,38 @@ export default function Login({ onOnboarded }) {
                 </div>
                 <div>
                   <label htmlFor="regPassword" className="label-above">Password</label>
-                  <input
-                    id="regPassword"
-                    type="password"
-                    value={regPassword}
-                    onChange={(e) => setRegPassword(e.target.value)}
-                    placeholder="••••••••"
-                    className="input-flat"
-                  />
+                  <div className="relative">
+                    <input
+                      id="regPassword"
+                      type={showPassword ? 'text' : 'password'}
+                      value={regPassword}
+                      onChange={(e) => setRegPassword(e.target.value)}
+                      placeholder="••••••••"
+                      className="input-flat pr-10"
+                    />
+                    <button type="button" onClick={() => setShowPassword((s) => !s)} className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-ink" aria-label={showPassword ? 'Hide password' : 'Show password'}>
+                      {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  </div>
+                  {regPassword && (
+                    <div className="mt-2 space-y-1.5">
+                      <div className="flex items-center gap-2">
+                        <div className="flex-1 h-1.5 bg-neutral-100">
+                          <div className={`h-full transition-all duration-300 ${passwordStrength.color}`} style={{ width: `${(passwordStrength.score / 5) * 100}%` }} />
+                        </div>
+                        <span className="text-[11px] font-semibold text-neutral-500 w-20 text-right">{passwordStrength.label}</span>
+                      </div>
+                      {passwordStrength.suggestions.length > 0 && (
+                        <ul className="space-y-0.5">
+                          {passwordStrength.suggestions.map((s) => (
+                            <li key={s} className="text-[11px] text-muted flex items-center gap-1.5">
+                              <span className="w-1 h-1 bg-neutral-300" /> {s}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  )}
                 </div>
                 <div>
                   <label htmlFor="country" className="label-above">Country</label>
@@ -283,6 +357,29 @@ export default function Login({ onOnboarded }) {
           </button>
         </div>
       </div>
+
+      {/* Google OAuth Country Selection Modal */}
+      {showCountryModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
+          <div className="absolute inset-0 bg-ink/40" aria-hidden />
+          <div className="relative bg-surface border border-neutral-200 w-full max-w-sm animate-fade-in">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-neutral-200">
+              <h2 className="text-sm font-semibold text-ink flex items-center gap-2"><Building2 size={15} /> Select Your Country</h2>
+              <button onClick={() => setShowCountryModal(false)} className="text-neutral-400 hover:text-ink"><X size={18} /></button>
+            </div>
+            <div className="px-6 py-5 space-y-4">
+              <p className="text-xs text-muted">To complete your Google sign-up, please select your operating country so we can configure your compliance requirements.</p>
+              <div>
+                <label className="label-above">Country</label>
+                <select value={googleCountry} onChange={(e) => setGoogleCountry(e.target.value)} className="input-flat">
+                  {COUNTRIES.map((c) => (<option key={c}>{c}</option>))}
+                </select>
+              </div>
+              <button onClick={saveGoogleCountry} className="btn-primary w-full">Continue</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Cookie Consent Banner */}
       {!cookieAccepted && (

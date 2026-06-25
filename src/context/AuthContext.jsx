@@ -104,6 +104,7 @@ export function AuthProvider({ children }) {
     isLoading,
     signOut,
     refreshProfile,
+    onboardingComplete: profile?.onboarding_complete || false,
   }
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

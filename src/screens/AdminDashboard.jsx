@@ -241,7 +241,17 @@ function StaffManagement({ companyId }) {
           <div className="col-span-1 text-right">Action</div>
         </div>
         <div className="divide-y divide-neutral-200">
-          {staff.map((s) => (
+          {loading && (
+            <div className="px-6 py-10 text-center text-sm text-muted">Loading staff...</div>
+          )}
+          {!loading && staff.length === 0 && (
+            <div className="px-6 py-12 text-center">
+              <Users size={28} className="text-neutral-300 mx-auto mb-3" />
+              <p className="text-sm font-semibold text-ink">No staff members yet</p>
+              <p className="text-xs text-muted mt-1">Invite team members using the form above to give them workspace access.</p>
+            </div>
+          )}
+          {!loading && staff.map((s) => (
             <div key={s.id} className="grid grid-cols-12 px-6 py-3 text-sm items-center">
               <div className="col-span-4 text-ink">{s.name}</div>
               <div className="col-span-4 text-neutral-600">{s.email}</div>

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { X, ChevronRight, ChevronLeft, Building2 } from 'lucide-react'
-import { COUNTRIES, INDUSTRIES, ID_TYPES } from '../lib/localization'
+import { COUNTRIES, INDUSTRIES } from '../lib/localization'
+import { getCountryIdTypes } from '../lib/idTypes'
 
 const EMPTY = {
   fullName: '',
@@ -59,7 +60,7 @@ export default function OnboardingWizard({ open, onClose, onSave }) {
           {step === 1 ? (
             <Step1 data={data} set={set} />
           ) : (
-            <Step2 data={data} set={set} />
+            <Step2 data={data} set={set} onBack={() => setStep(1)} />
           )}
         </div>
 
@@ -87,7 +88,7 @@ export default function OnboardingWizard({ open, onClose, onSave }) {
 }
 
 function Step1({ data, set }) {
-  const idTypes = ID_TYPES[data.country] || ID_TYPES.Nigeria
+  const idTypes = getCountryIdTypes(data.country)
   return (
     <div className="space-y-5">
       <div>
@@ -99,6 +100,15 @@ function Step1({ data, set }) {
           className="input-flat"
           placeholder="As it appears on your ID"
         />
+      </div>
+      <div>
+        <label className="label-above">Operating Country</label>
+        <select value={data.country} onChange={(e) => set('country', e.target.value)} className="input-flat">
+          {COUNTRIES.map((c) => (
+            <option key={c}>{c}</option>
+          ))}
+        </select>
+        <p className="text-[11px] text-muted mt-1">ID types are tailored to your selected country.</p>
       </div>
       <div>
         <label className="label-above">Government ID Type</label>
@@ -133,7 +143,7 @@ function Step1({ data, set }) {
   )
 }
 
-function Step2({ data, set }) {
+function Step2({ data, set, onBack }) {
   return (
     <div className="space-y-5">
       <div>
@@ -147,7 +157,12 @@ function Step2({ data, set }) {
         />
       </div>
       <div>
-        <label className="label-above">Operating Country</label>
+        <div className="flex items-center justify-between">
+          <label className="label-above">Operating Country</label>
+          <button type="button" onClick={onBack} className="text-[11px] text-brand hover:text-brand-dark">
+            Change country?
+          </button>
+        </div>
         <select value={data.country} onChange={(e) => set('country', e.target.value)} className="input-flat">
           {COUNTRIES.map((c) => (
             <option key={c}>{c}</option>

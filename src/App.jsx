@@ -6,9 +6,11 @@ import OnboardingWizard from './components/OnboardingWizard'
 import UpgradeModal from './components/UpgradeModal'
 import { LedgerProvider } from './lib/LedgerContext'
 import { ToastProvider } from './lib/ToastContext'
-import { AuthProvider } from './context/AuthContext'
+import { AuthProvider, useAuth } from './context/AuthContext'
 import { COMPANY_NAV, STAFF_NAV, PLATFORM_NAV } from './data/nav'
 import { companyName as defaultCompany, adminUser, staffUser } from './data/seed'
+import { supabase } from './lib/supabase'
+import { profilesApi, companiesApi } from './lib/api'
 import Discover from './screens/Discover'
 import PublicCompanyProfile from './screens/PublicCompanyProfile'
 
@@ -23,11 +25,12 @@ const isProfileComplete = (profile) => {
 
 const DEFAULT_PREFS = { country: 'Nigeria', currency: 'NGN', dateFormat: 'DD/MM/YYYY', timezone: 'Africa/Lagos (WAT)' }
 
-export default function App() {
+function AppInner() {
+  const { user, profile, company: authCompany, role, onboardingComplete, refreshProfile } = useAuth()
   const [view, setView] = useState('login')
   const [company, setCompany] = useState(defaultCompany)
   const [admin, setAdmin] = useState(adminUser)
-  const [profile, setProfile] = useState(null)
+  const [profileData, setProfileData] = useState(null)
   const [isPremium, setIsPremium] = useState(false)
   const [showWizard, setShowWizard] = useState(false)
   const [showUpgrade, setShowUpgrade] = useState(false)
@@ -41,22 +44,72 @@ export default function App() {
     if (match) setPublicSlug(match[1])
   }, [])
 
-  const profileComplete = isProfileComplete(profile)
-  const country = prefs.country || profile?.business?.country || 'Nigeria'
+  // When auth state changes, route based on role and onboarding status
+  useEffect(() => {
+    if (!user) { setView('login'); return }
+    if (onboardingComplete) {
+      setView(role === 'admin' ? 'platform' : role === 'staff' ? 'staff' : 'admin')
+      setShowWizard(false)
+    } else if (profile && !onboardingComplete) {
+      // First-time user who hasn't completed onboarding
+      setView('admin')
+      setShowWizard(true)
+    }
+  }, [user, profile, role, onboardingComplete])
 
-  const handleOnboarded = ({ company: companyName, founderEmail, country: signupCountry, currency: signupCurrency }) => {
+  const profileComplete = isProfileComplete(profileData)
+  const country = prefs.country || authCompany?.country || 'Nigeria'
+
+  const handleOnboarded = ({ company: companyName, founderEmail, country: signupCountry, currency: signupCurrency, role: signupRole, companyId, onboardingComplete: obComplete }) => {
     const derivedName = founderEmail ? founderEmail.split('@')[0].replace(/[._-]/g, ' ') : 'Founder'
     const name = derivedName.charAt(0).toUpperCase() + derivedName.slice(1)
-    setCompany(companyName)
+    setCompany(companyName || derivedName + ' Business')
     setAdmin({ name, role: 'Super Admin' })
     if (signupCountry) {
       setPrefs((p) => ({ ...p, country: signupCountry, currency: signupCurrency || p.currency }))
     }
-    setView('admin')
-    setShowWizard(true)
+    if (!obComplete) {
+      setView('admin')
+      setShowWizard(true)
+    } else {
+      setView(signupRole === 'admin' ? 'platform' : 'admin')
+    }
   }
 
-  const handleSaveProfile = (data) => setProfile(data)
+  const handleSaveOnboarding = async (data) => {
+    if (!user?.id) return
+    try {
+      // Save to profiles table
+      await profilesApi.update(user.id, {
+        full_name: data.fullName,
+        id_type: data.idType,
+        phone: data.phone,
+        home_address: data.address,
+        onboarding_complete: true,
+      })
+      // Save to companies table
+      if (authCompany?.id) {
+        await companiesApi.update(authCompany.id, {
+          name: data.businessName,
+          country: data.country,
+          corporate_address: data.corporateAddress,
+          industry: data.industry,
+        })
+      }
+      setProfileData({
+        kyc: { fullName: data.fullName, idType: data.idType, phone: data.phone, address: data.address },
+        business: { businessName: data.businessName, country: data.country, corporateAddress: data.corporateAddress, industry: data.industry },
+        directors: [],
+      })
+      setShowWizard(false)
+      setView('admin')
+      refreshProfile?.()
+    } catch (err) {
+      console.error('Failed to save onboarding:', err)
+    }
+  }
+
+  const handleSaveProfile = (data) => setProfileData(data)
   const handleUpgrade = () => { setIsPremium(true); setShowUpgrade(false) }
   const handleUpgradeRequest = () => setShowUpgrade(true)
   const handleSavePrefs = (newPrefs) => setPrefs(newPrefs)
@@ -66,8 +119,6 @@ export default function App() {
 
   return (
     <div className="min-h-full flex flex-col">
-      <ToastProvider>
-      <AuthProvider>
       <DevToggle activeView={view} onToggle={setView} />
       <div className="pt-9 flex-1">
         <LedgerProvider>
@@ -76,10 +127,10 @@ export default function App() {
             <DashboardShell
               nav={COMPANY_NAV}
               platformNav={PLATFORM_NAV}
-              company={company}
+              company={authCompany?.name || company}
               user={admin}
               role="admin"
-              profile={profile}
+              profile={profileData}
               profileComplete={profileComplete}
               isPremium={isPremium}
               onSaveProfile={handleSaveProfile}
@@ -104,7 +155,7 @@ export default function App() {
             <DashboardShell
               nav={COMPANY_NAV}
               platformNav={PLATFORM_NAV}
-              company={company}
+              company={authCompany?.name || company}
               user={admin}
               role="admin"
               country={country}
@@ -125,14 +176,7 @@ export default function App() {
       <OnboardingWizard
         open={showWizard}
         onClose={() => setShowWizard(false)}
-        onSave={(data) => {
-          setProfile({
-            kyc: { fullName: data.fullName, idType: data.idType, phone: data.phone, address: data.address },
-            business: { businessName: data.businessName, country: data.country, corporateAddress: data.corporateAddress, industry: data.industry },
-            directors: [],
-          })
-          setShowWizard(false)
-        }}
+        onSave={handleSaveOnboarding}
       />
 
       <UpgradeModal
@@ -140,8 +184,16 @@ export default function App() {
         onClose={() => setShowUpgrade(false)}
         onUpgrade={handleUpgrade}
       />
-      </AuthProvider>
-      </ToastProvider>
     </div>
+  )
+}
+
+export default function App() {
+  return (
+    <ToastProvider>
+      <AuthProvider>
+        <AppInner />
+      </AuthProvider>
+    </ToastProvider>
   )
 }
