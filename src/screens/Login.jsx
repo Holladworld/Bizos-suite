@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Building2, X, FileText, Scroll, Check, AlertCircle, Eye, EyeOff } from 'lucide-react'
+import { Building2, X, FileText, Scroll, Check, AlertCircle, Eye, EyeOff, Loader2, Mail } from 'lucide-react'
 import { COUNTRIES, getDefaultCurrency } from '../lib/localization'
 import { supabase } from '../lib/supabase'
 import { useToast } from '../lib/ToastContext'
@@ -46,6 +46,12 @@ export default function Login({ onOnboarded }) {
   // sign-in fields
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [showSignInPassword, setShowSignInPassword] = useState(false)
+  const [rememberMe, setRememberMe] = useState(true)
+  const [forgotMode, setForgotMode] = useState(false)
+  const [forgotEmail, setForgotEmail] = useState('')
+  const [forgotSent, setForgotSent] = useState(false)
+  const [forgotLoading, setForgotLoading] = useState(false)
 
   // create-account fields
   const [company, setCompany] = useState('')
@@ -164,6 +170,26 @@ export default function Login({ onOnboarded }) {
     }
   }
 
+  const handleForgotPassword = async (e) => {
+    e.preventDefault()
+    setAuthError(null)
+    if (!forgotEmail.trim()) return
+    setForgotLoading(true)
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(forgotEmail.trim(), {
+        redirectTo: window.location.origin,
+      })
+      if (error) throw error
+      setForgotSent(true)
+      toast('Password reset link sent to your email.', 'success')
+    } catch (err) {
+      setAuthError(err.message || 'Could not send reset email')
+      toast('Reset failed: ' + (err.message || 'Unknown error'), 'error')
+    } finally {
+      setForgotLoading(false)
+    }
+  }
+
   return (
     <div className="min-h-full flex items-center justify-center bg-neutral-50 px-4 py-12">
       <div className="w-full max-w-[440px]">
@@ -216,22 +242,49 @@ export default function Login({ onOnboarded }) {
                     placeholder="you@company.com"
                     className="input-flat"
                     autoComplete="email"
+                    name="email"
                   />
                 </div>
                 <div>
                   <label htmlFor="password" className="label-above">Password</label>
-                  <input
-                    id="password"
-                    type="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••"
-                    className="input-flat"
-                    autoComplete="current-password"
-                  />
+                  <div className="relative">
+                    <input
+                      id="password"
+                      type={showSignInPassword ? 'text' : 'password'}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="••••••••"
+                      className="input-flat pr-10"
+                      autoComplete="current-password"
+                      name="password"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowSignInPassword((s) => !s)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-ink"
+                      aria-label={showSignInPassword ? 'Hide password' : 'Show password'}
+                    >
+                      {showSignInPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  </div>
                 </div>
-                <div className="flex justify-end">
-                  <button type="button" className="link-secondary">Forgot password?</button>
+                <div className="flex items-center justify-between">
+                  <label className="flex items-center gap-2 text-sm text-ink cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={rememberMe}
+                      onChange={(e) => setRememberMe(e.target.checked)}
+                      className="w-4 h-4 accent-brand"
+                    />
+                    Remember me
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => { setForgotMode(true); setAuthError(null) }}
+                    className="link-secondary"
+                  >
+                    Forgot password?
+                  </button>
                 </div>
                 <button type="submit" className="btn-primary w-full" disabled={submitting}>{submitting ? 'Signing in...' : 'Sign In'}</button>
                 {authError && (
@@ -282,6 +335,8 @@ export default function Login({ onOnboarded }) {
                       onChange={(e) => setRegPassword(e.target.value)}
                       placeholder="••••••••"
                       className="input-flat pr-10"
+                      autoComplete="new-password"
+                      name="password"
                     />
                     <button type="button" onClick={() => setShowPassword((s) => !s)} className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-ink" aria-label={showPassword ? 'Hide password' : 'Show password'}>
                       {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
@@ -410,6 +465,61 @@ export default function Login({ onOnboarded }) {
               <pre className="text-xs text-neutral-600 leading-relaxed whitespace-pre-wrap font-sans">
                 {legalModal === 'terms' ? TERMS_TEXT : PRIVACY_TEXT}
               </pre>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Forgot Password Modal */}
+      {forgotMode && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
+          <div className="absolute inset-0 bg-ink/40" onClick={() => { setForgotMode(false); setForgotSent(false); setAuthError(null) }} aria-hidden />
+          <div className="relative bg-surface border border-neutral-200 w-full max-w-sm animate-fade-in">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-neutral-200">
+              <h2 className="text-sm font-semibold text-ink flex items-center gap-2"><Mail size={15} /> Reset Password</h2>
+              <button onClick={() => { setForgotMode(false); setForgotSent(false); setAuthError(null) }} className="text-neutral-400 hover:text-ink"><X size={18} /></button>
+            </div>
+            <div className="px-6 py-5 space-y-4">
+              {forgotSent ? (
+                <div className="text-center space-y-3">
+                  <div className="w-10 h-10 bg-emerald-50 flex items-center justify-center mx-auto">
+                    <Check size={20} className="text-emerald-600" />
+                  </div>
+                  <p className="text-sm font-semibold text-ink">Check your email</p>
+                  <p className="text-xs text-muted">We sent a password reset link to <span className="font-semibold text-ink">{forgotEmail}</span></p>
+                  <button onClick={() => { setForgotMode(false); setForgotSent(false) }} className="btn-primary w-full">Back to sign in</button>
+                </div>
+              ) : (
+                <>
+                  <p className="text-xs text-muted">Enter your email and we'll send you a secure reset link.</p>
+                  {authError && (
+                    <div className="flex items-center gap-2 text-xs text-rose-600 border border-rose-200 bg-rose-50 px-3 py-2">
+                      <AlertCircle size={14} /> {authError}
+                    </div>
+                  )}
+                  <form onSubmit={handleForgotPassword} className="space-y-4">
+                    <div>
+                      <label htmlFor="forgotEmail" className="label-above">Email address</label>
+                      <input
+                        id="forgotEmail"
+                        type="email"
+                        required
+                        value={forgotEmail}
+                        onChange={(e) => setForgotEmail(e.target.value)}
+                        placeholder="you@company.com"
+                        className="input-flat"
+                        autoComplete="email"
+                        name="email"
+                      />
+                    </div>
+                    <button type="submit" className="btn-primary w-full flex items-center justify-center gap-2" disabled={forgotLoading}>
+                      {forgotLoading ? <Loader2 size={15} className="animate-spin" /> : <Mail size={15} />}
+                      {forgotLoading ? 'Sending...' : 'Send reset link'}
+                    </button>
+                  </form>
+                  <button onClick={() => { setForgotMode(false); setAuthError(null) }} className="link-secondary w-full text-center">Back to sign in</button>
+                </>
+              )}
             </div>
           </div>
         </div>
