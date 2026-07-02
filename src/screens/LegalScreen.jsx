@@ -2,7 +2,7 @@ import { useState, useMemo, useEffect } from 'react'
 import {
   ChevronDown, CheckCircle2, AlertTriangle, Upload, FileText, X, ShieldAlert,
   Lock, Handshake, Download, Check, Clock, RefreshCw, FileEdit, Archive, XCircle,
-  Building2, Wallet, Users, ShieldCheck, Scale, ArrowRight, ExternalLink,
+  Building2, Wallet, Users, ShieldCheck, Scale, ArrowRight, ExternalLink, ArrowLeft,
 } from 'lucide-react'
 import { governanceDocs, DOC_CATEGORIES, CATEGORY_ACCESS, CATEGORY_BREAKDOWN } from '../data/seed'
 import { getLocalizedLabels } from '../lib/localization'
@@ -31,7 +31,7 @@ function healthColor(score) {
   return { bar: 'bg-rose-500', text: 'text-rose-700', label: 'Early Stage' }
 }
 
-export default function LegalScreen({ country, companyName, onAgentRequest, currentPlan = 'growth', onNavigateBilling, companyId }) {
+export default function LegalScreen({ country, companyName, onAgentRequest, currentPlan = 'growth', onNavigateBilling, companyId, onNavigate }) {
   const [docs, setDocs] = useState(governanceDocs)
   const [openCats, setOpenCats] = useState({ 1: true, 2: true, 3: true, 4: true, 5: true })
   const [agentTarget, setAgentTarget] = useState(null)
@@ -125,6 +125,11 @@ export default function LegalScreen({ country, companyName, onAgentRequest, curr
   return (
     <div className="p-8 lg:p-10 space-y-10 animate-fade-in">
       <div>
+        {onNavigate && (
+          <button onClick={() => onNavigate('dashboard')} className="btn-ghost text-xs flex items-center gap-1.5 mb-4">
+            <ArrowLeft size={14} /> Back to Dashboard
+          </button>
+        )}
         <h1 className="text-2xl font-bold text-ink">Legal & Compliance</h1>
         <p className="text-sm text-muted mt-1">
           Functional governance architecture · Regulatory identifiers ({country || 'Nigeria'})

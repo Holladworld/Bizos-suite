@@ -16,6 +16,7 @@ const LOCALE_BY_CODE = {
 
 export function formatCurrency(value, currencyCode = 'NGN') {
   const cur = getCurrencyByCode(currencyCode)
+  if (value == null || isNaN(Number(value))) return `${cur.symbol}0.00`
   const locale = LOCALE_BY_CODE[cur.code] || 'en-US'
   try {
     return new Intl.NumberFormat(locale, {

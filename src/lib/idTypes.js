@@ -1,6 +1,6 @@
 export const ID_TYPES_BY_COUNTRY = {
-  Nigeria: ['NIN', "Driver's License", 'International Passport', 'Voter Card'],
-  'United States': ["Driver's License", 'US Passport', 'State ID', 'Permanent Resident Card'],
+  Nigeria: ['NIN', 'BVN', 'Voters Card', 'International Passport'],
+  'United States': ['SSN', 'EIN', 'US Passport', "US Driver's License"],
   'United Kingdom': ['Passport', "Driver's License", 'Biometric Residence Permit'],
   Australia: ['Passport', "Driver's License", 'Medicare Card'],
   Canada: ['Passport', "Driver's License", 'PR Card'],

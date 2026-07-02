@@ -18,6 +18,8 @@ function GoogleIcon({ size = 16 }) {
 
 const COOKIE_KEY = 'bizosCookieConsent'
 
+const BLOCKED_EMAIL_DOMAINS = ['gmail.com', 'yahoo.com', 'hotmail.com', 'outlook.com', 'yahoo.co.uk', 'icloud.com', 'live.com', 'aol.com']
+
 const TERMS_TEXT = `Terms of Service\n\n1. Acceptance of Terms\nBy accessing and using Bizos Suite ("the Platform"), you agree to be bound by these Terms of Service. If you do not agree, please discontinue use immediately.\n\n2. Platform Description\nBizos Suite provides enterprise finance governance, compliance document management, and investor portal infrastructure for registered companies. The Platform is not a financial advisor, legal counsel, or investment broker.\n\n3. User Responsibilities\nYou are responsible for the accuracy of all documents uploaded to the Platform. You must maintain truthful financial records and comply with all applicable local and international regulations.\n\n4. Subscription and Billing\nAccess to certain features requires a paid subscription. Subscriptions are billed monthly in your selected currency. Agent service tokens are non-refundable once purchased.\n\n5. Intellectual Property\nAll templates, blueprints, and compliance matrices provided through the Platform remain the intellectual property of Bizos Suite. You receive a limited license to use these materials within your registered company.\n\n6. Limitation of Liability\nBizos Suite shall not be liable for any indirect, incidental, or consequential damages arising from the use of the Platform. All investment decisions made through the Platform are solely at your own risk.\n\n7. Termination\nWe reserve the right to suspend or terminate accounts that violate these Terms or engage in fraudulent activity.`
 
 const PRIVACY_TEXT = `Privacy Policy\n\n1. Data Collection\nBizos Suite collects company information, founder identity data, financial records, and compliance documents necessary for platform operation. We do not sell your data to third parties.\n\n2. Data Storage and Security\nAll data is encrypted at rest and in transit. Documents are stored in isolated tenant containers with row-level security policies. Access is logged through our audit trail system.\n\n3. Data Usage\nYour data is used to provide governance tools, generate compliance reports, and facilitate investor access upon your explicit approval. We use analytical data nodes to ensure institutional compliance integrity.\n\n4. Investor Access\nInvestors may only view your documents through time-limited access tokens that you explicitly generate and approve. You may revoke access at any time.\n\n5. Data Retention\nFinancial records are retained for the duration of your subscription. Upon cancellation, you may export your data for 30 days before it is permanently deleted.\n\n6. Cookie Usage\nWe use essential cookies to maintain session integrity and authentication. Analytical cookies help us improve platform performance and compliance monitoring.\n\n7. Your Rights\nYou may request data export, correction, or deletion at any time. Contact compliance@bizossuite.com for data-related inquiries.`
@@ -61,6 +63,20 @@ export default function Login({ onOnboarded }) {
   const [country, setCountry] = useState('Nigeria')
   const [showCountryModal, setShowCountryModal] = useState(false)
   const [googleCountry, setGoogleCountry] = useState('Nigeria')
+
+  const PHONE_REGEX_BY_COUNTRY = {
+    Nigeria: /^\+234[789]\d{9}$/,
+    'United States': /^\+1[2-9]\d{9}$/,
+    'United Kingdom': /^\+44[1-9]\d{8,9}$/,
+    Canada: /^\+1[2-9]\d{9}$/,
+    Australia: /^\+61[2-9]\d{8}$/,
+    Germany: /^\+49[1-9]\d{9,11}$/,
+    Singapore: /^\+65[689]\d{7}$/,
+    'South Africa': /^\+27[1-9]\d{8}$/,
+    Kenya: /^\+254[17]\d{8}$/,
+    India: /^\+91[6-9]\d{9}$/,
+    UAE: /^\+971[2-9]\d{7,8}$/,
+  }
 
   const passwordStrength = (() => {
     const p = regPassword
@@ -145,6 +161,13 @@ export default function Login({ onOnboarded }) {
     e.preventDefault()
     setAuthError(null)
     if (!company || !founderEmail || !regPassword) return
+    // Block generic email domains
+    const emailDomain = founderEmail.split('@')[1]?.toLowerCase()
+    if (BLOCKED_EMAIL_DOMAINS.includes(emailDomain)) {
+      setAuthError('Bizos requires a verified corporate domain email')
+      toast('Bizos requires a verified corporate domain email', 'error')
+      return
+    }
     setSubmitting(true)
     try {
       const { data, error } = await supabase.auth.signUp({ email: founderEmail, password: regPassword })

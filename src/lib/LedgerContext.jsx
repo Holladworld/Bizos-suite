@@ -5,15 +5,18 @@ const LedgerContext = createContext(null)
 
 const nextTxnId = () => `TXN-${Math.floor(1000 + Math.random() * 9000)}`
 
-export function LedgerProvider({ children }) {
-  const [transactions, setTransactions] = useState(() =>
-    [...recentTransactions, ...staffTransactions].map((t) => ({
-      ...t,
-      type: t.type || (t.amount >= 0 ? 'Income' : 'Expense'),
-      createdAt: t.createdAt || new Date(`${t.date}T10:00:00Z`).getTime(),
-      locked: t.locked ?? false,
-    })),
-  )
+export function LedgerProvider({ children, demoMode = false }) {
+  const [transactions, setTransactions] = useState(() => {
+    if (demoMode) {
+      return [...recentTransactions, ...staffTransactions].map((t) => ({
+        ...t,
+        type: t.type || (t.amount >= 0 ? 'Income' : 'Expense'),
+        createdAt: t.createdAt || new Date(`${t.date}T10:00:00Z`).getTime(),
+        locked: t.locked ?? false,
+      }))
+    }
+    return []
+  })
 
   const [tasks, setTasks] = useState([
     { id: 'TASK-01', title: 'Upload Q1 Tax Clearance', description: 'Obtain and upload the current tax clearance certificate.', dueDate: '2026-02-15', assignee: 'Tunde', status: 'Pending' },

@@ -38,7 +38,7 @@ export default function Header({ company, user, onMenu, showPlatformToggle, syst
         {company && systemView !== 'platform' && <span className="text-sm font-medium text-ink">{company}</span>}
         <div className="flex items-center gap-2 px-3 py-1.5 border border-neutral-200 bg-neutral-50">
           <span className="w-7 h-7 bg-brand flex items-center justify-center text-white text-xs font-bold">
-            {user.name.charAt(0)}
+            {user?.name?.charAt(0) || 'U'}
           </span>
           <span className="flex items-center gap-1 text-sm text-ink">
             <User size={14} className="text-neutral-400" />

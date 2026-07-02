@@ -14,12 +14,13 @@ export default {
         surface: '#FFFFFF',
         edge: '#E5E7EB',
         muted: '#64748B',
+        charcoal: '#1E293B',
         ink: '#0F172A',
         devbar: '#1F2937',
         devbarLight: '#374151',
       },
       fontFamily: {
-        sans: ['"Inter Tight"', 'Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'sans-serif'],
+        sans: ['"Plus Jakarta Sans"', 'Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'sans-serif'],
         mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
       },
       borderRadius: {

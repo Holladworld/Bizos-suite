@@ -35,7 +35,7 @@ export default function DashboardShell({
     setMobileOpen(false)
   }
 
-  const showPlatformToggle = isPlatformAdmin
+  const showPlatformToggle = isPlatformAdmin && role === 'admin'
   const effectiveNav = isPlatformAdmin && systemView === 'platform' ? platformNav : nav
 
   return (

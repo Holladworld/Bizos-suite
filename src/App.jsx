@@ -37,9 +37,15 @@ function AppInner() {
   const [prefs, setPrefs] = useState(DEFAULT_PREFS)
   const [agentRequests, setAgentRequests] = useState([])
   const [publicSlug, setPublicSlug] = useState(null)
+  const [demoMode, setDemoMode] = useState(false)
 
   useEffect(() => {
     const path = window.location.pathname
+    if (path === '/demo') {
+      setDemoMode(true)
+      setView('admin')
+      return
+    }
     const match = path.match(/^\/company\/([a-z0-9-]+)/i)
     if (match) setPublicSlug(match[1])
   }, [])
@@ -119,9 +125,9 @@ function AppInner() {
 
   return (
     <div className="min-h-full flex flex-col">
-      <DevToggle activeView={view} onToggle={setView} />
+      <DevToggle activeView={view} onToggle={setView} onDemo={() => { setDemoMode(true); setView('admin') }} />
       <div className="pt-9 flex-1">
-        <LedgerProvider>
+        <LedgerProvider demoMode={demoMode}>
           {view === 'login' && <Login onOnboarded={handleOnboarded} />}
           {view === 'admin' && (
             <DashboardShell

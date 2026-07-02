@@ -9,13 +9,16 @@
     height: 100%;
   }
   body {
-    @apply bg-neutral-50 text-ink font-sans antialiased;
+    @apply bg-neutral-50 text-neutral-950 font-sans antialiased;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
   }
-  h1, h2, h3, h4 {
-    @apply tracking-tight;
+  h1, h2, h3, h4, h5, h6 {
+    @apply tracking-tight font-semibold text-neutral-950;
   }
+  h1 { @apply text-2xl font-bold; }
+  h2 { @apply text-xl font-bold; }
+  h3 { @apply text-lg font-semibold; }
 }
 
 @layer components {

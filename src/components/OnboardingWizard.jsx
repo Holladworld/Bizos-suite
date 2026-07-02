@@ -14,7 +14,7 @@ const EMPTY = {
   industry: INDUSTRIES[0],
 }
 
-export default function OnboardingWizard({ open, onClose, onSave }) {
+export default function OnboardingWizard({ open, onClose, onSave, onSkip }) {
   const [step, setStep] = useState(1)
   const [data, setData] = useState(EMPTY)
 
@@ -66,7 +66,9 @@ export default function OnboardingWizard({ open, onClose, onSave }) {
 
         <div className="flex items-center justify-between px-6 py-4 border-t border-neutral-200">
           {step === 1 ? (
-            <span className="text-xs text-muted">Founder verification required</span>
+            <button onClick={() => { onClose?.(); onSkip?.() }} className="text-xs text-muted hover:text-brand transition-colors">
+              Skip for now
+            </button>
           ) : (
             <button onClick={back} className="btn-secondary flex items-center gap-1.5 text-xs">
               <ChevronLeft size={14} /> Back
@@ -83,6 +85,23 @@ export default function OnboardingWizard({ open, onClose, onSave }) {
           )}
         </div>
       </div>
+    </div>
+  )
+}
+
+export function OnboardingBanner({ onResume }) {
+  return (
+    <div className="border border-amber-200 bg-amber-50 px-5 py-4 flex items-center justify-between gap-4">
+      <div className="flex items-center gap-3">
+        <Building2 size={18} className="text-amber-600" />
+        <div>
+          <p className="text-sm font-semibold text-ink">Complete Your Onboarding</p>
+          <p className="text-xs text-muted">Your profile is incomplete. Finish onboarding to unlock full platform features.</p>
+        </div>
+      </div>
+      <button onClick={onResume} className="btn-primary text-xs whitespace-nowrap">
+        Resume
+      </button>
     </div>
   )
 }
