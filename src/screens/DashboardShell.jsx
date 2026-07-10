@@ -4,7 +4,6 @@ import Header from '../components/Header'
 import AdminDashboard from './AdminDashboard'
 import StaffWorkspace from './StaffWorkspace'
 import PlatformAdmin from './PlatformAdmin'
-import Preferences from './Preferences'
 
 const DEFAULT_PREFS = { country: 'Nigeria', currency: 'NGN', dateFormat: 'DD/MM/YYYY', timezone: 'Africa/Lagos (WAT)' }
 
@@ -12,6 +11,7 @@ export default function DashboardShell({
   nav,
   company,
   user,
+  authProfile,
   role,
   profile,
   profileComplete,
@@ -48,8 +48,8 @@ export default function DashboardShell({
         <Header
           company={company}
           user={user}
+          profile={authProfile}
           role={role}
-          activeTab={activeTab}
           onMenu={() => setMobileOpen(true)}
           onBack={showBack ? () => handleSelect(defaultTab) : null}
         />

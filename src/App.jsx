@@ -7,7 +7,7 @@ import { LedgerProvider } from './lib/LedgerContext'
 import { ToastProvider } from './lib/ToastContext'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { COMPANY_NAV, STAFF_NAV, PLATFORM_NAV } from './data/nav'
-import { companyName as defaultCompany, adminUser, staffUser } from './data/seed'
+import { companyName as defaultCompany, staffUser } from './data/seed'
 import { profilesApi, companiesApi } from './lib/api'
 import Discover from './screens/Discover'
 import PublicCompanyProfile from './screens/PublicCompanyProfile'
@@ -28,7 +28,6 @@ function AppInner() {
   const { user, profile, company: authCompany, role, onboardingComplete, refreshProfile } = useAuth()
   const [view, setView] = useState('login')
   const [company, setCompany] = useState(defaultCompany)
-  const [admin, setAdmin] = useState(adminUser)
   const [profileData, setProfileData] = useState(null)
   const [isPremium, setIsPremium] = useState(false)
   const [showWizard, setShowWizard] = useState(false)
@@ -62,10 +61,14 @@ function AppInner() {
   useEffect(() => {
     if (investorToken || demoMode) return
     if (!user) { setView('login'); return }
+
     if (onboardingComplete) {
       setView(role === 'admin' ? 'platform' : role === 'staff' ? 'staff' : 'admin')
       setShowWizard(false)
     } else if (profile && !onboardingComplete) {
+      setView('admin')
+      setShowWizard(true)
+    } else if (user && !profile) {
       setView('admin')
       setShowWizard(true)
     }
@@ -75,10 +78,7 @@ function AppInner() {
   const country = prefs.country || authCompany?.country || 'Nigeria'
 
   const handleOnboarded = ({ company: companyName, founderEmail, country: signupCountry, currency: signupCurrency, role: signupRole, companyId, onboardingComplete: obComplete }) => {
-    const derivedName = founderEmail ? founderEmail.split('@')[0].replace(/[._-]/g, ' ') : 'Founder'
-    const name = derivedName.charAt(0).toUpperCase() + derivedName.slice(1)
-    setCompany(companyName || derivedName + ' Business')
-    setAdmin({ name, role: 'Super Admin' })
+    setCompany(companyName || (founderEmail ? founderEmail.split('@')[0] + ' Business' : 'My Business'))
     if (signupCountry) {
       setPrefs((p) => ({ ...p, country: signupCountry, currency: signupCurrency || p.currency }))
     }
@@ -114,8 +114,8 @@ function AppInner() {
         directors: [],
       })
       setShowWizard(false)
-      setView('admin')
-      refreshProfile?.()
+      await refreshProfile?.()
+      setView(role === 'admin' ? 'platform' : 'admin')
     } catch (err) {
       console.error('Failed to save onboarding:', err)
     }
@@ -143,6 +143,8 @@ function AppInner() {
     )
   }
 
+  const authUser = { name: profile?.full_name, email: user?.email }
+
   return (
     <div className="min-h-full flex flex-col">
       <LedgerProvider demoMode={demoMode}>
@@ -151,7 +153,8 @@ function AppInner() {
           <DashboardShell
             nav={COMPANY_NAV}
             company={authCompany?.name || company}
-            user={admin}
+            user={authUser}
+            authProfile={profile}
             role="founder"
             profile={profileData}
             profileComplete={profileComplete}
@@ -169,7 +172,8 @@ function AppInner() {
           <DashboardShell
             nav={STAFF_NAV}
             company={null}
-            user={staffUser}
+            user={authUser}
+            authProfile={profile}
             role="staff"
             prefs={prefs}
           />
@@ -178,7 +182,8 @@ function AppInner() {
           <DashboardShell
             nav={PLATFORM_NAV}
             company={authCompany?.name || company}
-            user={admin}
+            user={authUser}
+            authProfile={profile}
             role="admin"
             country={country}
             prefs={prefs}
