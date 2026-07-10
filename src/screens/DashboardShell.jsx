@@ -22,26 +22,23 @@ export default function DashboardShell({
   prefs = DEFAULT_PREFS,
   onSavePrefs,
   onAgentRequest,
-  isPlatformAdmin,
-  platformNav,
-  initialSystemView,
+  demoMode = false,
 }) {
-  const [activeTab, setActiveTab] = useState(role === 'staff' ? 'ledger' : 'dashboard')
+  const defaultTab = role === 'staff' ? 'ledger' : role === 'admin' ? 'overview' : 'dashboard'
+  const [activeTab, setActiveTab] = useState(defaultTab)
   const [mobileOpen, setMobileOpen] = useState(false)
-  const [systemView, setSystemView] = useState(initialSystemView || 'company')
 
   const handleSelect = (route) => {
     setActiveTab(route)
     setMobileOpen(false)
   }
 
-  const showPlatformToggle = isPlatformAdmin && role === 'admin'
-  const effectiveNav = isPlatformAdmin && systemView === 'platform' ? platformNav : nav
+  const showBack = activeTab !== defaultTab
 
   return (
     <div className="h-full flex">
       <Sidebar
-        nav={effectiveNav}
+        nav={nav}
         activeTab={activeTab}
         onSelect={handleSelect}
         mobileOpen={mobileOpen}
@@ -49,40 +46,33 @@ export default function DashboardShell({
       />
       <div className="flex-1 flex flex-col min-w-0">
         <Header
-          company={role === 'admin' ? company : null}
+          company={company}
           user={user}
+          role={role}
+          activeTab={activeTab}
           onMenu={() => setMobileOpen(true)}
-          showPlatformToggle={showPlatformToggle}
-          systemView={systemView}
-          onToggleSystemView={setSystemView}
+          onBack={showBack ? () => handleSelect(defaultTab) : null}
         />
         <main className="flex-1 overflow-y-auto bg-neutral-50">
-          {isPlatformAdmin && systemView === 'platform' ? (
-            <PlatformAdmin activeTab={activeTab === 'dashboard' ? 'overview' : activeTab} />
-          ) : role === 'admin' ? (
-            activeTab === 'preferences' ? (
-              <Preferences prefs={prefs} onSave={onSavePrefs} />
-            ) : (
-              <AdminDashboard
-                activeTab={activeTab}
-                onNavigate={handleSelect}
-                profileComplete={profileComplete}
-                profile={profile}
-                isPremium={isPremium}
-                onSaveProfile={onSaveProfile}
-                onUpgrade={onUpgrade}
-                country={prefs.country || country}
-                currency={prefs.currency}
-                dateFormat={prefs.dateFormat}
-                onAgentRequest={onAgentRequest}
-                companyName={company}
-              />
-            )
+          {role === 'admin' ? (
+            <PlatformAdmin activeTab={activeTab} />
+          ) : role === 'staff' ? (
+            <StaffWorkspace activeTab={activeTab} currency={prefs.currency} dateFormat={prefs.dateFormat} />
           ) : (
-            <StaffWorkspace
+            <AdminDashboard
               activeTab={activeTab}
+              onNavigate={handleSelect}
+              profileComplete={profileComplete}
+              profile={profile}
+              isPremium={isPremium}
+              onSaveProfile={onSaveProfile}
+              onUpgrade={onUpgrade}
+              country={prefs.country || country}
               currency={prefs.currency}
               dateFormat={prefs.dateFormat}
+              onAgentRequest={onAgentRequest}
+              companyName={company}
+              demoMode={demoMode}
             />
           )}
         </main>

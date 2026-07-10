@@ -17,7 +17,7 @@ import Integrations from './Integrations'
 import Brand from './Brand'
 import Discover from './Discover'
 import { useLedger } from '../lib/LedgerContext'
-import { legalCompliance } from '../data/seed'
+import { legalCompliance, demoLegalCompliance } from '../data/seed'
 import { TasksTab } from './StaffWorkspace'
 import { formatCurrency } from '../lib/format'
 import { useAuth } from '../hooks/useAuth'
@@ -39,6 +39,7 @@ export default function AdminDashboard({
   dateFormat = 'DD/MM/YYYY',
   companyName,
   onAgentRequest,
+  demoMode = false,
 }) {
   const tab = activeTab || 'dashboard'
   const [isPublic, setIsPublic] = useState(false)
@@ -77,11 +78,12 @@ export default function AdminDashboard({
       currency={currency}
       dateFormat={dateFormat}
       companyName={companyName}
+      demoMode={demoMode}
     />
   )
 }
 
-function DashboardView({ onNavigate, profileComplete, currency, dateFormat, companyName }) {
+function DashboardView({ onNavigate, profileComplete, currency, dateFormat, companyName, demoMode }) {
   const { kpis, transactions } = useLedger()
   const [timeframe, setTimeframe] = useState('Monthly')
   const [ledgerOpen, setLedgerOpen] = useState(false)
@@ -104,7 +106,7 @@ function DashboardView({ onNavigate, profileComplete, currency, dateFormat, comp
 
       {!profileComplete && <ProfileBanner onNavigate={onNavigate} />}
 
-      <ComplianceSnapshot />
+      <ComplianceSnapshot demoMode={demoMode} />
 
       {hasTransactions && (
         <>
@@ -156,7 +158,7 @@ function DashboardView({ onNavigate, profileComplete, currency, dateFormat, comp
           )}
         </div>
         <div className="space-y-6">
-          <LegalCompliance items={legalCompliance} />
+          <LegalCompliance items={demoMode ? demoLegalCompliance : legalCompliance} />
           <InvestorPortalCard onNavigate={onNavigate} />
         </div>
       </div>

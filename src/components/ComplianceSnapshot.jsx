@@ -1,14 +1,15 @@
 import { TrendingUp } from 'lucide-react'
-import { complianceBreakdown } from '../data/seed'
+import { complianceBreakdown, demoComplianceBreakdown } from '../data/seed'
 
 function band(score) {
-  if (score <= 40) return { label: 'High Risk', cls: 'text-rose-700 bg-rose-50 border-rose-200', bar: 'bg-rose-500' }
-  if (score <= 69) return { label: 'Developing', cls: 'text-amber-700 bg-amber-50 border-amber-200', bar: 'bg-amber-500' }
-  return { label: 'Venture Grade', cls: 'text-emerald-700 bg-emerald-50 border-emerald-200', bar: 'bg-emerald-500' }
+  if (score <= 40) return { label: 'High Risk', cls: 'text-rose-700 bg-rose-50 border-rose-200' }
+  if (score <= 69) return { label: 'Developing', cls: 'text-amber-700 bg-amber-50 border-amber-200' }
+  return { label: 'Venture Grade', cls: 'text-emerald-700 bg-emerald-50 border-emerald-200' }
 }
 
-export default function ComplianceSnapshot() {
-  const { score, tiers } = complianceBreakdown
+export default function ComplianceSnapshot({ demoMode = false }) {
+  const data = demoMode ? demoComplianceBreakdown : complianceBreakdown
+  const { score, tiers } = data
   const b = band(score)
 
   return (
@@ -24,14 +25,9 @@ export default function ComplianceSnapshot() {
             <svg viewBox="0 0 36 36" className="w-20 h-20 -rotate-90">
               <circle cx="18" cy="18" r="15.9" fill="none" stroke="#E5E7EB" strokeWidth="3" />
               <circle
-                cx="18"
-                cy="18"
-                r="15.9"
-                fill="none"
-                stroke="#5D2A86"
-                strokeWidth="3"
-                strokeDasharray={`${score} 100`}
-                strokeLinecap="round"
+                cx="18" cy="18" r="15.9"
+                fill="none" stroke="#5D2A86" strokeWidth="3"
+                strokeDasharray={`${score} 100`} strokeLinecap="round"
               />
             </svg>
             <span className="absolute inset-0 flex items-center justify-center text-lg font-bold text-ink">

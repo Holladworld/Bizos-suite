@@ -137,6 +137,24 @@ export const complianceBreakdown = {
   ],
 }
 
+export const demoComplianceBreakdown = {
+  score: 94,
+  grade: 'Venture-Grade',
+  tiers: [
+    { id: 'foundation', label: 'Foundation', pct: 100 },
+    { id: 'operational', label: 'Operational', pct: 92 },
+    { id: 'institutional', label: 'Institutional', pct: 90 },
+  ],
+}
+
+export const demoLegalCompliance = [
+  { id: 'rc', label: 'RC Number', value: 'RC1234567', status: 'ok' },
+  { id: 'tin', label: 'TIN', value: '01234567-0001', status: 'ok' },
+  { id: 'vat', label: 'VAT Registered', value: 'NG0123456789', status: 'ok' },
+  { id: 'return', label: 'Annual Return', value: 'Filed: Jan 02, 2026', status: 'ok' },
+  { id: 'cac', label: 'CAC Certificate Uploaded', value: 'Verified', status: 'ok' },
+]
+
 export const docCategories = [
   'Tax Clearance',
   'CAC Filing',

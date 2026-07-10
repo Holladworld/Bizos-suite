@@ -114,6 +114,13 @@ export function LedgerProvider({ children, demoMode = false }) {
 
   // KPI recalculation derived from live transactions
   const kpis = useMemo(() => {
+    if (demoMode) {
+      return [
+        { id: 'income', label: 'Income', value: 45200000, delta: 12 },
+        { id: 'expenses', label: 'Expenses', value: 32100000, delta: 5 },
+        { id: 'profit', label: 'Profit', value: 13100000, delta: 28 },
+      ]
+    }
     let income = 0
     let expenses = 0
     for (const t of transactions) {
@@ -125,7 +132,7 @@ export function LedgerProvider({ children, demoMode = false }) {
       { id: 'expenses', label: 'Expenses', value: expenses, delta: 5 },
       { id: 'profit', label: 'Profit', value: income - expenses, delta: 28 },
     ]
-  }, [transactions])
+  }, [transactions, demoMode])
 
   const value = useMemo(
     () => ({

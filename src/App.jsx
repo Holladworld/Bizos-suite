@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react'
-import DevToggle from './components/DevToggle'
 import Login from './screens/Login'
 import DashboardShell from './screens/DashboardShell'
 import OnboardingWizard from './components/OnboardingWizard'
@@ -9,10 +8,10 @@ import { ToastProvider } from './lib/ToastContext'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { COMPANY_NAV, STAFF_NAV, PLATFORM_NAV } from './data/nav'
 import { companyName as defaultCompany, adminUser, staffUser } from './data/seed'
-import { supabase } from './lib/supabase'
 import { profilesApi, companiesApi } from './lib/api'
 import Discover from './screens/Discover'
 import PublicCompanyProfile from './screens/PublicCompanyProfile'
+import InvestorVault from './screens/InvestorVault'
 
 const isProfileComplete = (profile) => {
   if (!profile) return false
@@ -38,30 +37,39 @@ function AppInner() {
   const [agentRequests, setAgentRequests] = useState([])
   const [publicSlug, setPublicSlug] = useState(null)
   const [demoMode, setDemoMode] = useState(false)
+  const [investorToken, setInvestorToken] = useState(null)
 
   useEffect(() => {
     const path = window.location.pathname
+
     if (path === '/demo') {
       setDemoMode(true)
       setView('admin')
       return
     }
+
+    const vaultMatch = path.match(/^\/investor\/vault\/([\w-]+)/i)
+    if (vaultMatch) {
+      setInvestorToken(vaultMatch[1])
+      setView('investor')
+      return
+    }
+
     const match = path.match(/^\/company\/([a-z0-9-]+)/i)
     if (match) setPublicSlug(match[1])
   }, [])
 
-  // When auth state changes, route based on role and onboarding status
   useEffect(() => {
+    if (investorToken || demoMode) return
     if (!user) { setView('login'); return }
     if (onboardingComplete) {
       setView(role === 'admin' ? 'platform' : role === 'staff' ? 'staff' : 'admin')
       setShowWizard(false)
     } else if (profile && !onboardingComplete) {
-      // First-time user who hasn't completed onboarding
       setView('admin')
       setShowWizard(true)
     }
-  }, [user, profile, role, onboardingComplete])
+  }, [user, profile, role, onboardingComplete, investorToken, demoMode])
 
   const profileComplete = isProfileComplete(profileData)
   const country = prefs.country || authCompany?.country || 'Nigeria'
@@ -85,7 +93,6 @@ function AppInner() {
   const handleSaveOnboarding = async (data) => {
     if (!user?.id) return
     try {
-      // Save to profiles table
       await profilesApi.update(user.id, {
         full_name: data.fullName,
         id_type: data.idType,
@@ -93,7 +100,6 @@ function AppInner() {
         home_address: data.address,
         onboarding_complete: true,
       })
-      // Save to companies table
       if (authCompany?.id) {
         await companiesApi.update(authCompany.id, {
           name: data.businessName,
@@ -123,61 +129,68 @@ function AppInner() {
     setAgentRequests((prev) => [...prev, { ...payload, id: `AG-${String(prev.length + 22).padStart(3, '0')}`, date: new Date().toISOString().slice(0, 10), status: 'Open' }])
   }
 
+  const exitInvestor = () => {
+    setInvestorToken(null)
+    setView('login')
+    window.history.pushState({}, '', '/')
+  }
+
+  if (view === 'investor' && investorToken) {
+    return (
+      <ToastProvider>
+        <InvestorVault token={investorToken} onExit={exitInvestor} />
+      </ToastProvider>
+    )
+  }
+
   return (
     <div className="min-h-full flex flex-col">
-      <DevToggle activeView={view} onToggle={setView} onDemo={() => { setDemoMode(true); setView('admin') }} />
-      <div className="pt-9 flex-1">
-        <LedgerProvider demoMode={demoMode}>
-          {view === 'login' && <Login onOnboarded={handleOnboarded} />}
-          {view === 'admin' && (
-            <DashboardShell
-              nav={COMPANY_NAV}
-              platformNav={PLATFORM_NAV}
-              company={authCompany?.name || company}
-              user={admin}
-              role="admin"
-              profile={profileData}
-              profileComplete={profileComplete}
-              isPremium={isPremium}
-              onSaveProfile={handleSaveProfile}
-              onUpgrade={handleUpgradeRequest}
-              country={country}
-              prefs={prefs}
-              onSavePrefs={handleSavePrefs}
-              onAgentRequest={handleAgentRequest}
-              isPlatformAdmin
-            />
-          )}
-          {view === 'staff' && (
-            <DashboardShell
-              nav={STAFF_NAV}
-              company={null}
-              user={staffUser}
-              role="staff"
-              prefs={prefs}
-            />
-          )}
-          {view === 'platform' && (
-            <DashboardShell
-              nav={COMPANY_NAV}
-              platformNav={PLATFORM_NAV}
-              company={authCompany?.name || company}
-              user={admin}
-              role="admin"
-              country={country}
-              prefs={prefs}
-              isPlatformAdmin
-              initialSystemView="platform"
-            />
-          )}
-          {view === 'discover' && (
-            <Discover onAccessRequest={handleAgentRequest} />
-          )}
-          {publicSlug && (
-            <PublicCompanyProfile slug={publicSlug} />
-          )}
-        </LedgerProvider>
-      </div>
+      <LedgerProvider demoMode={demoMode}>
+        {view === 'login' && <Login onOnboarded={handleOnboarded} />}
+        {view === 'admin' && (
+          <DashboardShell
+            nav={COMPANY_NAV}
+            company={authCompany?.name || company}
+            user={admin}
+            role="founder"
+            profile={profileData}
+            profileComplete={profileComplete}
+            isPremium={isPremium}
+            onSaveProfile={handleSaveProfile}
+            onUpgrade={handleUpgradeRequest}
+            country={country}
+            prefs={prefs}
+            onSavePrefs={handleSavePrefs}
+            onAgentRequest={handleAgentRequest}
+            demoMode={demoMode}
+          />
+        )}
+        {view === 'staff' && (
+          <DashboardShell
+            nav={STAFF_NAV}
+            company={null}
+            user={staffUser}
+            role="staff"
+            prefs={prefs}
+          />
+        )}
+        {view === 'platform' && (
+          <DashboardShell
+            nav={PLATFORM_NAV}
+            company={authCompany?.name || company}
+            user={admin}
+            role="admin"
+            country={country}
+            prefs={prefs}
+          />
+        )}
+        {view === 'discover' && (
+          <Discover onAccessRequest={handleAgentRequest} />
+        )}
+        {publicSlug && (
+          <PublicCompanyProfile slug={publicSlug} />
+        )}
+      </LedgerProvider>
 
       <OnboardingWizard
         open={showWizard}
