@@ -47,7 +47,7 @@ export default function AdminDashboard({
   const companyId = authCompany?.id
   const userId = user?.id
 
-  if (tab === 'audit-logs') return <AuditLogs />
+  if (tab === 'audit-logs') return <AuditLogs onNavigate={onNavigate} />
   if (tab === 'legal') return <LegalScreen country={country} companyName={companyName} onAgentRequest={onAgentRequest} companyId={companyId} currentPlan={authCompany?.subscription_tier || 'growth'} onNavigateBilling={() => onNavigate?.('billing')} onNavigate={onNavigate} />
   if (tab === 'tokens' || tab === 'investor')
     return (
@@ -58,17 +58,18 @@ export default function AdminDashboard({
         onUpgrade={onUpgrade}
         currency={currency}
         companyId={companyId}
+        onNavigate={onNavigate}
       />
     )
-  if (tab === 'profile') return <ProfileScreen profile={profile} onSave={onSaveProfile} companyId={companyId} userId={userId} />
-  if (tab === 'integrations') return <Integrations />
-  if (tab === 'approvals') return <Approvals companyId={companyId} />
+  if (tab === 'profile') return <ProfileScreen profile={profile} onSave={onSaveProfile} companyId={companyId} userId={userId} onNavigate={onNavigate} />
+  if (tab === 'integrations') return <Integrations onNavigate={onNavigate} />
+  if (tab === 'approvals') return <Approvals companyId={companyId} onNavigate={onNavigate} />
   if (tab === 'tasks') return <AdminTasksPanel />
   if (tab === 'staff') return <StaffManagement companyId={companyId} />
   if (tab === 'reports') return <ReportsView currency={currency} onNavigate={onNavigate} />
   if (tab === 'ledger') return <LedgerRoute currency={currency} dateFormat={dateFormat} onNavigate={onNavigate} />
-  if (tab === 'brand') return <Brand companyName={companyName} isPublic={isPublic} onTogglePublic={setIsPublic} companyId={companyId} />
-  if (tab === 'billing') return <Billing currentPlan={authCompany?.subscription_tier || 'growth'} onNavigateBilling={() => {}} companyId={companyId} />
+  if (tab === 'brand') return <Brand companyName={companyName} isPublic={isPublic} onTogglePublic={setIsPublic} companyId={companyId} onNavigate={onNavigate} />
+  if (tab === 'billing') return <Billing currentPlan={authCompany?.subscription_tier || 'growth'} onNavigateBilling={() => {}} companyId={companyId} onNavigate={onNavigate} />
   if (tab === 'discover') return <Discover />
 
   return (
@@ -146,6 +147,37 @@ function DashboardView({ onNavigate, profileComplete, currency, dateFormat, comp
         </div>
       )}
 
+      {hasTransactions && (
+        <>
+          <div className="surface p-6">
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-sm font-semibold text-ink">Revenue Trend</h2>
+              <div className="flex border border-neutral-200">
+                {TIMEFRAMES.map((tf) => (
+                  <button key={tf} onClick={() => setTimeframe(tf)} className={`px-3 py-1 text-xs font-semibold transition-colors ${timeframe === tf ? 'bg-brand text-white' : 'text-neutral-500 hover:text-ink'}`}>
+                    {tf}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="flex items-end gap-2 h-40">
+              {(() => {
+                const months = ['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Jan']
+                const vals = [38, 42, 45, 41, 48, 52, 45]
+                const max = Math.max(...vals)
+                return vals.map((v, i) => (
+                  <div key={i} className="flex-1 flex flex-col items-center gap-1.5">
+                    <span className="text-[10px] font-mono text-neutral-500">{v}M</span>
+                    <div className="w-full bg-brand/80 hover:bg-brand transition-all duration-300" style={{ height: `${(v / max) * 100}%` }} />
+                    <span className="text-[10px] text-muted">{months[i]}</span>
+                  </div>
+                ))
+              })()}
+            </div>
+          </div>
+        </>
+      )}
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2">
           {hasTransactions ? (
@@ -187,7 +219,7 @@ function LedgerRoute({ currency, dateFormat, onNavigate }) {
         <h1 className="text-2xl font-bold text-ink">Ledger</h1>
         <p className="text-sm text-muted mt-1">Full historical ledger with time filters.</p>
       </div>
-      <LedgerOverlay open={open} onClose={() => setOpen(true)} role="admin" currency={currency} dateFormat={dateFormat} />
+      <LedgerOverlay open={open} onClose={() => { setOpen(false); onNavigate?.('dashboard') }} role="admin" currency={currency} dateFormat={dateFormat} />
     </div>
   )
 }

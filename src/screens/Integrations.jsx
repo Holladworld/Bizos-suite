@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Plug, CheckCircle2, Plus, X, Webhook } from 'lucide-react'
+import { Plug, CheckCircle2, Plus, X, Webhook, ArrowLeft } from 'lucide-react'
 import { companiesApi } from '../lib/api'
 import { useToast } from '../lib/ToastContext'
 import { useAuth } from '../hooks/useAuth'
@@ -22,7 +22,7 @@ const BIZOS_FIELDS = [
   'company.currency',
 ]
 
-export default function Integrations() {
+export default function Integrations({ onNavigate }) {
   const [connected, setConnected] = useState({})
   const [showCustom, setShowCustom] = useState(false)
   const [customConnected, setCustomConnected] = useState(false)
@@ -84,6 +84,11 @@ export default function Integrations() {
   return (
     <div className="p-8 lg:p-10 space-y-8 animate-fade-in">
       <div>
+        {onNavigate && (
+          <button onClick={() => onNavigate('dashboard')} className="btn-ghost text-xs flex items-center gap-1.5 mb-4">
+            <ArrowLeft size={14} /> Back to Dashboard
+          </button>
+        )}
         <h1 className="text-2xl font-bold text-ink">Integrations</h1>
         <p className="text-sm text-muted mt-1">Connect your accounting and CRM tools for automatic sync.</p>
       </div>

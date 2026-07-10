@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { User, Building2, Plus, Trash2 } from 'lucide-react'
+import { User, Building2, Plus, Trash2, ArrowLeft } from 'lucide-react'
 import { COUNTRIES, INDUSTRIES } from '../lib/localization'
 import { getCountryIdTypes } from '../lib/idTypes'
 import { profilesApi, companiesApi } from '../lib/api'
@@ -15,7 +15,7 @@ const EMPTY_BIZ = {
   website: '',
 }
 
-export default function ProfileScreen({ profile, onSave, companyId, userId }) {
+export default function ProfileScreen({ profile, onSave, companyId, userId, onNavigate }) {
   const [tab, setTab] = useState('kyc')
   const [kyc, setKyc] = useState(profile?.kyc || EMPTY_KYC)
   const [biz, setBiz] = useState(profile?.business || EMPTY_BIZ)
@@ -85,6 +85,11 @@ export default function ProfileScreen({ profile, onSave, companyId, userId }) {
     <div className="p-8 lg:p-10 space-y-8 animate-fade-in">
       <div className="flex items-end justify-between">
         <div>
+          {onNavigate && (
+            <button onClick={() => onNavigate('dashboard')} className="btn-ghost text-xs flex items-center gap-1.5 mb-4">
+              <ArrowLeft size={14} /> Back to Dashboard
+            </button>
+          )}
           <h1 className="text-2xl font-bold text-ink">Profile</h1>
           <p className="text-sm text-muted mt-1">Founder KYC and business profile.</p>
         </div>

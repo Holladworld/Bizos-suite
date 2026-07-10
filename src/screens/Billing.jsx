@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { CreditCard, Coins, FileText, Check, ArrowRight, Receipt } from 'lucide-react'
+import { CreditCard, Coins, FileText, Check, ArrowRight, Receipt, ArrowLeft } from 'lucide-react'
 import ServiceTokenModal from '../components/ServiceTokenModal'
 import { useToast } from '../lib/ToastContext'
 import { formatCurrency } from '../lib/format'
@@ -46,7 +46,7 @@ const invoiceStatusBadge = (s) => {
   return <span className={`inline-flex items-center px-2 py-0.5 text-[11px] font-semibold border ${map[s] || 'border-neutral-300 text-neutral-600 bg-neutral-50'}`}>{s}</span>
 }
 
-export default function Billing({ currentPlan = 'growth', onNavigateBilling, companyId }) {
+export default function Billing({ currentPlan = 'growth', onNavigateBilling, companyId, onNavigate }) {
   const [plan, setPlan] = useState(currentPlan)
   const [tokens, setTokens] = useState(2)
   const [tokenModalOpen, setTokenModalOpen] = useState(false)
@@ -94,6 +94,11 @@ export default function Billing({ currentPlan = 'growth', onNavigateBilling, com
   return (
     <div className="p-8 lg:p-10 space-y-8 animate-fade-in">
       <div>
+        {onNavigate && (
+          <button onClick={() => onNavigate('dashboard')} className="btn-ghost text-xs flex items-center gap-1.5 mb-4">
+            <ArrowLeft size={14} /> Back to Dashboard
+          </button>
+        )}
         <h1 className="text-2xl font-bold text-ink">Billing &amp; Subscription</h1>
         <p className="text-sm text-muted mt-1">Manage your workspace plan, agent tokens, and billing history.</p>
       </div>

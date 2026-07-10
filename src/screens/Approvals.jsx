@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from 'react'
-import { Search, Eye, X, Check, Ban, Clock, ShieldCheck } from 'lucide-react'
+import { Search, Eye, X, Check, Ban, Clock, ShieldCheck, ArrowLeft } from 'lucide-react'
 import { accessRequests } from '../data/seed'
 import { formatDate } from '../lib/format'
 import DocumentApproval from '../components/DocumentApproval'
@@ -24,7 +24,7 @@ const accountBadge = (status) => {
   return <span className={`inline-flex items-center px-2 py-0.5 text-[11px] font-semibold border ${map[status] || 'border-neutral-300 text-neutral-600 bg-neutral-50'}`}>{status}</span>
 }
 
-export default function Approvals({ accessRequests: propRequests, onApproveAccess, onDenyAccess, companyId }) {
+export default function Approvals({ accessRequests: propRequests, onApproveAccess, onDenyAccess, companyId, onNavigate }) {
   const [requests, setRequests] = useState(propRequests || accessRequests)
   const [query, setQuery] = useState('')
   const [profileTarget, setProfileTarget] = useState(null)
@@ -81,6 +81,11 @@ export default function Approvals({ accessRequests: propRequests, onApproveAcces
   return (
     <div className="p-8 lg:p-10 space-y-8 animate-fade-in">
       <div>
+        {onNavigate && (
+          <button onClick={() => onNavigate('dashboard')} className="btn-ghost text-xs flex items-center gap-1.5 mb-4">
+            <ArrowLeft size={14} /> Back to Dashboard
+          </button>
+        )}
         <h1 className="text-2xl font-bold text-ink">Approvals</h1>
         <p className="text-sm text-muted mt-1">Review staff document uploads and investor access requests.</p>
       </div>

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Image, Palette, Eye, EyeOff, AlertTriangle, Check, Link as LinkIcon, X } from 'lucide-react'
+import { Image, Palette, Eye, EyeOff, AlertTriangle, Check, Link as LinkIcon, X, ArrowLeft } from 'lucide-react'
 import { companiesApi } from '../lib/api'
 import { useToast } from '../lib/ToastContext'
 
@@ -11,7 +11,7 @@ function generateSlug(name) {
     .replace(/^-+|-+$/g, '')
 }
 
-export default function Brand({ companyName, isPublic, onTogglePublic, companyId }) {
+export default function Brand({ companyName, isPublic, onTogglePublic, companyId, onNavigate }) {
   const [logo, setLogo] = useState('')
   const [primaryColor, setPrimaryColor] = useState('#5D2A86')
   const [saved, setSaved] = useState(false)
@@ -81,6 +81,11 @@ export default function Brand({ companyName, isPublic, onTogglePublic, companyId
     <div className="p-8 lg:p-10 space-y-8 animate-fade-in">
       <div className="flex items-end justify-between">
         <div>
+          {onNavigate && (
+            <button onClick={() => onNavigate('dashboard')} className="btn-ghost text-xs flex items-center gap-1.5 mb-4">
+              <ArrowLeft size={14} /> Back to Dashboard
+            </button>
+          )}
           <h1 className="text-2xl font-bold text-ink">Brand</h1>
           <p className="text-sm text-muted mt-1">Customize your workspace branding and directory visibility.</p>
         </div>

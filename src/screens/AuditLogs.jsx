@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react'
-import { ShieldCheck, ChevronRight, ShieldAlert, Search } from 'lucide-react'
+import { ShieldCheck, ChevronRight, ShieldAlert, Search, ArrowLeft } from 'lucide-react'
 import { auditLogs } from '../data/seed'
 import { formatDate } from '../lib/format'
 
@@ -12,7 +12,7 @@ const fmtTime = (iso) =>
     minute: '2-digit',
   })
 
-export default function AuditLogs() {
+export default function AuditLogs({ onNavigate }) {
   const [expanded, setExpanded] = useState(null)
   const [verified, setVerified] = useState(true)
   const [checking, setChecking] = useState(false)
@@ -42,6 +42,11 @@ export default function AuditLogs() {
     <div className="p-8 lg:p-10 space-y-8 animate-fade-in">
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div>
+          {onNavigate && (
+            <button onClick={() => onNavigate('dashboard')} className="btn-ghost text-xs flex items-center gap-1.5 mb-4">
+              <ArrowLeft size={14} /> Back to Dashboard
+            </button>
+          )}
           <h1 className="text-2xl font-bold text-ink">Audit Logs</h1>
           <p className="text-sm text-muted mt-1">Immutable chain of every governance-critical action.</p>
         </div>

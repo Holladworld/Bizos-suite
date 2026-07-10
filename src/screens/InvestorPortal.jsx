@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Lock, Globe, Plus, ShieldAlert, X, Copy, Check, FileText, Upload, Download, Eye, Crown } from 'lucide-react'
+import { Lock, Globe, Plus, ShieldAlert, X, Copy, Check, FileText, Upload, Download, Eye, Crown, ArrowLeft } from 'lucide-react'
 import { activeTokens } from '../data/seed'
 import { formatDate } from '../lib/format'
 import { vaultApi } from '../lib/api'
@@ -27,7 +27,7 @@ const PORTAL_DOCS = [
   { id: 'bank', label: 'Bank Statement', fileName: 'bank-h2.pdf' },
 ]
 
-export default function InvestorPortal({ compliance, profileComplete, isPremium, onUpgrade, companyId }) {
+export default function InvestorPortal({ compliance, profileComplete, isPremium, onUpgrade, companyId, onNavigate }) {
   const [mode, setMode] = useState('stealth')
   const [complianceAlert, setComplianceAlert] = useState(false)
   const [tokens, setTokens] = useState(activeTokens)
@@ -110,6 +110,11 @@ export default function InvestorPortal({ compliance, profileComplete, isPremium,
   return (
     <div className="p-8 lg:p-10 space-y-10 animate-fade-in">
       <div>
+        {onNavigate && (
+          <button onClick={() => onNavigate('dashboard')} className="btn-ghost text-xs flex items-center gap-1.5 mb-4">
+            <ArrowLeft size={14} /> Back to Dashboard
+          </button>
+        )}
         <h1 className="text-2xl font-bold text-ink">Investor Portal</h1>
         <p className="text-sm text-muted mt-1">Manage access tokens and capital-raise visibility.</p>
       </div>
