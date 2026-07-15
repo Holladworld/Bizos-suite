@@ -402,12 +402,12 @@ function DocStatusBadge({ status, reason }) {
 /* ----------------------------- Tab 3: Tasks ----------------------------- */
 
 export function TasksTab({ isAdmin }) {
-  const { tasks, addTask, setTaskStatus, deleteTask } = useLedger()
+  const { tasks, addTask, setTaskStatus, deleteTask, staff } = useLedger()
   const [showForm, setShowForm] = useState(false)
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [dueDate, setDueDate] = useState('')
-  const [assignee, setAssignee] = useState('Tunde')
+  const [assignee, setAssignee] = useState(staff[0]?.name || '')
 
   const create = (e) => {
     e.preventDefault()
@@ -448,7 +448,11 @@ export function TasksTab({ isAdmin }) {
           </div>
           <div>
             <label className="label-above">Assignee</label>
-            <input type="text" value={assignee} onChange={(e) => setAssignee(e.target.value)} className="input-flat" placeholder="Staff member" />
+            <select value={assignee} onChange={(e) => setAssignee(e.target.value)} className="input-flat">
+              <option value="">Select staff member…</option>
+              {staff.map((s) => (<option key={s.id} value={s.name}>{s.name} — {s.role}</option>))}
+            </select>
+            {staff.length === 0 && <p className="text-xs text-rose-600 mt-1">No staff members. Add a staff member first.</p>}
           </div>
           <div className="flex gap-3">
             <button type="button" onClick={() => setShowForm(false)} className="btn-secondary">Cancel</button>

@@ -1,6 +1,6 @@
-import { Menu, User, ArrowLeft } from 'lucide-react'
+import { Menu, User, ArrowLeft, LogOut } from 'lucide-react'
 
-export default function Header({ company, user, profile, role, onMenu, onBack }) {
+export default function Header({ company, user, profile, role, onMenu, onBack, onLogout, onProfileClick }) {
   const roleLabel = role === 'admin'
     ? 'Platform Admin'
     : role === 'staff'
@@ -33,17 +33,33 @@ export default function Header({ company, user, profile, role, onMenu, onBack })
       </div>
       <div className="flex items-center gap-5">
         {company && <span className="text-sm font-medium text-ink hidden sm:inline">{company}</span>}
-        <div className="flex items-center gap-2 px-3 py-1.5 border border-neutral-200 bg-neutral-50">
-          <span className="w-7 h-7 bg-brand flex items-center justify-center text-white text-xs font-bold">
-            {initial}
-          </span>
-          <span className="flex items-center gap-1 text-sm text-ink">
-            <User size={14} className="text-neutral-400" />
-            {displayName}
-          </span>
-          <span className="text-[10px] font-semibold uppercase tracking-wide text-brand border border-brand-soft bg-brand-soft px-1.5 py-0.5">
-            {roleLabel}
-          </span>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={onProfileClick}
+            className="flex items-center gap-2 px-3 py-1.5 border border-neutral-200 bg-neutral-50 hover:bg-neutral-100 transition-colors cursor-pointer"
+            aria-label="Go to profile"
+          >
+            <span className="w-7 h-7 bg-brand flex items-center justify-center text-white text-xs font-bold">
+              {initial}
+            </span>
+            <span className="flex items-center gap-1 text-sm text-ink">
+              <User size={14} className="text-neutral-400" />
+              {displayName}
+            </span>
+            <span className="text-[10px] font-semibold uppercase tracking-wide text-brand border border-brand-soft bg-brand-soft px-1.5 py-0.5">
+              {roleLabel}
+            </span>
+          </button>
+          {onLogout && (
+            <button
+              onClick={onLogout}
+              className="flex items-center gap-1 text-sm text-neutral-500 hover:text-rose-600 transition-colors px-2 py-1.5"
+              aria-label="Logout"
+            >
+              <LogOut size={16} />
+              <span className="hidden sm:inline">Logout</span>
+            </button>
+          )}
         </div>
       </div>
     </header>

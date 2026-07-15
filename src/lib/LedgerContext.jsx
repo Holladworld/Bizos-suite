@@ -19,9 +19,23 @@ export function LedgerProvider({ children, demoMode = false }) {
   })
 
   const [tasks, setTasks] = useState([
-    { id: 'TASK-01', title: 'Upload Q1 Tax Clearance', description: 'Obtain and upload the current tax clearance certificate.', dueDate: '2026-02-15', assignee: 'Tunde', status: 'Pending' },
-    { id: 'TASK-02', title: 'Reconcile December Ledger', description: 'Reconcile bank statements with ledger entries for December.', dueDate: '2026-02-08', assignee: 'Tunde', status: 'In Progress' },
+    { id: 'TASK-01', title: 'Upload Q1 Tax Clearance', description: 'Obtain and upload the current tax clearance certificate.', dueDate: '2026-02-15', assignee: 'Tunde Adebayo', status: 'Pending' },
+    { id: 'TASK-02', title: 'Reconcile December Ledger', description: 'Reconcile bank statements with ledger entries for December.', dueDate: '2026-02-08', assignee: 'Chioma Nwosu', status: 'In Progress' },
   ])
+
+  const [staff, setStaff] = useState([
+    { id: 'S-01', name: 'Tunde Adebayo', email: 'tunde@acme.com', role: 'Accountant', status: 'Active' },
+    { id: 'S-02', name: 'Chioma Nwosu', email: 'chioma@acme.com', role: 'Operations', status: 'Active' },
+    { id: 'S-03', name: 'Kwame Mensah', email: 'kwame@acme.com', role: 'Legal', status: 'Active' },
+  ])
+
+  const addStaff = useCallback((member) => {
+    setStaff((prev) => [...prev, { ...member, id: `S-${String(prev.length + 1).padStart(2, '0')}`, status: 'Active' }])
+  }, [])
+
+  const removeStaff = useCallback((id) => {
+    setStaff((prev) => prev.filter((s) => s.id !== id))
+  }, [])
 
   const [docQueue, setDocQueue] = useState([
     { id: 'DOC-Q01', name: 'tax-clearance-2025.pdf', category: 'Tax Clearance', status: 'Pending Review', uploadedAt: '2026-01-14', uploadedBy: 'Tunde', rejectReason: null },
@@ -146,12 +160,15 @@ export function LedgerProvider({ children, demoMode = false }) {
       addTask,
       setTaskStatus,
       deleteTask,
+      staff,
+      addStaff,
+      removeStaff,
       docQueue,
       addDocument,
       approveDocument,
       rejectDocument,
     }),
-    [transactions, kpis, addTransaction, editTransaction, deleteTransaction, lockTransaction, tasks, addTask, setTaskStatus, deleteTask, docQueue, addDocument, approveDocument, rejectDocument],
+    [transactions, kpis, addTransaction, editTransaction, deleteTransaction, lockTransaction, tasks, addTask, setTaskStatus, deleteTask, staff, addStaff, removeStaff, docQueue, addDocument, approveDocument, rejectDocument],
   )
 
   return <LedgerContext.Provider value={value}>{children}</LedgerContext.Provider>

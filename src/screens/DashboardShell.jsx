@@ -23,9 +23,12 @@ export default function DashboardShell({
   onSavePrefs,
   onAgentRequest,
   demoMode = false,
+  onLogout,
+  onProfileClick,
+  initialTab,
 }) {
   const defaultTab = role === 'staff' ? 'ledger' : role === 'admin' ? 'overview' : 'dashboard'
-  const [activeTab, setActiveTab] = useState(defaultTab)
+  const [activeTab, setActiveTab] = useState(initialTab || defaultTab)
   const [mobileOpen, setMobileOpen] = useState(false)
 
   const handleSelect = (route) => {
@@ -52,6 +55,8 @@ export default function DashboardShell({
           role={role}
           onMenu={() => setMobileOpen(true)}
           onBack={showBack ? () => handleSelect(defaultTab) : null}
+          onLogout={onLogout}
+          onProfileClick={onProfileClick}
         />
         <main className="flex-1 overflow-y-auto bg-neutral-50">
           {role === 'admin' ? (
@@ -73,6 +78,8 @@ export default function DashboardShell({
               onAgentRequest={onAgentRequest}
               companyName={company}
               demoMode={demoMode}
+              prefs={prefs}
+              onSavePrefs={onSavePrefs}
             />
           )}
         </main>

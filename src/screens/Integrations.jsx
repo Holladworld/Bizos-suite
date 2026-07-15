@@ -23,12 +23,18 @@ const BIZOS_FIELDS = [
 ]
 
 export default function Integrations({ onNavigate }) {
-  const [connected, setConnected] = useState({})
+  const [connected, setConnected] = useState(() => {
+    const saved = localStorage.getItem('bizos_integrations_connected')
+    return saved ? JSON.parse(saved) : {}
+  })
   const [showCustom, setShowCustom] = useState(false)
-  const [customConnected, setCustomConnected] = useState(false)
-  const [endpoint, setEndpoint] = useState('')
-  const [apiKey, setApiKey] = useState('')
+  const [customConnected, setCustomConnected] = useState(() => localStorage.getItem('bizos_integrations_custom') === 'true')
+  const [endpoint, setEndpoint] = useState(() => localStorage.getItem('bizos_integrations_endpoint') || '')
+  const [apiKey, setApiKey] = useState(() => localStorage.getItem('bizos_integrations_apikey') || '')
   const [mappings, setMappings] = useState({})
+  const [connectModal, setConnectModal] = useState(null)
+  const [modalApiKey, setModalApiKey] = useState('')
+  const [modalUrl, setModalUrl] = useState('')
   const { toast } = useToast()
   const { company } = useAuth()
   const companyId = company?.id
@@ -48,6 +54,11 @@ export default function Integrations({ onNavigate }) {
     return () => { mounted = false }
   }, [companyId])
 
+  const persistConnected = (next) => {
+    setConnected(next)
+    localStorage.setItem('bizos_integrations_connected', JSON.stringify(next))
+  }
+
   const savePreferences = async (prefs) => {
     if (!companyId) return
     const { data: current } = await companiesApi.get(companyId)
@@ -56,26 +67,39 @@ export default function Integrations({ onNavigate }) {
   }
 
   const handleConnect = async (id) => {
-    setConnected((prev) => ({ ...prev, [id]: 'loading' }))
+    setConnectModal(id)
+    setModalApiKey('')
+    setModalUrl('')
+  }
+
+  const confirmConnect = async (e) => {
+    e.preventDefault()
+    if (!modalApiKey.trim()) { toast('API key is required.', 'error'); return }
+    const id = connectModal
+    const next = { ...connected, [id]: 'loading' }
+    persistConnected(next)
+    setConnectModal(null)
     setTimeout(async () => {
-      setConnected((prev) => ({ ...prev, [id]: 'connected' }))
+      const next2 = { ...connected, [id]: 'connected' }
+      persistConnected(next2)
       await savePreferences({ connected: { ...connected, [id]: 'connected' } })
       toast(`${APPS.find((a) => a.id === id)?.name} connected successfully.`, 'success')
-    }, 2000)
+    }, 1500)
   }
 
   const handleDisconnect = async (id) => {
-    setConnected((prev) => {
-      const next = { ...prev }
-      delete next[id]
-      return next
-    })
+    const next = { ...connected }
+    delete next[id]
+    persistConnected(next)
     await savePreferences({ connected: { ...connected, [id]: undefined } })
     toast(`${APPS.find((a) => a.id === id)?.name} disconnected.`, 'info')
   }
 
   const handleCustomConnect = async () => {
     setCustomConnected(true)
+    localStorage.setItem('bizos_integrations_custom', 'true')
+    localStorage.setItem('bizos_integrations_endpoint', endpoint)
+    localStorage.setItem('bizos_integrations_apikey', apiKey)
     await savePreferences({ customConnected: true, endpoint, apiKey, mappings })
     toast('Custom ERP/CRM connected successfully.', 'success')
     setTimeout(() => setShowCustom(false), 1500)
@@ -212,6 +236,32 @@ export default function Integrations({ onNavigate }) {
                 </button>
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {connectModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
+          <div className="absolute inset-0 bg-ink/40" onClick={() => setConnectModal(null)} />
+          <div className="relative bg-surface border border-neutral-200 w-full max-w-sm animate-fade-in">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-neutral-200">
+              <h2 className="text-sm font-semibold text-ink">Connect {APPS.find((a) => a.id === connectModal)?.name}</h2>
+              <button onClick={() => setConnectModal(null)} className="text-neutral-400 hover:text-ink"><X size={18} /></button>
+            </div>
+            <form onSubmit={confirmConnect} className="px-6 py-5 space-y-4">
+              <div>
+                <label className="label-above">API Key <span className="text-rose-600 normal-case">*</span></label>
+                <input className="input-flat font-mono" value={modalApiKey} onChange={(e) => setModalApiKey(e.target.value)} placeholder="Enter your API key" required />
+              </div>
+              <div>
+                <label className="label-above">Server URL (optional)</label>
+                <input className="input-flat font-mono" value={modalUrl} onChange={(e) => setModalUrl(e.target.value)} placeholder="https://your-instance.example.com" />
+              </div>
+              <div className="flex gap-3">
+                <button type="button" onClick={() => setConnectModal(null)} className="btn-secondary flex-1">Cancel</button>
+                <button type="submit" className="btn-primary flex-1">Connect</button>
+              </div>
+            </form>
           </div>
         </div>
       )}

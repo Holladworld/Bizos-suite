@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { Globe, Coins, Calendar, Clock, Check } from 'lucide-react'
+import { Globe, Coins, Calendar, Clock, Check, ArrowLeft } from 'lucide-react'
 import { COUNTRIES, ALL_CURRENCIES, getDefaultCurrency } from '../lib/localization'
 import { DATE_FORMATS, TIMEZONES } from '../data/seed'
 
-export default function Preferences({ prefs, onSave }) {
+export default function Preferences({ prefs, onSave, onNavigate }) {
   const [country, setCountry] = useState(prefs?.country || 'Nigeria')
   const [currency, setCurrency] = useState(prefs?.currency || 'NGN')
   const [dateFormat, setDateFormat] = useState(prefs?.dateFormat || 'DD/MM/YYYY')
@@ -24,6 +24,11 @@ export default function Preferences({ prefs, onSave }) {
 
   return (
     <div className="p-8 lg:p-10 space-y-8 animate-fade-in">
+      {onNavigate && (
+        <button onClick={() => onNavigate('dashboard')} className="btn-ghost text-xs flex items-center gap-1.5 mb-4">
+          <ArrowLeft size={14} /> Back to Dashboard
+        </button>
+      )}
       <div className="flex items-end justify-between">
         <div>
           <h1 className="text-2xl font-bold text-ink">Preferences</h1>

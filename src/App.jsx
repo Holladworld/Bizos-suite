@@ -3,6 +3,7 @@ import Login from './screens/Login'
 import DashboardShell from './screens/DashboardShell'
 import OnboardingWizard from './components/OnboardingWizard'
 import UpgradeModal from './components/UpgradeModal'
+import DevPreviewBar from './components/DevPreviewBar'
 import { LedgerProvider } from './lib/LedgerContext'
 import { ToastProvider } from './lib/ToastContext'
 import { AuthProvider, useAuth } from './context/AuthContext'
@@ -25,7 +26,8 @@ const isProfileComplete = (profile) => {
 const DEFAULT_PREFS = { country: 'Nigeria', currency: 'NGN', dateFormat: 'DD/MM/YYYY', timezone: 'Africa/Lagos (WAT)' }
 
 function AppInner() {
-  const { user, profile, company: authCompany, role, onboardingComplete, refreshProfile } = useAuth()
+  const { user, profile, company: authCompany, role, onboardingComplete, refreshProfile, signOut } = useAuth()
+  const [profileNav, setProfileNav] = useState(null)
   const [view, setView] = useState('login')
   const [company, setCompany] = useState(defaultCompany)
   const [profileData, setProfileData] = useState(null)
@@ -37,6 +39,7 @@ function AppInner() {
   const [publicSlug, setPublicSlug] = useState(null)
   const [demoMode, setDemoMode] = useState(false)
   const [investorToken, setInvestorToken] = useState(null)
+  const [devView, setDevView] = useState(null)
 
   useEffect(() => {
     const path = window.location.pathname
@@ -145,11 +148,24 @@ function AppInner() {
 
   const authUser = { name: profile?.full_name, email: user?.email }
 
+  const handleSwitchView = (target) => {
+    if (target === 'login') { signOut(); setDevView(null); return }
+    if (target === 'demo') { setDemoMode(true); setDevView('admin'); return }
+    setDemoMode(target === 'demo')
+    setDevView(target)
+  }
+
+  const effectiveView = devView || view
+
+  const handleLogout = () => { signOut(); setDevView(null) }
+  const handleProfileClick = () => { setDevView('admin'); setProfileNav('profile') }
+
   return (
     <div className="min-h-full flex flex-col">
+      <DevPreviewBar currentView={effectiveView === 'login' ? 'login' : devView || view} onSwitchView={handleSwitchView} />
       <LedgerProvider demoMode={demoMode}>
-        {view === 'login' && <Login onOnboarded={handleOnboarded} />}
-        {view === 'admin' && (
+        {effectiveView === 'login' && <Login onOnboarded={handleOnboarded} />}
+        {effectiveView === 'admin' && (
           <DashboardShell
             nav={COMPANY_NAV}
             company={authCompany?.name || company}
@@ -166,9 +182,12 @@ function AppInner() {
             onSavePrefs={handleSavePrefs}
             onAgentRequest={handleAgentRequest}
             demoMode={demoMode}
+            onLogout={handleLogout}
+            onProfileClick={handleProfileClick}
+            initialTab={profileNav}
           />
         )}
-        {view === 'staff' && (
+        {effectiveView === 'staff' && (
           <DashboardShell
             nav={STAFF_NAV}
             company={null}
@@ -176,9 +195,11 @@ function AppInner() {
             authProfile={profile}
             role="staff"
             prefs={prefs}
+            onLogout={handleLogout}
+            onProfileClick={handleProfileClick}
           />
         )}
-        {view === 'platform' && (
+        {effectiveView === 'platform' && (
           <DashboardShell
             nav={PLATFORM_NAV}
             company={authCompany?.name || company}
@@ -187,9 +208,11 @@ function AppInner() {
             role="admin"
             country={country}
             prefs={prefs}
+            onLogout={handleLogout}
+            onProfileClick={handleProfileClick}
           />
         )}
-        {view === 'discover' && (
+        {effectiveView === 'discover' && (
           <Discover onAccessRequest={handleAgentRequest} />
         )}
         {publicSlug && (

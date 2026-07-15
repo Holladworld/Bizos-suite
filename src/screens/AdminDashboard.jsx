@@ -15,6 +15,7 @@ import LegalScreen from './LegalScreen'
 import ProfileScreen from './ProfileScreen'
 import Integrations from './Integrations'
 import Brand from './Brand'
+import Preferences from './Preferences'
 import Discover from './Discover'
 import { useLedger } from '../lib/LedgerContext'
 import { legalCompliance, demoLegalCompliance } from '../data/seed'
@@ -40,6 +41,8 @@ export default function AdminDashboard({
   companyName,
   onAgentRequest,
   demoMode = false,
+  prefs,
+  onSavePrefs,
 }) {
   const tab = activeTab || 'dashboard'
   const [isPublic, setIsPublic] = useState(false)
@@ -63,6 +66,7 @@ export default function AdminDashboard({
     )
   if (tab === 'profile') return <ProfileScreen profile={profile} onSave={onSaveProfile} companyId={companyId} userId={userId} onNavigate={onNavigate} />
   if (tab === 'integrations') return <Integrations onNavigate={onNavigate} />
+  if (tab === 'preferences') return <Preferences prefs={prefs} onSave={onSavePrefs} onNavigate={onNavigate} />
   if (tab === 'approvals') return <Approvals companyId={companyId} onNavigate={onNavigate} />
   if (tab === 'tasks') return <AdminTasksPanel />
   if (tab === 'staff') return <StaffManagement companyId={companyId} />
