@@ -19,6 +19,7 @@ import Preferences from './Preferences'
 import Discover from './Discover'
 import { useLedger } from '../lib/LedgerContext'
 import { legalCompliance, demoLegalCompliance } from '../data/seed'
+import { vaultApi } from '../lib/api'
 import { TasksTab } from './StaffWorkspace'
 import { formatCurrency } from '../lib/format'
 import { useAuth } from '../hooks/useAuth'
@@ -84,11 +85,12 @@ export default function AdminDashboard({
       dateFormat={dateFormat}
       companyName={companyName}
       demoMode={demoMode}
+      companyId={companyId}
     />
   )
 }
 
-function DashboardView({ onNavigate, profileComplete, currency, dateFormat, companyName, demoMode }) {
+function DashboardView({ onNavigate, profileComplete, currency, dateFormat, companyName, demoMode, companyId }) {
   const { kpis, transactions } = useLedger()
   const [timeframe, setTimeframe] = useState('Monthly')
   const [ledgerOpen, setLedgerOpen] = useState(false)
@@ -195,7 +197,7 @@ function DashboardView({ onNavigate, profileComplete, currency, dateFormat, comp
         </div>
         <div className="space-y-6">
           <LegalCompliance items={demoMode ? demoLegalCompliance : legalCompliance} />
-          <InvestorPortalCard onNavigate={onNavigate} />
+          <InvestorPortalCard onNavigate={onNavigate} companyId={companyId} />
         </div>
       </div>
 
@@ -364,12 +366,30 @@ function AdminTasksPanel() {
   )
 }
 
-function InvestorPortalCard({ onNavigate }) {
+function InvestorPortalCard({ onNavigate, companyId }) {
+  const [tokenCount, setTokenCount] = useState(0)
+  const [lastAccessed, setLastAccessed] = useState('—')
+
+  useEffect(() => {
+    if (!companyId) return
+    let mounted = true
+    ;(async () => {
+      const { data, error } = await vaultApi.listTokens(companyId)
+      if (!mounted || error || !data) return
+      setTokenCount(data.length)
+      if (data.length > 0) {
+        const latest = data[0]
+        setLastAccessed((latest.created_at || '').split('T')[0] || '—')
+      }
+    })()
+    return () => { mounted = false }
+  }, [companyId])
+
   return (
     <div className="surface p-6">
       <h3 className="text-sm font-semibold text-ink mb-1">Investor Portal</h3>
       <p className="text-xs text-muted mb-5">
-        Active Links: <span className="font-mono text-ink">2</span> | Last accessed: <span className="font-mono text-xs">Jan 15, 2025</span>
+        Active Links: <span className="font-mono text-ink">{tokenCount}</span> | Last accessed: <span className="font-mono text-xs">{lastAccessed}</span>
       </p>
       <div className="flex gap-2">
         <button className="btn-secondary text-xs flex items-center gap-1.5" onClick={() => onNavigate?.('investor')}>

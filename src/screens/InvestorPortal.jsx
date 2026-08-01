@@ -1,8 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Lock, Globe, Plus, ShieldAlert, X, Copy, Check, FileText, Upload, Download, Eye, Crown, ArrowLeft } from 'lucide-react'
-import { activeTokens } from '../data/seed'
 import { formatDate } from '../lib/format'
-import { vaultApi } from '../lib/api'
+import { vaultApi, documentsApi } from '../lib/api'
 import { useToast } from '../lib/ToastContext'
 
 const MODES = [
@@ -20,19 +19,12 @@ const MODES = [
   },
 ]
 
-const PORTAL_DOCS = [
-  { id: 'cac', label: 'CAC Certificate', fileName: 'cac-cert-2024.pdf' },
-  { id: 'tin', label: 'TIN Document', fileName: 'tin-letter.pdf' },
-  { id: 'vat', label: 'VAT Certificate', fileName: 'vat-cert.pdf' },
-  { id: 'bank', label: 'Bank Statement', fileName: 'bank-h2.pdf' },
-]
-
 export default function InvestorPortal({ compliance, profileComplete, isPremium, onUpgrade, companyId, onNavigate }) {
   const [mode, setMode] = useState('stealth')
   const [complianceAlert, setComplianceAlert] = useState(false)
-  const [tokens, setTokens] = useState(activeTokens)
+  const [tokens, setTokens] = useState([])
   const [copied, setCopied] = useState(null)
-  const [docs, setDocs] = useState(PORTAL_DOCS)
+  const [docs, setDocs] = useState([])
   const { toast } = useToast()
 
   useEffect(() => {
@@ -40,17 +32,23 @@ export default function InvestorPortal({ compliance, profileComplete, isPremium,
     let mounted = true
     ;(async () => {
       const { data, error } = await vaultApi.listTokens(companyId)
-      if (!mounted) return
-      if (!error && data && data.length > 0) {
-        setTokens(data.map((t) => ({
-          id: t.token,
-          recipient: t.investor_email,
-          scope: 'view_summary',
-          created: (t.created_at || '').split('T')[0],
-          expires: (t.expires_at || '').split('T')[0],
-          lastAccessed: '—',
-        })))
-      }
+      if (!mounted || error || !data) return
+      setTokens(data.map((t) => ({
+        id: t.token,
+        recipient: t.investor_email,
+        scope: 'view_summary',
+        created: (t.created_at || '').split('T')[0],
+        expires: (t.expires_at || '').split('T')[0],
+        lastAccessed: '—',
+      })))
+      const { data: docsData } = await documentsApi.list(companyId)
+      if (!mounted || !docsData) return
+      setDocs(docsData.map((d) => ({
+        id: d.id,
+        label: d.label,
+        fileName: d.file_name || '',
+        uploaded: !!d.file_url,
+      })))
     })()
     return () => { mounted = false }
   }, [companyId])
@@ -74,19 +72,15 @@ export default function InvestorPortal({ compliance, profileComplete, isPremium,
     }
     if (!profileComplete) return
     if (companyId) {
-      const { data, error } = await vaultApi.createToken(companyId, 'invitee@example.com', 'Investor')
+      const email = prompt('Enter investor email:')
+      if (!email) return
+      const { data, error } = await vaultApi.createToken(companyId, email, 'Investor')
       if (error) { toast('Failed to generate token: ' + error, 'error'); return }
       setTokens((prev) => [
-        { id: data.token, recipient: 'invitee@example.com', scope: 'view_summary', created: new Date().toISOString().slice(0, 10), expires: (data.expires_at || '').split('T')[0], lastAccessed: '—' },
+        { id: data.token, recipient: email, scope: 'view_summary', created: new Date().toISOString().slice(0, 10), expires: (data.expires_at || '').split('T')[0], lastAccessed: '—' },
         ...prev,
       ])
       toast('Vault token generated.', 'success')
-    } else {
-      const id = `INV-TOK-${Math.floor(100 + Math.random() * 900)}`
-      setTokens((prev) => [
-        { id, recipient: 'invitee@example.com', scope: 'view_summary', created: new Date().toISOString().slice(0, 10), expires: '2026-02-22', lastAccessed: '—' },
-        ...prev,
-      ])
     }
   }
 

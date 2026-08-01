@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { Shield, Target, Heart, Users, Award, ArrowRight, Check } from 'lucide-react'
+import { Shield, Target, Heart, Users, Award, ArrowRight, Check, Phone, MessageCircle, Instagram, Music } from 'lucide-react'
 
 const TEAM_IMG = 'https://images.pexels.com/photos/3894376/pexels-photo-3894376.jpeg?auto=compress&cs=tinysrgb&h=650&w=940'
 const MEETING_IMG = 'https://images.pexels.com/photos/7433853/pexels-photo-7433853.jpeg?auto=compress&cs=tinysrgb&h=650&w=940'
@@ -194,7 +194,21 @@ export default function About({ onNavigate, onGetStarted }) {
             </div>
             <span className="font-bold text-ink">Bizos Suite</span>
           </div>
-          <p className="text-xs text-neutral-400">© 2026 Bizos Suite. All rights reserved. Built in Nigeria for Africa.</p>
+          <div className="flex flex-wrap gap-4 mb-4">
+            <a href="tel:08142243764" className="flex items-center gap-1.5 text-sm text-neutral-500 hover:text-brand">
+              <Phone size={14} /> 08142243764
+            </a>
+            <a href="https://wa.me/2348142243764" target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 text-sm text-neutral-500 hover:text-brand">
+              <MessageCircle size={14} /> WhatsApp
+            </a>
+            <a href="https://instagram.com/officialbizos" target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 text-sm text-neutral-500 hover:text-brand">
+              <Instagram size={14} /> @officialbizos
+            </a>
+            <a href="https://tiktok.com/@officialbizos" target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 text-sm text-neutral-500 hover:text-brand">
+              <Music size={14} /> @officialbizos
+            </a>
+          </div>
+          <p className="text-xs text-neutral-400">© 2026 Bizos Suite. All rights reserved. Built in Nigeria for Africa. Powered by Vobels Limited.</p>
         </div>
       </footer>
     </div>

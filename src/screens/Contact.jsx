@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
-import { Shield, Mail, Phone, MapPin, Send, Check, MessageSquare } from 'lucide-react'
+import { Shield, Mail, Phone, MapPin, Send, Check, MessageSquare, MessageCircle, Instagram, Music } from 'lucide-react'
 
 function useInView(threshold = 0.15) {
   const ref = useRef(null)
@@ -94,7 +94,7 @@ export default function Contact({ onNavigate, onGetStarted }) {
                   <Phone size={18} className="text-brand" />
                 </div>
                 <h3 className="text-sm font-semibold text-ink">Phone</h3>
-                <p className="mt-1 text-sm text-neutral-600">+234 803 000 0000</p>
+                <p className="mt-1 text-sm text-neutral-600">08142243764</p>
                 <p className="text-sm text-neutral-600">Mon–Fri, 9am–6pm WAT</p>
               </div>
               <div className="p-6 rounded-2xl border border-neutral-200">
@@ -159,7 +159,21 @@ export default function Contact({ onNavigate, onGetStarted }) {
             </div>
             <span className="font-bold text-ink">Bizos Suite</span>
           </div>
-          <p className="text-xs text-neutral-400">© 2026 Bizos Suite. All rights reserved. Built in Nigeria for Africa.</p>
+          <div className="flex flex-wrap gap-4 mb-4">
+            <a href="tel:08142243764" className="flex items-center gap-1.5 text-sm text-neutral-500 hover:text-brand">
+              <Phone size={14} /> 08142243764
+            </a>
+            <a href="https://wa.me/2348142243764" target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 text-sm text-neutral-500 hover:text-brand">
+              <MessageCircle size={14} /> WhatsApp
+            </a>
+            <a href="https://instagram.com/officialbizos" target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 text-sm text-neutral-500 hover:text-brand">
+              <Instagram size={14} /> @officialbizos
+            </a>
+            <a href="https://tiktok.com/@officialbizos" target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 text-sm text-neutral-500 hover:text-brand">
+              <Music size={14} /> @officialbizos
+            </a>
+          </div>
+          <p className="text-xs text-neutral-400">© 2026 Bizos Suite. All rights reserved. Built in Nigeria for Africa. Powered by Vobels Limited.</p>
         </div>
       </footer>
     </div>

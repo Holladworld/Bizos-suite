@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { Shield, FileCheck, Users, TrendingUp, ArrowRight, Check, Star, Lock, Zap, Globe, ChevronDown } from 'lucide-react'
+import { Shield, FileCheck, Users, TrendingUp, ArrowRight, Check, Star, Lock, Zap, Globe, ChevronDown, Phone, MessageCircle, Instagram, Music } from 'lucide-react'
 
 const HERO_IMG = 'https://images.pexels.com/photos/8547282/pexels-photo-8547282.jpeg?auto=compress&cs=tinysrgb&h=650&w=940'
 const TEAM_IMG = 'https://images.pexels.com/photos/3894376/pexels-photo-3894376.jpeg?auto=compress&cs=tinysrgb&h=650&w=940'
@@ -358,6 +358,23 @@ export default function Landing({ onNavigate, onGetStarted }) {
             </div>
           </div>
           <div>
+            <h4 className="text-sm font-semibold text-ink mb-3">Connect</h4>
+            <div className="space-y-3">
+              <a href="tel:08142243764" className="flex items-center gap-2 text-sm text-neutral-500 hover:text-brand">
+                <Phone size={14} /> 08142243764
+              </a>
+              <a href="https://wa.me/2348142243764" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-sm text-neutral-500 hover:text-brand">
+                <MessageCircle size={14} /> WhatsApp
+              </a>
+              <a href="https://instagram.com/officialbizos" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-sm text-neutral-500 hover:text-brand">
+                <Instagram size={14} /> @officialbizos
+              </a>
+              <a href="https://tiktok.com/@officialbizos" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-sm text-neutral-500 hover:text-brand">
+                <Music size={14} /> @officialbizos
+              </a>
+            </div>
+          </div>
+          <div>
             <h4 className="text-sm font-semibold text-ink mb-3">Legal</h4>
             <div className="space-y-2">
               <span className="block text-sm text-neutral-500">Privacy Policy</span>
@@ -367,7 +384,7 @@ export default function Landing({ onNavigate, onGetStarted }) {
           </div>
         </div>
         <div className="max-w-7xl mx-auto mt-8 pt-8 border-t border-neutral-200">
-          <p className="text-xs text-neutral-400 text-center">© 2026 Bizos Suite. All rights reserved. Built in Nigeria for Africa.</p>
+          <p className="text-xs text-neutral-400 text-center">© 2026 Bizos Suite. All rights reserved. Built in Nigeria for Africa. Powered by Vobels Limited.</p>
         </div>
       </footer>
     </div>

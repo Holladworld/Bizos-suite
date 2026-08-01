@@ -53,13 +53,7 @@ export const categories = [
   'Other',
 ]
 
-export const legalCompliance = [
-  { id: 'rc', label: 'RC Number', value: 'RC1234567', status: 'ok' },
-  { id: 'tin', label: 'TIN', value: '01234567-0001', status: 'ok' },
-  { id: 'vat', label: 'VAT Registered', value: 'NG0123456789', status: 'ok' },
-  { id: 'return', label: 'Annual Return', value: 'Due: Jan 15, 2026', status: 'warn' },
-  { id: 'cac', label: 'CAC Certificate Uploaded', value: '', status: 'ok' },
-]
+export const legalCompliance = []
 
 export const auditLogs = [
   {
@@ -141,18 +135,15 @@ export const documentSet = [
   { id: 'utility', label: 'Proof of Address', status: 'uploaded', fileName: 'utility-bill.pdf' },
 ]
 
-export const activeTokens = [
-  { id: 'INV-TOK-0091', recipient: 'investor@halan.vc', scope: 'view_financials', created: '2026-01-10', expires: '2026-02-10', lastAccessed: '2026-01-15' },
-  { id: 'INV-TOK-0088', recipient: 'partner@orbit.capital', scope: 'view_summary', created: '2026-01-02', expires: '2026-02-02', lastAccessed: '2026-01-14' },
-]
+export const activeTokens = []
 
 export const complianceBreakdown = {
-  score: 72,
-  grade: 'Venture Grade',
+  score: 0,
+  grade: 'Not Assessed',
   tiers: [
-    { id: 'foundation', label: 'Foundation', pct: 100 },
-    { id: 'operational', label: 'Operational', pct: 45 },
-    { id: 'institutional', label: 'Institutional', pct: 30 },
+    { id: 'foundation', label: 'Foundation', pct: 0 },
+    { id: 'operational', label: 'Operational', pct: 0 },
+    { id: 'institutional', label: 'Institutional', pct: 0 },
   ],
 }
 
