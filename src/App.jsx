@@ -13,6 +13,10 @@ import { profilesApi, companiesApi } from './lib/api'
 import Discover from './screens/Discover'
 import PublicCompanyProfile from './screens/PublicCompanyProfile'
 import InvestorVault from './screens/InvestorVault'
+import Landing from './screens/Landing'
+import About from './screens/About'
+import Contact from './screens/Contact'
+import Pricing from './screens/Pricing'
 
 const isProfileComplete = (profile) => {
   if (!profile) return false
@@ -37,6 +41,7 @@ function AppInner() {
   const [prefs, setPrefs] = useState(DEFAULT_PREFS)
   const [agentRequests, setAgentRequests] = useState([])
   const [publicSlug, setPublicSlug] = useState(null)
+  const [publicPage, setPublicPage] = useState(null)
   const [demoMode, setDemoMode] = useState(false)
   const [investorToken, setInvestorToken] = useState(null)
   const [devView, setDevView] = useState(null)
@@ -63,7 +68,7 @@ function AppInner() {
 
   useEffect(() => {
     if (investorToken || demoMode) return
-    if (!user) { setView('login'); return }
+    if (!user) { setView('login'); setPublicPage('landing'); return }
 
     if (onboardingComplete) {
       setView(role === 'admin' ? 'platform' : role === 'staff' ? 'staff' : 'admin')
@@ -149,20 +154,30 @@ function AppInner() {
   const authUser = { name: profile?.full_name, email: user?.email }
 
   const handleSwitchView = (target) => {
-    if (target === 'login') { signOut(); setDevView(null); return }
-    if (target === 'demo') { setDemoMode(true); setDevView('admin'); return }
+    if (target === 'landing') { setPublicPage('landing'); setDevView(null); return }
+    if (target === 'login') { signOut(); setDevView(null); setPublicPage(null); return }
+    if (target === 'demo') { setDemoMode(true); setDevView('admin'); setPublicPage(null); return }
     setDemoMode(target === 'demo')
     setDevView(target)
+    setPublicPage(null)
   }
 
   const effectiveView = devView || view
 
-  const handleLogout = () => { signOut(); setDevView(null) }
+  const handleLogout = () => { signOut(); setDevView(null); setPublicPage('landing') }
   const handleProfileClick = () => { setDevView('admin'); setProfileNav('profile') }
 
   return (
     <div className="min-h-full flex flex-col">
-      <DevPreviewBar currentView={effectiveView === 'login' ? 'login' : devView || view} onSwitchView={handleSwitchView} />
+      <DevPreviewBar currentView={publicPage || (effectiveView === 'login' ? 'login' : devView || view)} onSwitchView={handleSwitchView} />
+      {publicPage ? (
+        <>
+          {publicPage === 'landing' && <Landing onNavigate={setPublicPage} onGetStarted={() => { setPublicPage(null); setDevView('login') }} />}
+          {publicPage === 'about' && <About onNavigate={setPublicPage} onGetStarted={() => { setPublicPage(null); setDevView('login') }} />}
+          {publicPage === 'contact' && <Contact onNavigate={setPublicPage} onGetStarted={() => { setPublicPage(null); setDevView('login') }} />}
+          {publicPage === 'pricing' && <Pricing onNavigate={setPublicPage} onGetStarted={() => { setPublicPage(null); setDevView('login') }} />}
+        </>
+      ) : (
       <LedgerProvider demoMode={demoMode}>
         {effectiveView === 'login' && <Login onOnboarded={handleOnboarded} />}
         {effectiveView === 'admin' && (
@@ -219,6 +234,7 @@ function AppInner() {
           <PublicCompanyProfile slug={publicSlug} />
         )}
       </LedgerProvider>
+      )}
 
       <OnboardingWizard
         open={showWizard}

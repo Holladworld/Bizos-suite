@@ -474,12 +474,49 @@ export const profilesApi = {
   },
 
   async update(userId, payload) {
-    const { data, error } = await supabase.from('profiles').update(payload).eq('id', userId).select().single()
-    return error ? handleError(error) : { data, error: null }
+    const { data, error } = await supabase.rpc('update_profile_safe', {
+      p_full_name: payload.full_name ?? null,
+      p_phone: payload.phone ?? null,
+      p_id_verification: payload.id_verification ?? null,
+      p_company_id: payload.company_id ?? null,
+    })
+    if (error) return handleError(error)
+    const { data: fresh, error: fetchErr } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle()
+    return fetchErr ? handleError(fetchErr) : { data: fresh, error: null }
   },
 
   async create(payload) {
     const { data, error } = await supabase.from('profiles').insert(payload).select().single()
+    return error ? handleError(error) : { data, error: null }
+  },
+}
+
+export const paymentsApi = {
+  async initialize(plan, companyId, callbackUrl) {
+    const { data: { session } } = await supabase.auth.getSession()
+    if (!session) return { data: null, error: { message: 'Not authenticated' } }
+    const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/paystack-payment`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${session.access_token}`,
+      },
+      body: JSON.stringify({ plan, company_id: companyId, callback_url: callbackUrl }),
+    })
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: 'Request failed' }))
+      return { data: null, error: err }
+    }
+    const data = await res.json()
+    return { data, error: null }
+  },
+
+  async list(companyId) {
+    const { data, error } = await supabase
+      .from('payments')
+      .select('*')
+      .eq('company_id', companyId)
+      .order('created_at', { ascending: false })
     return error ? handleError(error) : { data, error: null }
   },
 }

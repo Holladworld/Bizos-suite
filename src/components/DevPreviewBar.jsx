@@ -1,5 +1,6 @@
 export default function DevPreviewBar({ currentView, onSwitchView }) {
   const tabs = [
+    { id: 'landing', label: 'Landing Page' },
     { id: 'login', label: 'Login Page' },
     { id: 'admin', label: 'Founder Dashboard' },
     { id: 'staff', label: 'Staff Dashboard' },
