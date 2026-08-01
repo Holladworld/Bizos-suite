@@ -1,11 +1,8 @@
 import { useState, useEffect } from 'react'
 import { ArrowLeft, ShieldCheck, FileText, Download, Lock, CheckCircle2, AlertTriangle, Eye, Loader2, Building2 } from 'lucide-react'
-import { legalCompliance, kpis as seedKpis } from '../data/seed'
 import { formatCurrency } from '../lib/format'
 import { vaultApi } from '../lib/api'
 import { getSignedUrlByPath } from '../lib/storage'
-
-const CHAIN_HASH = 'a1b2c3d4e5f6789012345678901234567890abcdef1234567890abcdef1234'
 
 export default function InvestorVault({ token, onExit }) {
   const [loading, setLoading] = useState(true)
@@ -119,29 +116,37 @@ export default function InvestorVault({ token, onExit }) {
         <section>
           <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-neutral-500 mb-4">Financial Summary</h2>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-            {seedKpis.map((k) => (
-              <div key={k.id} className="surface p-5">
-                <p className="text-xs text-muted">{k.label}</p>
-                <p className="text-2xl font-bold text-ink mt-1">{formatCurrency(k.value, currency)}</p>
-              </div>
-            ))}
+            <div className="surface p-5">
+              <p className="text-xs text-muted">Income</p>
+              <p className="text-2xl font-bold text-ink mt-1">{formatCurrency(company?.income || 0, currency)}</p>
+            </div>
+            <div className="surface p-5">
+              <p className="text-xs text-muted">Expenses</p>
+              <p className="text-2xl font-bold text-ink mt-1">{formatCurrency(company?.expenses || 0, currency)}</p>
+            </div>
+            <div className="surface p-5">
+              <p className="text-xs text-muted">Profit</p>
+              <p className="text-2xl font-bold text-ink mt-1">{formatCurrency((company?.income || 0) - (company?.expenses || 0), currency)}</p>
+            </div>
           </div>
         </section>
 
-        <section>
-          <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-neutral-500 mb-4">Legal Compliance Summary</h2>
-          <div className="surface divide-y divide-neutral-200">
-            {legalCompliance.map((item) => (
-              <div key={item.id} className="px-6 py-4 flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  {item.status === 'ok' ? <CheckCircle2 size={16} className="text-emerald-600" /> : <AlertTriangle size={16} className="text-amber-600" />}
-                  <span className="text-sm text-ink font-medium">{item.label}</span>
+        {company?.legal_compliance && company.legal_compliance.length > 0 && (
+          <section>
+            <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-neutral-500 mb-4">Legal Compliance Summary</h2>
+            <div className="surface divide-y divide-neutral-200">
+              {company.legal_compliance.map((item) => (
+                <div key={item.id} className="px-6 py-4 flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    {item.status === 'ok' ? <CheckCircle2 size={16} className="text-emerald-600" /> : <AlertTriangle size={16} className="text-amber-600" />}
+                    <span className="text-sm text-ink font-medium">{item.label}</span>
+                  </div>
+                  <span className="font-mono text-xs text-neutral-600">{item.value || '—'}</span>
                 </div>
-                <span className="font-mono text-xs text-neutral-600">{item.value || '—'}</span>
-              </div>
-            ))}
-          </div>
-        </section>
+              ))}
+            </div>
+          </section>
+        )}
 
         <section>
           <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-neutral-500 mb-4 flex items-center gap-2">
@@ -151,7 +156,7 @@ export default function InvestorVault({ token, onExit }) {
             <div className="flex items-center justify-between mb-4">
               <div>
                 <p className="text-sm text-ink">Tamper-evident audit chain</p>
-                <p className="font-mono text-xs text-neutral-500 mt-1 break-all">Hash: {CHAIN_HASH}</p>
+                <p className="font-mono text-xs text-neutral-500 mt-1">Chain ID: {company?.id ? company.id.slice(0, 8) : '—'}</p>
               </div>
               <button onClick={verifyChain} disabled={chainCheck.checking} className="btn-primary text-xs">
                 {chainCheck.checking ? 'Verifying…' : 'Verify Chain Integrity'}

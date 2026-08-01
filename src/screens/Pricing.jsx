@@ -1,7 +1,8 @@
 import { useState, useRef, useEffect } from 'react'
-import { Shield, Check, ArrowRight, Zap, Star, Building2, X, Loader2, Phone, MessageCircle, Instagram, Music } from 'lucide-react'
+import { Shield, Check, ArrowRight, Zap, Star, Building2, X, Loader2, Phone, MessageCircle, Instagram, Music, Info } from 'lucide-react'
 import { paymentsApi } from '../lib/api'
 import { useAuth } from '../context/AuthContext'
+import { PLANS } from '../data/pricing'
 
 function useInView(threshold = 0.15) {
   const ref = useRef(null)
@@ -29,68 +30,10 @@ function FadeIn({ children, delay = 0, className = '' }) {
   )
 }
 
-const PLANS = [
-  {
-    id: 'seed',
-    name: 'Seed',
-    price: '₦15,000',
-    period: '/month',
-    icon: Zap,
-    tagline: 'For early-stage startups getting their documents in order',
-    features: [
-      'Up to 50 documents in vault',
-      'Basic governance scoring',
-      '1 staff member',
-      'Email support',
-      'Document upload & storage',
-      'Basic audit trail',
-    ],
-    notIncluded: ['Investor portal', 'Agent network access', 'API access'],
-    highlighted: false,
-  },
-  {
-    id: 'growth',
-    name: 'Growth',
-    price: '₦45,000',
-    period: '/month',
-    icon: Star,
-    tagline: 'For companies preparing for due diligence and raising capital',
-    features: [
-      'Unlimited documents',
-      'Advanced governance & readiness scoring',
-      '5 staff members',
-      'Investor portal with secure tokens',
-      'Agent network access',
-      'Full audit trail',
-      'Priority support',
-    ],
-    notIncluded: ['API access', 'Dedicated account manager'],
-    highlighted: true,
-  },
-  {
-    id: 'enterprise',
-    name: 'Enterprise',
-    price: '₦150,000',
-    period: '/month',
-    icon: Building2,
-    tagline: 'For established companies with complex compliance needs',
-    features: [
-      'Everything in Growth, plus:',
-      'Unlimited staff members',
-      'API access & integrations',
-      'Dedicated account manager',
-      'Custom compliance frameworks',
-      'SLA guarantee',
-      'On-site training',
-    ],
-    notIncluded: [],
-    highlighted: false,
-  },
-]
-
 const FAQ = [
-  { q: 'How does the 14-day free trial work?', a: 'Sign up with any plan — no credit card required. You get full access to all features for 14 days. After the trial, you choose your plan and pay via Paystack.' },
-  { q: 'Can I change plans anytime?', a: 'Yes. Upgrade or downgrade at any time. Changes take effect immediately and we prorate the difference.' },
+  { q: 'What does my subscription cover?', a: 'Your monthly subscription gives you access to the Bizos Suite platform — your document vault, staff management, governance scoring, investor portal, and audit trail. It also unlocks specific document categories based on your plan: Seed unlocks Corporate & Structure and Core Financials; Growth adds Team & Human Capital; Enterprise adds Risk, Compliance & ESG and Legal & Protection.' },
+  { q: 'Do I need to pay for documents separately?', a: 'Some documents — like those in categories not included in your plan, or specialized compliance filings — may require a separate one-time payment. You can also request an agent to help you obtain missing documents. Any document you already have can be uploaded and stored at no extra cost.' },
+  { q: 'Can I change plans anytime?', a: 'Yes. Upgrade or downgrade at any time. Changes take effect immediately and we prorate the difference. Only founders are billed — staff and investors use the platform at no cost.' },
   { q: 'What payment methods do you accept?', a: 'We accept all major cards through Paystack — Visa, Mastercard, Verve, and local Nigerian bank transfers.' },
   { q: 'Is my data secure?', a: 'Absolutely. All documents are encrypted at rest and in transit. Row-level security ensures only authorized users can access your data. Every action is logged in an immutable audit trail.' },
   { q: 'Do you offer discounts for nonprofits?', a: 'Yes — registered nonprofits and social enterprises get 30% off any plan. Contact us to learn more.' },
@@ -189,14 +132,14 @@ export default function Pricing({ onNavigate, onGetStarted }) {
                 )}
                 <div className="flex items-center gap-3 mb-4">
                   <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${plan.highlighted ? 'bg-brand' : 'bg-ink'}`}>
-                    <plan.icon size={20} className="text-white" />
+                    {(() => { const Icon = ICONS[plan.icon]; return <Icon size={20} className="text-white" /> })()}
                   </div>
                   <h3 className="text-xl font-bold text-ink">{plan.name}</h3>
                 </div>
                 <p className="text-sm text-neutral-500 mb-6">{plan.tagline}</p>
                 <div className="mb-6">
-                  <span className="text-4xl font-bold text-ink">{plan.price}</span>
-                  <span className="text-neutral-400">{plan.period}</span>
+                  <span className="text-4xl font-bold text-ink">₦{plan.price.toLocaleString()}</span>
+                  <span className="text-neutral-400">/{plan.period}</span>
                 </div>
                 <button
                   onClick={() => handleSubscribe(plan.id)}
@@ -221,6 +164,23 @@ export default function Pricing({ onNavigate, onGetStarted }) {
               </div>
             </FadeIn>
           ))}
+        </div>
+      </section>
+
+      {/* Subscription Clarification */}
+      <section className="pb-16 px-6">
+        <div className="max-w-3xl mx-auto">
+          <FadeIn>
+            <div className="p-6 rounded-xl bg-blue-50 border border-blue-200 flex items-start gap-4">
+              <Info size={20} className="text-blue-600 shrink-0 mt-0.5" />
+              <div>
+                <h3 className="text-sm font-semibold text-ink mb-1">What your subscription covers</h3>
+                <p className="text-sm text-neutral-600 leading-relaxed">
+                  Your monthly subscription pays for access to the Bizos Suite platform — your document vault, staff management, governance scoring, investor portal, and audit trail. It also unlocks specific document categories based on your plan. Documents you already have can be uploaded and stored at no extra cost. Some specialized documents or compliance filings may require a separate one-time payment if they fall outside your plan's included categories.
+                </p>
+              </div>
+            </div>
+          </FadeIn>
         </div>
       </section>
 

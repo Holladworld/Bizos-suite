@@ -1,6 +1,5 @@
 import { useState, useMemo, useEffect } from 'react'
 import { Search, Eye, X, Check, Ban, Clock, ShieldCheck, ArrowLeft } from 'lucide-react'
-import { accessRequests } from '../data/seed'
 import { formatDate } from '../lib/format'
 import DocumentApproval from '../components/DocumentApproval'
 import { accessRequestsApi } from '../lib/api'
@@ -25,7 +24,7 @@ const accountBadge = (status) => {
 }
 
 export default function Approvals({ accessRequests: propRequests, onApproveAccess, onDenyAccess, companyId, onNavigate }) {
-  const [requests, setRequests] = useState(propRequests || accessRequests)
+  const [requests, setRequests] = useState(propRequests || [])
   const [query, setQuery] = useState('')
   const [profileTarget, setProfileTarget] = useState(null)
   const [loading, setLoading] = useState(true)

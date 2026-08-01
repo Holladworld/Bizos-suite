@@ -1,44 +1,11 @@
 import { useState } from 'react'
-import { Check, Sparkles, X } from 'lucide-react'
+import { Check, Sparkles, X, Zap, Star, Building2, ArrowRight } from 'lucide-react'
+import { PLANS } from '../data/pricing'
+import { formatCurrency } from '../lib/format'
 
-const TIERS = [
-  {
-    id: 'starter',
-    name: 'Starter',
-    price: 29,
-    blurb: 'For early-stage teams getting organized.',
-    features: ['3 investor tokens', '5 document uploads', 'Compliance export', 'Email support'],
-  },
-  {
-    id: 'professional',
-    name: 'Professional',
-    price: 79,
-    blurb: 'For growing companies raising capital.',
-    features: [
-      'Unlimited investor tokens',
-      '5 team members',
-      'Priority integrations',
-      'Advanced compliance export',
-      'Premium support',
-    ],
-    popular: true,
-  },
-  {
-    id: 'enterprise',
-    name: 'Enterprise',
-    price: 199,
-    blurb: 'For scale-ups with advanced needs.',
-    features: [
-      'Everything in Professional',
-      'API access',
-      'White-label branding',
-      'Dedicated success manager',
-      'Custom SLAs',
-    ],
-  },
-]
+const ICONS = { Zap, Star, Building2 }
 
-export default function UpgradeModal({ open, onClose, onUpgrade }) {
+export default function UpgradeModal({ open, onClose, onUpgrade, currentPlan }) {
   const [selected, setSelected] = useState(null)
 
   if (!open) return null
@@ -61,7 +28,7 @@ export default function UpgradeModal({ open, onClose, onUpgrade }) {
             <Sparkles size={18} className="text-brand" />
             <div>
               <h2 className="text-base font-semibold text-ink">Upgrade your plan</h2>
-              <p className="text-xs text-muted mt-0.5">Unlock premium features and remove limits.</p>
+              <p className="text-xs text-muted mt-0.5">Unlock more document categories, staff seats, and premium features.</p>
             </div>
           </div>
           <button onClick={onClose} className="text-neutral-400 hover:text-ink" aria-label="Close">
@@ -70,8 +37,10 @@ export default function UpgradeModal({ open, onClose, onUpgrade }) {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-px bg-neutral-200">
-          {TIERS.map((tier) => {
-            const isPopular = tier.popular
+          {PLANS.map((tier) => {
+            const isPopular = tier.highlighted
+            const isCurrent = tier.id === currentPlan
+            const Icon = ICONS[tier.icon]
             return (
               <div
                 key={tier.id}
@@ -82,10 +51,13 @@ export default function UpgradeModal({ open, onClose, onUpgrade }) {
                     <Sparkles size={10} /> Most Popular
                   </span>
                 )}
-                <h3 className="text-sm font-semibold text-ink">{tier.name}</h3>
-                <p className="text-xs text-muted mt-1">{tier.blurb}</p>
+                <div className="flex items-center gap-2 mb-1">
+                  {Icon && <Icon size={16} className="text-brand" />}
+                  <h3 className="text-sm font-semibold text-ink">{tier.name}</h3>
+                </div>
+                <p className="text-xs text-muted mt-1">{tier.tagline}</p>
                 <div className="mt-4 mb-5">
-                  <span className="text-3xl font-bold text-ink">${tier.price}</span>
+                  <span className="text-3xl font-bold text-ink">{formatCurrency(tier.price, 'NGN')}</span>
                   <span className="text-xs text-muted ml-1">/mo</span>
                 </div>
                 <ul className="space-y-2.5 mb-6 flex-1">
@@ -99,9 +71,9 @@ export default function UpgradeModal({ open, onClose, onUpgrade }) {
                 <button
                   onClick={() => handleUpgrade(tier.id)}
                   className={isPopular ? 'btn-primary text-xs' : 'btn-secondary text-xs'}
-                  disabled={selected !== null}
+                  disabled={selected !== null || isCurrent}
                 >
-                  {selected === tier.id ? 'Upgrading…' : `Upgrade to ${tier.name}`}
+                  {isCurrent ? 'Current Plan' : selected === tier.id ? 'Upgrading…' : `Upgrade to ${tier.name}`}
                 </button>
               </div>
             )

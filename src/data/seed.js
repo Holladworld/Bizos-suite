@@ -361,13 +361,7 @@ export const CHECK_SIZES = ['$10k-50k', '$50k-250k', '$250k-1M', '$1M-5M', '$5M+
 
 /* --------------------------- Founder Access Requests --------------------------- */
 
-export const accessRequests = [
-  { id: 'AR-001', investorName: 'David Okonkwo', fund: 'Halan Ventures', email: 'david@halan.vc', role: 'Partner', stageFocus: ['Seed', 'Series A'], checkSize: '$250k-1M', date: '2026-01-15', status: 'Pending', accountStatus: 'Active' },
-  { id: 'AR-002', investorName: 'Sarah Mitchell', fund: 'Orbit Capital', email: 'sarah@orbit.capital', role: 'Principal', stageFocus: ['Series A', 'Series B'], checkSize: '$1M-5M', date: '2026-01-14', status: 'Approved', accountStatus: 'Active' },
-  { id: 'AR-003', investorName: 'Michael Brennan', fund: 'Sequoia Africa', email: 'm.brennan@seq.africa', role: 'Associate', stageFocus: ['Seed'], checkSize: '$50k-250k', date: '2026-01-12', status: 'Pending', accountStatus: 'Pending Verification' },
-  { id: 'AR-004', investorName: 'Aisha Mohammed', fund: 'Future Africa', email: 'aisha@future.africa', role: 'Partner', stageFocus: ['Pre-Seed', 'Seed'], checkSize: '$10k-50k', date: '2026-01-10', status: 'Approved', accountStatus: 'Active' },
-  { id: 'AR-005', investorName: 'Raj Patel', fund: 'Tiger Global', email: 'raj@tigerglobal.com', role: 'Analyst', stageFocus: ['Series B', 'Growth'], checkSize: '$5M+', date: '2026-01-08', status: 'Denied', accountStatus: 'Suspended' },
-]
+export const accessRequests = []
 
 /* --------------------- Expanded Agent Requests (with timeline) --------------------- */
 

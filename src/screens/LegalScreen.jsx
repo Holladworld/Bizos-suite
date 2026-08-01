@@ -4,12 +4,13 @@ import {
   Lock, Handshake, Download, Check, Clock, RefreshCw, FileEdit, Archive, XCircle,
   Building2, Wallet, Users, ShieldCheck, Scale, ArrowRight, ExternalLink, ArrowLeft,
 } from 'lucide-react'
-import { governanceDocs, DOC_CATEGORIES, CATEGORY_ACCESS, CATEGORY_BREAKDOWN } from '../data/seed'
+import { DOC_CATEGORIES, CATEGORY_ACCESS } from '../data/pricing'
+import { governanceDocs as demoGovernanceDocs } from '../data/seed'
 import { getLocalizedLabels } from '../lib/localization'
 import AgentModal from '../components/AgentModal'
 import { useToast } from '../lib/ToastContext'
 import { documentsApi, agentRequestsApi } from '../lib/api'
-import { calculateScore } from '../lib/governanceScore'
+import { calculateScore, CATEGORY_LABELS } from '../lib/governanceScore'
 import { getSignedUrlByPath } from '../lib/storage'
 
 const STATUS_META = {
@@ -32,7 +33,7 @@ function healthColor(score) {
 }
 
 export default function LegalScreen({ country, companyName, onAgentRequest, currentPlan = 'growth', onNavigateBilling, companyId, onNavigate }) {
-  const [docs, setDocs] = useState(governanceDocs)
+  const [docs, setDocs] = useState([])
   const [openCats, setOpenCats] = useState({ 1: true, 2: true, 3: true, 4: true, 5: true })
   const [agentTarget, setAgentTarget] = useState(null)
   const [templateModal, setTemplateModal] = useState(null)
@@ -109,10 +110,27 @@ export default function LegalScreen({ country, companyName, onAgentRequest, curr
     toast(`Agent request submitted for: ${payload.docName}`, 'success')
   }
 
-  // Governance Health Score calculation
-  const healthScore = useMemo(() => {
-    const good = docs.filter((d) => ['uploaded', 'awaiting', 'verified'].includes(d.status)).length
-    return Math.round((good / docs.length) * 100)
+  // Governance Health Score — computed from actual documents
+  const { healthScore, categoryBreakdown } = useMemo(() => {
+    if (docs.length === 0) {
+      return {
+        healthScore: 0,
+        categoryBreakdown: DOC_CATEGORIES.map((c) => ({
+          key: c.id,
+          label: CATEGORY_LABELS[Object.keys(CATEGORY_LABELS)[c.id - 1]] || c.name,
+          value: 0,
+        })),
+      }
+    }
+    const score = calculateScore(docs.map((d) => ({ category: d.tier, status: d.status })))
+    const breakdown = DOC_CATEGORIES.map((cat) => {
+      const catDocs = docs.filter((d) => d.tier === cat.id)
+      const good = catDocs.filter((d) => ['uploaded', 'awaiting', 'verified'].includes(d.status)).length
+      const pct = catDocs.length > 0 ? Math.round((good / catDocs.length) * 100) : 0
+      const labelKey = Object.keys(CATEGORY_LABELS)[cat.id - 1]
+      return { key: cat.id, label: CATEGORY_LABELS[labelKey] || cat.name, value: pct }
+    })
+    return { healthScore: score, categoryBreakdown: breakdown }
   }, [docs])
 
   const hc = healthColor(healthScore)
@@ -121,7 +139,6 @@ export default function LegalScreen({ country, companyName, onAgentRequest, curr
   const founderMissing = docs.find((d) => d.id === 'founder-agmt')?.status === 'missing'
   const showCritical = ipMissing || founderMissing
   const missingCount = docs.filter((d) => d.status === 'missing').length
-
   return (
     <div className="p-8 lg:p-10 space-y-10 animate-fade-in">
       <div>
@@ -151,7 +168,7 @@ export default function LegalScreen({ country, companyName, onAgentRequest, curr
           <div className={`h-full transition-all duration-500 ${hc.bar}`} style={{ width: `${healthScore}%` }} />
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
-          {CATEGORY_BREAKDOWN.map((c) => {
+          {categoryBreakdown.map((c) => {
             const cc = healthColor(c.value)
             return (
               <div key={c.key}>

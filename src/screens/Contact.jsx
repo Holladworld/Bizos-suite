@@ -1,5 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { Shield, Mail, Phone, MapPin, Send, Check, MessageSquare, MessageCircle, Instagram, Music } from 'lucide-react'
+import { supabase } from '../lib/supabase'
+import { useAuth } from '../context/AuthContext'
 
 function useInView(threshold = 0.15) {
   const ref = useRef(null)
@@ -28,17 +30,33 @@ function FadeIn({ children, delay = 0, className = '' }) {
 }
 
 export default function Contact({ onNavigate, onGetStarted }) {
+  const { company } = useAuth()
   const [form, setForm] = useState({ name: '', email: '', subject: '', message: '' })
   const [submitted, setSubmitted] = useState(false)
   const [loading, setLoading] = useState(false)
+  const [error, setError] = useState(null)
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
     setLoading(true)
-    setTimeout(() => {
-      setLoading(false)
+    setError(null)
+    try {
+      const { error: insertError } = await supabase
+        .from('contact_messages')
+        .insert({
+          name: form.name,
+          email: form.email,
+          subject: form.subject,
+          message: form.message,
+          company_id: company?.id || null,
+        })
+      if (insertError) throw insertError
       setSubmitted(true)
-    }, 1200)
+    } catch (err) {
+      setError('Something went wrong. Please try again or email us directly.')
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
@@ -86,8 +104,7 @@ export default function Contact({ onNavigate, onGetStarted }) {
                   <Mail size={18} className="text-brand" />
                 </div>
                 <h3 className="text-sm font-semibold text-ink">Email</h3>
-                <p className="mt-1 text-sm text-neutral-600">hello@bizos.africa</p>
-                <p className="text-sm text-neutral-600">support@bizos.africa</p>
+                <p className="mt-1 text-sm text-neutral-600">bizoshigroups@gmail.com</p>
               </div>
               <div className="p-6 rounded-2xl border border-neutral-200">
                 <div className="w-10 h-10 bg-brand-soft rounded-lg flex items-center justify-center mb-3">
@@ -144,6 +161,7 @@ export default function Contact({ onNavigate, onGetStarted }) {
                   <button type="submit" disabled={loading} className="btn-primary w-full flex items-center justify-center gap-2">
                     {loading ? 'Sending...' : <>Send Message <Send size={16} /></>}
                   </button>
+                  {error && <p className="text-sm text-rose-600 text-center">{error}</p>}
                 </form>
               )}
             </div>
