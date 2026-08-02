@@ -98,3 +98,75 @@
 .animate-float {
   animation: float 3s ease-in-out infinite;
 }
+
+/* ---- Mobile responsiveness ---- */
+@media (max-width: 767px) {
+  /* Allow fixed-width tables to scroll horizontally instead of overlapping */
+  .surface {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .grid-cols-12 {
+    min-width: 600px;
+  }
+  /* Reduce default page padding on mobile */
+  .p-8 {
+    padding: 1rem;
+  }
+  .lg\:p-10 {
+    padding: 1rem;
+  }
+  /* Reduce heading sizes on mobile */
+  h1 {
+    font-size: 1.25rem;
+  }
+  h2 {
+    font-size: 1.125rem;
+  }
+  /* Let flex button rows wrap instead of overlapping */
+  .flex.items-center.justify-between {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  /* Force grid layouts to stack on mobile */
+  .grid.lg\:grid-cols-2,
+  .grid.lg\:grid-cols-3,
+  .grid.lg\:grid-cols-4 {
+    grid-template-columns: 1fr;
+  }
+  .lg\:col-span-2,
+  .lg\:col-span-3 {
+    grid-column: span 1;
+  }
+  /* Prevent horizontal overflow on the page itself */
+  body {
+    overflow-x: hidden;
+  }
+  /* Ensure buttons don't overflow */
+  .btn-primary,
+  .btn-secondary,
+  .btn-ghost {
+    white-space: nowrap;
+  }
+  /* Stack KPI cards */
+  .grid.sm\:grid-cols-3,
+  .grid.sm\:grid-cols-4 {
+    grid-template-columns: 1fr;
+  }
+  /* Make text inputs full width */
+  .input-flat,
+  .input-box {
+    width: 100%;
+  }
+  /* Reduce space-y on mobile */
+  .space-y-8 {
+    margin-top: 0;
+    margin-bottom: 0;
+  }
+  .space-y-8 > * + * {
+    margin-top: 1rem;
+  }
+  .space-y-6 > * + * {
+    margin-top: 0.75rem;
+  }
+}

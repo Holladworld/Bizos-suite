@@ -68,6 +68,8 @@ export default function LegalScreen({ country, companyName, onAgentRequest, curr
           }
         }
         if (mounted) setSignedUrls(urls)
+      } else {
+        setDocs(demoGovernanceDocs.map((d) => ({ ...d, status: 'missing', fileName: null })))
       }
     })()
     return () => { mounted = false }

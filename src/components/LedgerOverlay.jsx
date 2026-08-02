@@ -224,18 +224,18 @@ export default function LedgerOverlay({ open, onClose, role, currency = 'NGN', d
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-neutral-50 animate-fade-in">
-      <header className="h-14 shrink-0 bg-surface border-b border-neutral-200 flex items-center justify-between px-6">
-        <div>
+      <header className="shrink-0 bg-surface border-b border-neutral-200 flex items-center justify-between px-4 sm:px-6 py-3 gap-2">
+        <div className="min-w-0">
           <h2 className="text-sm font-semibold text-ink">Historical Ledger</h2>
           <p className="text-[11px] text-muted">{filtered.length} of {transactions.length} entries · {filter} view</p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 shrink-0">
           <button onClick={exportCsv} className="btn-secondary text-xs flex items-center gap-1.5 px-3 py-2" disabled={filtered.length === 0}>
-            <Download size={13} /> Export CSV
+            <Download size={13} /> <span className="hidden sm:inline">Export CSV</span>
           </button>
           {role === 'admin' && (
             <button onClick={() => setShowAddForm((s) => !s)} className="btn-primary text-xs flex items-center gap-1.5 px-3 py-2">
-              <FileText size={13} /> {showAddForm ? 'Close Form' : 'Add Entry'}
+              <FileText size={13} /> <span className="hidden sm:inline">{showAddForm ? 'Close Form' : 'Add Entry'}</span>
             </button>
           )}
           <button onClick={onClose} className="text-neutral-400 hover:text-ink" aria-label="Close">
@@ -244,7 +244,7 @@ export default function LedgerOverlay({ open, onClose, role, currency = 'NGN', d
         </div>
       </header>
 
-      <div className="border-b border-neutral-200 bg-surface px-6 py-3">
+      <div className="border-b border-neutral-200 bg-surface px-4 sm:px-6 py-3 overflow-x-auto">
         <div className="flex border border-neutral-200 w-fit">
           {FILTERS.map((f) => (
             <button
@@ -261,7 +261,7 @@ export default function LedgerOverlay({ open, onClose, role, currency = 'NGN', d
       </div>
 
       <div className="flex-1 overflow-auto">
-        <div className="max-w-6xl mx-auto px-6 py-8">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6">
           {filter === 'Yearly' && (
             <div className="border border-neutral-300 bg-neutral-50 px-4 py-3 flex items-center gap-2 mb-5">
               <FiscalLock size={15} className="text-neutral-400 shrink-0" />
