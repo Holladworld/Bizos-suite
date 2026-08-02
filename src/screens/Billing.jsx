@@ -6,6 +6,10 @@ import { formatCurrency } from '../lib/format'
 import { subscriptionsApi, tokensApi, invoicesApi, paymentsApi } from '../lib/api'
 import { PLANS, getPlan } from '../data/pricing'
 
+function getPlanRank(planId) {
+  return PLANS.findIndex((p) => p.id === planId)
+}
+
 const invoiceStatusBadge = (s) => {
   const map = {
     Paid: 'border-emerald-300 text-emerald-700 bg-emerald-50',
@@ -179,7 +183,13 @@ export default function Billing({ currentPlan = 'seed', onNavigateBilling, compa
                   disabled={isCurrent || upgrading}
                   className={isCurrent ? 'btn-secondary text-xs w-full justify-center' : 'btn-primary text-xs w-full justify-center flex items-center gap-1.5'}
                 >
-                  {isCurrent ? 'Current Plan' : upgrading ? 'Processing…' : <>Upgrade <ArrowRight size={12} /></>}
+                  {isCurrent
+                    ? 'Current Plan'
+                    : upgrading
+                      ? 'Processing…'
+                      : getPlanRank(p.id) < getPlanRank(plan)
+                        ? 'Downgrade'
+                        : <>Upgrade <ArrowRight size={12} /></>}
                 </button>
               </div>
             )

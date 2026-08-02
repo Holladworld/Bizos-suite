@@ -1,8 +1,14 @@
 import { useState, useRef, useEffect } from 'react'
 import { Shield, Check, ArrowRight, Zap, Star, Building2, X, Loader2, Phone, MessageCircle, Instagram, Music, Info } from 'lucide-react'
-import { paymentsApi } from '../lib/api'
+import { paymentsApi, subscriptionsApi } from '../lib/api'
 import { useAuth } from '../context/AuthContext'
 import { PLANS } from '../data/pricing'
+
+const ICONS = { Zap, Star, Building2 }
+
+function getPlanRank(planId) {
+  return PLANS.findIndex((p) => p.id === planId)
+}
 
 function useInView(threshold = 0.15) {
   const ref = useRef(null)
@@ -46,6 +52,18 @@ export default function Pricing({ onNavigate, onGetStarted }) {
   const [checkoutLoading, setCheckoutLoading] = useState(false)
   const [checkoutError, setCheckoutError] = useState(null)
   const [openFaq, setOpenFaq] = useState(null)
+  const [currentPlan, setCurrentPlan] = useState(null)
+
+  useEffect(() => {
+    if (!company?.id) return
+    let mounted = true
+    ;(async () => {
+      const { data: sub } = await subscriptionsApi.get(company.id)
+      if (!mounted) return
+      if (sub?.plan) setCurrentPlan(sub.plan)
+    })()
+    return () => { mounted = false }
+  }, [company?.id])
 
   const handleSubscribe = async (planId) => {
     if (!user) {
@@ -143,9 +161,23 @@ export default function Pricing({ onNavigate, onGetStarted }) {
                 </div>
                 <button
                   onClick={() => handleSubscribe(plan.id)}
-                  className={`w-full py-3 rounded-lg font-semibold text-sm transition-all ${plan.highlighted ? 'btn-primary' : 'btn-secondary'}`}
+                  disabled={user && currentPlan === plan.id}
+                  className={`w-full py-3 rounded-lg font-semibold text-sm transition-all ${
+                    user && currentPlan === plan.id
+                      ? 'bg-neutral-100 text-neutral-400 cursor-not-allowed border border-neutral-200'
+                      : plan.highlighted
+                        ? 'btn-primary'
+                        : 'btn-secondary'
+                  }`
+                  }
                 >
-                  {user ? 'Subscribe with Paystack' : 'Start Free Trial'}
+                  {!user
+                    ? 'Start Free Trial'
+                    : currentPlan === plan.id
+                      ? 'Current Plan'
+                      : getPlanRank(plan.id) < getPlanRank(currentPlan)
+                        ? 'Downgrade'
+                        : 'Upgrade'}
                 </button>
                 <div className="mt-8 space-y-3">
                   {plan.features.map((feature) => (

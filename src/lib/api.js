@@ -205,7 +205,7 @@ export const agentRequestsApi = {
   async list() {
     const { data, error } = await supabase
       .from('agent_requests')
-      .select('*, companies!inner(name), agent_partners(name)')
+      .select('*, companies!inner(name), lawyers(name)')
       .order('created_at', { ascending: false })
     return error ? handleError(error) : { data, error: null }
   },
@@ -406,6 +406,14 @@ export const subscriptionsApi = {
       .single()
     return error ? handleError(error) : { data, error: null }
   },
+
+  async list() {
+    const { data, error } = await supabase
+      .from('subscriptions')
+      .select('*, companies!inner(name)')
+      .order('created_at', { ascending: false })
+    return error ? handleError(error) : { data, error: null }
+  },
 }
 
 export const tokensApi = {
@@ -487,6 +495,45 @@ export const profilesApi = {
 
   async create(payload) {
     const { data, error } = await supabase.from('profiles').insert(payload).select().single()
+    return error ? handleError(error) : { data, error: null }
+  },
+}
+
+export const lawyersApi = {
+  async list() {
+    const { data, error } = await supabase.from('lawyers').select('*').order('created_at', { ascending: false })
+    return error ? handleError(error) : { data, error: null }
+  },
+
+  async invite(payload) {
+    const { data: { user } } = await supabase.auth.getUser()
+    const { data, error } = await supabase
+      .from('lawyers')
+      .insert({ ...payload, invited_by: user?.id, status: 'invited' })
+      .select()
+      .single()
+    return error ? handleError(error) : { data, error: null }
+  },
+
+  async update(id, payload) {
+    const { data, error } = await supabase.from('lawyers').update(payload).eq('id', id).select().single()
+    return error ? handleError(error) : { data, error: null }
+  },
+
+  async remove(id) {
+    const { error } = await supabase.from('lawyers').delete().eq('id', id)
+    return error ? handleError(error) : { error: null }
+  },
+}
+
+export const companiesVerificationApi = {
+  async setStatus(companyId, status) {
+    const { data, error } = await supabase
+      .from('companies')
+      .update({ verification_status: status, updated_at: new Date().toISOString() })
+      .eq('id', companyId)
+      .select()
+      .single()
     return error ? handleError(error) : { data, error: null }
   },
 }
