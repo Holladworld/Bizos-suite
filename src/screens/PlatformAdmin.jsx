@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { Building2, DollarSign, Handshake, FileCheck, Check, X, ChevronDown, ChevronRight, ShieldCheck, ShieldX, Clock, UserCheck, Mail, Plus, Search, Scale, Eye } from 'lucide-react'
 import CompanyDetail from './CompanyDetail'
 import { SkeletonTable } from '../components/Skeleton'
-import { companiesApi, documentsApi, agentRequestsApi, accessRequestsApi, lawyersApi, companiesVerificationApi, subscriptionsApi } from '../lib/api'
+import { companiesApi, documentsApi, agentRequestsApi, accessRequestsApi, agentsLegacyApi, companiesVerificationApi, subscriptionsApi } from '../lib/api'
 import { formatCurrency, formatDate } from '../lib/format'
 
 const TIMEFRAMES = ['Monthly', 'Quarterly', 'Yearly']
@@ -14,7 +14,7 @@ const statusBadge = (status, type = 'company') => {
     doc: { Verified: 'border-emerald-300 text-emerald-700 bg-emerald-50', Pending: 'border-amber-300 text-amber-700 bg-amber-50', Rejected: 'border-rose-300 text-rose-700 bg-rose-50', missing: 'border-neutral-300 text-neutral-600 bg-neutral-50', uploaded: 'border-blue-300 text-blue-700 bg-blue-50', awaiting: 'border-violet-300 text-violet-700 bg-violet-50' },
     agent: { Assigned: 'border-amber-300 text-amber-700 bg-amber-50', Drafting: 'border-blue-300 text-blue-700 bg-blue-50', 'Draft Ready': 'border-violet-300 text-violet-700 bg-violet-50', 'Client Review': 'border-cyan-300 text-cyan-700 bg-cyan-50', Finalized: 'border-emerald-300 text-emerald-700 bg-emerald-50' },
     investor: { Verified: 'border-emerald-300 text-emerald-700 bg-emerald-50', 'Pending Verification': 'border-amber-300 text-amber-700 bg-amber-50', Suspended: 'border-rose-300 text-rose-700 bg-rose-50', Active: 'border-emerald-300 text-emerald-700 bg-emerald-50' },
-    lawyer: { invited: 'border-amber-300 text-amber-700 bg-amber-50', active: 'border-emerald-300 text-emerald-700 bg-emerald-50', suspended: 'border-rose-300 text-rose-700 bg-rose-50' },
+    agentStatus: { invited: 'border-amber-300 text-amber-700 bg-amber-50', active: 'border-emerald-300 text-emerald-700 bg-emerald-50', suspended: 'border-rose-300 text-rose-700 bg-rose-50' },
   }
   const palette = palettes[type] || palettes.company
   const cls = palette[status] || 'border-neutral-300 text-neutral-600 bg-neutral-50'
@@ -34,7 +34,7 @@ export default function PlatformAdmin({ activeTab }) {
   if (tab === 'agent-requests') return <AgentTracker />
   if (tab === 'revenue') return <RevenueView />
   if (tab === 'investors') return <InvestorDirectory />
-  if (tab === 'agents') return <LawyerManagement />
+  if (tab === 'agents') return <AgentManagement />
   if (tab === 'platform-settings') return <PlatformSettings />
 
   return <OverviewView onSelect={setSelectedCompany} />
@@ -82,7 +82,7 @@ function OverviewView({ onSelect }) {
   const kpiCards = [
     { id: 'companies', label: 'Total Companies', value: kpis.totalCompanies, icon: Building2 },
     { id: 'revenue', label: 'Platform Revenue', value: formatCurrency(kpis.totalRevenue, 'NGN'), icon: DollarSign },
-    { id: 'agents', label: 'Active Lawyer Requests', value: kpis.activeRequests, icon: Handshake },
+    { id: 'agents', label: 'Active Agent Requests', value: kpis.activeRequests, icon: Handshake },
     { id: 'docs', label: 'Pending Doc Verifications', value: kpis.pendingVerifications, icon: FileCheck },
   ]
 
@@ -171,7 +171,7 @@ function RevenueView() {
     <div className="p-8 lg:p-10 space-y-8 animate-fade-in">
       <div>
         <h1 className="text-2xl font-bold text-ink">Platform Revenue</h1>
-        <p className="text-sm text-muted mt-1">Total revenue from subscriptions and lawyer fees.</p>
+        <p className="text-sm text-muted mt-1">Total revenue from subscriptions and agent fees.</p>
       </div>
 
       <div className="surface p-6">
@@ -187,7 +187,7 @@ function RevenueView() {
           <div className="flex items-center gap-3">
             <span className="w-3 h-3 bg-emerald-500" />
             <div>
-              <p className="text-xs text-muted">Lawyer Fees</p>
+              <p className="text-xs text-muted">Agent Fees</p>
               <p className="text-sm font-semibold text-ink font-mono">{formatCurrency(revenueData.agent, 'NGN')}</p>
             </div>
           </div>
@@ -460,7 +460,7 @@ function AgentTracker() {
           companyId: r.company_id,
           company: r.companies?.name || 'Unknown',
           document: r.document_name,
-          lawyerName: r.lawyers?.name || 'Unassigned',
+          agentName: r.lawyers?.name || 'Unassigned',
           date: (r.assigned_date || '').split('T')[0],
           status: r.status,
           timeline: {
@@ -484,7 +484,7 @@ function AgentTracker() {
     if (search) {
       const q = search.toLowerCase()
       Object.keys(groups).forEach((key) => {
-        groups[key].requests = groups[key].requests.filter(r => r.document?.toLowerCase().includes(q) || r.status?.toLowerCase().includes(q) || r.lawyerName?.toLowerCase().includes(q))
+        groups[key].requests = groups[key].requests.filter(r => r.document?.toLowerCase().includes(q) || r.status?.toLowerCase().includes(q) || r.agentName?.toLowerCase().includes(q))
         if (groups[key].requests.length === 0) delete groups[key]
       })
     }
@@ -507,8 +507,8 @@ function AgentTracker() {
   return (
     <div className="p-8 lg:p-10 space-y-8 animate-fade-in">
       <div>
-        <h1 className="text-2xl font-bold text-ink">Lawyer Request Tracker</h1>
-        <p className="text-sm text-muted mt-1">Document requests from founders, grouped by company. Lawyers take projects, upload drafts, and founders approve them.</p>
+        <h1 className="text-2xl font-bold text-ink">Agent Request Tracker</h1>
+        <p className="text-sm text-muted mt-1">Document requests from founders, grouped by company. Agents take projects, upload drafts, and founders approve them.</p>
       </div>
 
       <div className="relative max-w-md">
@@ -516,13 +516,13 @@ function AgentTracker() {
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search by document, lawyer, or status..."
+          placeholder="Search by document, agent, or status..."
           className="input-flat pl-9"
         />
       </div>
 
       {groupedByCompany.length === 0 ? (
-        <div className="surface px-6 py-10 text-center text-sm text-muted">No lawyer requests submitted yet.</div>
+        <div className="surface px-6 py-10 text-center text-sm text-muted">No agent requests submitted yet.</div>
       ) : (
         <div className="space-y-4">
           {groupedByCompany.map(([companyId, group]) => (
@@ -542,7 +542,7 @@ function AgentTracker() {
                 <div className="divide-y divide-neutral-200 border-t border-neutral-200">
                   <div className="grid grid-cols-12 px-6 py-2 bg-neutral-50 text-[10px] font-semibold uppercase tracking-[0.1em] text-neutral-500">
                     <div className="col-span-3">Document</div>
-                    <div className="col-span-3">Lawyer</div>
+                    <div className="col-span-3">Agent</div>
                     <div className="col-span-2">Status</div>
                     <div className="col-span-2">Assigned</div>
                     <div className="col-span-2 text-right">Timeline</div>
@@ -550,7 +550,7 @@ function AgentTracker() {
                   {group.requests.map((r) => (
                     <div key={r.id} className="grid grid-cols-12 px-6 py-3 text-sm items-center">
                       <div className="col-span-3 text-ink">{r.document}</div>
-                      <div className="col-span-3 text-neutral-600">{r.lawyerName}</div>
+                      <div className="col-span-3 text-neutral-600">{r.agentName}</div>
                       <div className="col-span-2">{agentStatusBadge(r.status)}</div>
                       <div className="col-span-2 font-mono text-xs text-neutral-500">{r.timeline.assigned}</div>
                       <div className="col-span-2 text-right">
@@ -651,10 +651,10 @@ function InvestorDirectory() {
   )
 }
 
-/* --------------------------- Lawyer Management --------------------------- */
+/* --------------------------- Agent Management --------------------------- */
 
-function LawyerManagement() {
-  const [lawyers, setLawyers] = useState([])
+function AgentManagement() {
+  const [agents, setAgents] = useState([])
   const [loading, setLoading] = useState(true)
   const [inviteOpen, setInviteOpen] = useState(false)
   const [inviteForm, setInviteForm] = useState({ email: '', name: '', firm: '', country: 'Nigeria' })
@@ -663,9 +663,9 @@ function LawyerManagement() {
   useEffect(() => {
     let mounted = true
     ;(async () => {
-      const { data, error } = await lawyersApi.list()
+      const { data, error } = await agentsLegacyApi.list()
       if (!mounted) return
-      if (!error && data) setLawyers(data)
+      if (!error && data) setAgents(data)
       setLoading(false)
     })()
     return () => { mounted = false }
@@ -674,18 +674,18 @@ function LawyerManagement() {
   const handleInvite = async () => {
     if (!inviteForm.email) return
     setInviting(true)
-    const { data, error } = await lawyersApi.invite(inviteForm)
+    const { data, error } = await agentsLegacyApi.invite(inviteForm)
     setInviting(false)
     if (!error && data) {
-      setLawyers((prev) => [data, ...prev])
+      setAgents((prev) => [data, ...prev])
       setInviteForm({ email: '', name: '', firm: '', country: 'Nigeria' })
       setInviteOpen(false)
     }
   }
 
   const handleStatusChange = async (id, status) => {
-    await lawyersApi.update(id, { status })
-    setLawyers((prev) => prev.map((l) => l.id === id ? { ...l, status } : l))
+    await agentsLegacyApi.update(id, { status })
+    setAgents((prev) => prev.map((l) => l.id === id ? { ...l, status } : l))
   }
 
   if (loading) return <div className="p-8 lg:p-10"><SkeletonTable rows={5} cols={5} /></div>
@@ -694,11 +694,11 @@ function LawyerManagement() {
     <div className="p-8 lg:p-10 space-y-8 animate-fade-in">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-ink">Lawyer Management</h1>
-          <p className="text-sm text-muted mt-1">Invite lawyers to handle document requests from founders. Lawyers see requests, take projects, and upload drafts for founder review.</p>
+          <h1 className="text-2xl font-bold text-ink">Agent Management</h1>
+          <p className="text-sm text-muted mt-1">Invite agents to handle document requests from founders. Agents see requests, take projects, and upload drafts for founder review.</p>
         </div>
         <button onClick={() => setInviteOpen(true)} className="btn-primary text-sm flex items-center gap-1.5">
-          <Plus size={14} /> Invite Lawyer
+          <Plus size={14} /> Invite Agent
         </button>
       </div>
 
@@ -711,10 +711,10 @@ function LawyerManagement() {
           <div className="col-span-2 text-center">Status</div>
         </div>
         <div className="divide-y divide-neutral-200">
-          {lawyers.length === 0 ? (
-            <div className="px-6 py-10 text-center text-sm text-muted">No lawyers invited yet. Click "Invite Lawyer" to add one.</div>
+          {agents.length === 0 ? (
+            <div className="px-6 py-10 text-center text-sm text-muted">No agents invited yet. Click "Invite Agent" to add one.</div>
           ) : (
-            lawyers.map((l) => (
+            agents.map((l) => (
               <div key={l.id} className="grid grid-cols-12 px-6 py-3 text-sm items-center">
                 <div className="col-span-3 text-ink">{l.name || '—'}</div>
                 <div className="col-span-3 text-neutral-600 text-xs">{l.email}</div>
@@ -725,7 +725,7 @@ function LawyerManagement() {
                     onClick={() => handleStatusChange(l.id, l.status === 'active' ? 'suspended' : 'active')}
                     className="inline-flex items-center gap-1"
                   >
-                    {statusBadge(l.status, 'lawyer')}
+                    {statusBadge(l.status, 'agentStatus')}
                   </button>
                 </div>
               </div>
@@ -739,7 +739,7 @@ function LawyerManagement() {
           <div className="absolute inset-0 bg-ink/40" onClick={() => setInviteOpen(false)} aria-hidden />
           <div className="relative bg-surface border border-neutral-200 w-full max-w-md animate-fade-in">
             <div className="flex items-center justify-between px-6 py-4 border-b border-neutral-200">
-              <h2 className="text-sm font-semibold text-ink">Invite Lawyer</h2>
+              <h2 className="text-sm font-semibold text-ink">Invite Agent</h2>
               <button onClick={() => setInviteOpen(false)} className="text-neutral-400 hover:text-ink"><X size={18} /></button>
             </div>
             <div className="px-6 py-5 space-y-4">
@@ -750,7 +750,7 @@ function LawyerManagement() {
                   value={inviteForm.email}
                   onChange={(e) => setInviteForm((p) => ({ ...p, email: e.target.value }))}
                   className="input-flat"
-                  placeholder="lawyer@example.com"
+                  placeholder="agent@example.com"
                 />
               </div>
               <div>
@@ -801,7 +801,7 @@ function PlatformSettings() {
     <div className="p-8 lg:p-10 space-y-8 animate-fade-in">
       <div>
         <h1 className="text-2xl font-bold text-ink">Platform Settings</h1>
-        <p className="text-sm text-muted mt-1">Configure subscription tiers, lawyer rates, and branding.</p>
+        <p className="text-sm text-muted mt-1">Configure subscription tiers, agent rates, and branding.</p>
       </div>
 
       <div className="surface p-7 max-w-2xl space-y-7">
@@ -826,13 +826,13 @@ function PlatformSettings() {
       </div>
 
       <div className="surface p-7 max-w-2xl space-y-5">
-        <h3 className="text-sm font-semibold text-ink">Lawyer Commission</h3>
+        <h3 className="text-sm font-semibold text-ink">Agent Commission</h3>
         <div>
           <label className="label-above">Default Commission Rate (%)</label>
           <input type="number" defaultValue="12" className="input-flat font-mono" />
         </div>
         <div>
-          <label className="label-above">Lawyer Fee per Request (₦)</label>
+          <label className="label-above">Agent Fee per Request (₦)</label>
           <input type="number" defaultValue="5000" className="input-flat font-mono" />
         </div>
       </div>

@@ -17,9 +17,11 @@ import Integrations from './Integrations'
 import Brand from './Brand'
 import Preferences from './Preferences'
 import Discover from './Discover'
+import ChatScreen from './ChatScreen'
+import AgentDashboard from './AgentDashboard'
 import { useLedger } from '../lib/LedgerContext'
-import { legalCompliance, demoLegalCompliance } from '../data/seed'
-import { vaultApi } from '../lib/api'
+import { legalCompliance, demoLegalCompliance, governanceDocs } from '../data/seed'
+import { vaultApi, documentsApi } from '../lib/api'
 import { TasksTab } from './StaffWorkspace'
 import { formatCurrency } from '../lib/format'
 import { useAuth } from '../hooks/useAuth'
@@ -52,6 +54,9 @@ export default function AdminDashboard({
   const userId = user?.id
 
   if (tab === 'audit-logs') return <AuditLogs onNavigate={onNavigate} />
+  if (tab === 'messages') return <ChatScreen onNavigate={onNavigate} />
+  if (tab === 'agent-projects' || tab === 'agent-chat' || tab === 'agent-profile' || tab === 'agent-upload')
+    return <AgentDashboard activeTab={tab} onNavigate={onNavigate} />
   if (tab === 'legal') return <LegalScreen country={country} companyName={companyName} onAgentRequest={onAgentRequest} companyId={companyId} currentPlan={authCompany?.subscription_tier || 'growth'} onNavigateBilling={() => onNavigate?.('billing')} onNavigate={onNavigate} />
   if (tab === 'tokens' || tab === 'investor')
     return (
@@ -94,6 +99,22 @@ function DashboardView({ onNavigate, profileComplete, currency, dateFormat, comp
   const { kpis, transactions } = useLedger()
   const [timeframe, setTimeframe] = useState('Monthly')
   const [ledgerOpen, setLedgerOpen] = useState(false)
+  const [docCount, setDocCount] = useState(0)
+  const [docTotal, setDocTotal] = useState(governanceDocs.length)
+  const [docs, setDocs] = useState([])
+
+  useEffect(() => {
+    if (!companyId) return
+    let mounted = true
+    ;(async () => {
+      const { data, error } = await documentsApi.list(companyId)
+      if (!mounted || error || !data) return
+      setDocs(data)
+      setDocCount(data.length)
+      setDocTotal(governanceDocs.length)
+    })()
+    return () => { mounted = false }
+  }, [companyId])
 
   const scaled = kpis.map((k) => ({
     ...k,
@@ -105,7 +126,7 @@ function DashboardView({ onNavigate, profileComplete, currency, dateFormat, comp
   const hasTransactions = transactions.length > 0
 
   return (
-    <div className="p-8 lg:p-10 space-y-8 animate-fade-in">
+    <div className="p-4 sm:p-8 lg:p-10 space-y-6 sm:space-y-8 animate-fade-in">
       <div>
         <h1 className="text-2xl font-bold text-ink">Dashboard</h1>
         <p className="text-sm text-muted mt-1">Financial overview for {companyName}</p>
@@ -114,6 +135,13 @@ function DashboardView({ onNavigate, profileComplete, currency, dateFormat, comp
       {!profileComplete && <ProfileBanner onNavigate={onNavigate} />}
 
       <ComplianceSnapshot demoMode={demoMode} />
+
+      <DocumentChecklistCard
+        docCount={docCount}
+        docTotal={docTotal}
+        docs={docs}
+        onNavigate={onNavigate}
+      />
 
       {hasTransactions && (
         <>
@@ -233,7 +261,7 @@ function LedgerRoute({ currency, dateFormat, onNavigate }) {
 function ReportsView({ currency, onNavigate }) {
   const { kpis } = useLedger()
   return (
-    <div className="p-8 lg:p-10 space-y-8 animate-fade-in">
+    <div className="p-4 sm:p-8 lg:p-10 space-y-6 sm:space-y-8 animate-fade-in">
       <div>
         <button onClick={() => onNavigate?.('dashboard')} className="btn-ghost text-xs flex items-center gap-1.5 mb-4">
           <ArrowLeft size={14} /> Back to Dashboard
@@ -286,7 +314,7 @@ function StaffManagement({ companyId }) {
   }
 
   return (
-    <div className="p-8 lg:p-10 space-y-8 animate-fade-in">
+    <div className="p-4 sm:p-8 lg:p-10 space-y-6 sm:space-y-8 animate-fade-in">
       <div>
         <h1 className="text-2xl font-bold text-ink flex items-center gap-2"><Users size={22} /> Staff Management</h1>
         <p className="text-sm text-muted mt-1">Manage your team members and their access.</p>
@@ -344,7 +372,7 @@ function StaffManagement({ companyId }) {
 
 function DocumentApprovalPanel() {
   return (
-    <div className="p-8 lg:p-10 space-y-8 animate-fade-in">
+    <div className="p-4 sm:p-8 lg:p-10 space-y-6 sm:space-y-8 animate-fade-in">
       <div>
         <h1 className="text-2xl font-bold text-ink">Document Approvals</h1>
         <p className="text-sm text-muted mt-1">Review and approve staff-submitted documents.</p>
@@ -356,7 +384,7 @@ function DocumentApprovalPanel() {
 
 function AdminTasksPanel() {
   return (
-    <div className="p-8 lg:p-10 space-y-8 animate-fade-in">
+    <div className="p-4 sm:p-8 lg:p-10 space-y-6 sm:space-y-8 animate-fade-in">
       <div>
         <h1 className="text-2xl font-bold text-ink">Compliance Tasks</h1>
         <p className="text-sm text-muted mt-1">Assign and manage compliance tasks for your team.</p>
@@ -396,6 +424,44 @@ function InvestorPortalCard({ onNavigate, companyId }) {
           Manage Access <ArrowRight size={12} />
         </button>
         <button className="btn-primary text-xs" onClick={() => onNavigate?.('investor')}>Generate</button>
+      </div>
+    </div>
+  )
+}
+
+function DocumentChecklistCard({ docCount, docTotal, docs, onNavigate }) {
+  const missing = docTotal - docCount
+  const uploaded = docs.filter((d) => ['uploaded', 'awaiting', 'verified'].includes(d.status)).length
+  const verified = docs.filter((d) => d.status === 'verified').length
+  const pct = docTotal > 0 ? Math.round((uploaded / docTotal) * 100) : 0
+
+  return (
+    <div className="surface p-6">
+      <div className="flex items-center justify-between mb-4">
+        <div>
+          <h3 className="text-sm font-semibold text-ink">Document Checklist</h3>
+          <p className="text-xs text-muted mt-1">{docTotal} templates available · {uploaded} uploaded · {missing} remaining</p>
+        </div>
+        <button onClick={() => onNavigate?.('legal')} className="btn-secondary text-xs flex items-center gap-1.5">
+          View All <ArrowRight size={12} />
+        </button>
+      </div>
+      <div className="w-full h-2 bg-neutral-100 mb-4">
+        <div className="h-full bg-brand transition-all duration-500" style={{ width: `${pct}%` }} />
+      </div>
+      <div className="grid grid-cols-3 gap-4">
+        <div className="text-center">
+          <p className="text-2xl font-bold font-mono text-emerald-700">{uploaded}</p>
+          <p className="text-[11px] text-muted uppercase tracking-wide">Uploaded</p>
+        </div>
+        <div className="text-center">
+          <p className="text-2xl font-bold font-mono text-amber-700">{missing}</p>
+          <p className="text-[11px] text-muted uppercase tracking-wide">Missing</p>
+        </div>
+        <div className="text-center">
+          <p className="text-2xl font-bold font-mono text-brand">{verified}</p>
+          <p className="text-[11px] text-muted uppercase tracking-wide">Verified</p>
+        </div>
       </div>
     </div>
   )

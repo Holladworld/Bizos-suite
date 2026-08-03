@@ -206,6 +206,7 @@ export const agentRequestsApi = {
     const { data, error } = await supabase
       .from('agent_requests')
       .select('*, companies!inner(name), lawyers(name)')
+      // Note: 'lawyers' is the DB table name; UI displays 'Agent'
       .order('created_at', { ascending: false })
     return error ? handleError(error) : { data, error: null }
   },
@@ -499,7 +500,8 @@ export const profilesApi = {
   },
 }
 
-export const lawyersApi = {
+export const agentsLegacyApi = {
+  // Alias for lawyersApi — DB table is still 'lawyers' but UI uses 'Agent'
   async list() {
     const { data, error } = await supabase.from('lawyers').select('*').order('created_at', { ascending: false })
     return error ? handleError(error) : { data, error: null }

@@ -4,6 +4,7 @@ import { COUNTRIES, getDefaultCurrency } from '../lib/localization'
 import { supabase } from '../lib/supabase'
 import { useToast } from '../lib/ToastContext'
 import { getCountryIdTypes } from '../lib/idTypes'
+import { checkRateLimit } from '../lib/rateLimit'
 
 function GoogleIcon({ size = 16 }) {
   return (
@@ -141,6 +142,11 @@ export default function Login({ onOnboarded }) {
   const signIn = async (e) => {
     e.preventDefault()
     setAuthError(null)
+    const rl = checkRateLimit('login', email || 'anon')
+    if (!rl.allowed) {
+      setAuthError('Too many login attempts. Please wait a minute and try again.')
+      return
+    }
     setSubmitting(true)
     try {
       const { data, error } = await supabase.auth.signInWithPassword({ email, password })
@@ -161,6 +167,11 @@ export default function Login({ onOnboarded }) {
     e.preventDefault()
     setAuthError(null)
     if (!company || !founderEmail || !regPassword) return
+    const rl = checkRateLimit('login', founderEmail || 'anon')
+    if (!rl.allowed) {
+      setAuthError('Too many attempts. Please wait a minute and try again.')
+      return
+    }
     // Block generic email domains
     const emailDomain = founderEmail.split('@')[1]?.toLowerCase()
     if (BLOCKED_EMAIL_DOMAINS.includes(emailDomain)) {

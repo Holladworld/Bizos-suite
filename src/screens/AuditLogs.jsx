@@ -95,9 +95,14 @@ export default function AuditLogs({ onNavigate }) {
               <ShieldAlert size={14} /> Verifying chain…
             </span>
           )}
-          <button onClick={handleVerify} className="btn-primary text-xs" disabled={checking}>
-            {checking ? 'Verifying…' : 'Verify Chain Integrity'}
-          </button>
+          <div className="relative group">
+            <button onClick={handleVerify} className="btn-primary text-xs" disabled={checking}>
+              {checking ? 'Verifying…' : 'Verify Chain Integrity'}
+            </button>
+            <div className="absolute right-0 top-full mt-2 w-64 bg-neutral-800 text-white text-xs rounded p-3 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-10">
+              Checks whether every audit log entry forms an unbroken hash chain. If someone tampered with or deleted a log entry, the chain would break and verification would fail.
+            </div>
+          </div>
         </div>
       </div>
 

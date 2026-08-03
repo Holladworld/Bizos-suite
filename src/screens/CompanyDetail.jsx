@@ -136,11 +136,11 @@ export default function CompanyDetail({ company, onBack }) {
 
           <section>
             <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-neutral-500 mb-4 flex items-center gap-2">
-              <Handshake size={14} /> Lawyer Requests ({requests.length})
+              <Handshake size={14} /> Agent Requests ({requests.length})
             </h2>
             <div className="surface divide-y divide-neutral-200">
               {requests.length === 0 ? (
-                <div className="px-6 py-8 text-center text-sm text-muted">No lawyer requests submitted.</div>
+                <div className="px-6 py-8 text-center text-sm text-muted">No agent requests submitted.</div>
               ) : (
                 requests.map((r) => (
                   <div key={r.id} className="grid grid-cols-12 px-6 py-3 text-sm items-center">

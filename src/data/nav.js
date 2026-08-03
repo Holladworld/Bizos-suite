@@ -19,6 +19,7 @@ import {
   ClipboardList,
   Compass,
   Briefcase,
+  MessageSquare,
 } from 'lucide-react'
 
 /* Platform Admin (you) — master control panel */
@@ -58,6 +59,7 @@ export const COMPANY_NAV = [
   },
   { id: 'investor', label: 'Investor Portal', icon: Crown, route: 'investor', children: null },
   { id: 'staff', label: 'Staff Management', icon: Users, route: 'staff', children: null },
+  { id: 'messages', label: 'Messages', icon: MessageSquare, route: 'messages', children: null },
   { id: 'discover', label: 'Discover', icon: Compass, route: 'discover', children: null },
   {
     id: 'settings',

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import Login from './screens/Login'
+import { useSessionTimeout } from './hooks/useSessionTimeout'
 import DashboardShell from './screens/DashboardShell'
 import OnboardingWizard from './components/OnboardingWizard'
 import UpgradeModal from './components/UpgradeModal'
@@ -45,6 +46,13 @@ function AppInner() {
   const [demoMode, setDemoMode] = useState(false)
   const [investorToken, setInvestorToken] = useState(null)
   const [devView, setDevView] = useState(null)
+  const [sessionWarning, setSessionWarning] = useState(false)
+
+  const { reset: resetSession } = useSessionTimeout({
+    onTimeout: () => { signOut?.(); setDevView(null); setPublicPage('landing') },
+    onWarning: () => setSessionWarning(true),
+    onActivity: () => setSessionWarning(false),
+  })
 
   useEffect(() => {
     const path = window.location.pathname
@@ -247,6 +255,14 @@ function AppInner() {
         onClose={() => setShowUpgrade(false)}
         onUpgrade={handleUpgrade}
       />
+
+      {sessionWarning && (
+        <div className="fixed bottom-4 right-4 z-50 bg-amber-50 border border-amber-300 rounded-lg shadow-lg p-4 max-w-xs">
+          <p className="text-xs font-semibold text-amber-800 mb-1">Session expiring soon</p>
+          <p className="text-xs text-amber-700 mb-3">You will be logged out due to inactivity. Click to stay signed in.</p>
+          <button onClick={resetSession} className="btn-primary text-xs w-full">Stay signed in</button>
+        </div>
+      )}
     </div>
   )
 }
