@@ -102,6 +102,7 @@ function DashboardView({ onNavigate, profileComplete, currency, dateFormat, comp
   const [docCount, setDocCount] = useState(0)
   const [docTotal, setDocTotal] = useState(governanceDocs.length)
   const [docs, setDocs] = useState([])
+  const [showAddModal, setShowAddModal] = useState(false)
 
   useEffect(() => {
     if (!companyId) return
@@ -116,14 +117,14 @@ function DashboardView({ onNavigate, profileComplete, currency, dateFormat, comp
     return () => { mounted = false }
   }, [companyId])
 
-  const scaled = kpis.map((k) => ({
-    ...k,
-    value: Math.round(k.value * SCALE[timeframe]),
-    delta: Math.round(k.delta * SCALE[timeframe]),
-  }))
-
   const recent = transactions.slice(0, 6)
   const hasTransactions = transactions.length > 0
+
+  const scaledKpis = kpis.map((k) => ({
+    ...k,
+    displayValue: formatCurrency(Math.round(k.value * SCALE[timeframe]), currency),
+    delta: Math.round(k.delta * SCALE[timeframe]),
+  }))
 
   return (
     <div className="p-4 sm:p-8 lg:p-10 space-y-6 sm:space-y-8 animate-fade-in">
@@ -163,8 +164,8 @@ function DashboardView({ onNavigate, profileComplete, currency, dateFormat, comp
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-            {scaled.map((k) => (
-              <KpiCard key={k.id} {...k} value={formatCurrency(k.value, currency)} delta={k.delta} label={k.label} />
+            {scaledKpis.map((k) => (
+              <KpiCard key={k.id} label={k.label} value={k.displayValue} delta={k.delta} type={k.id} />
             ))}
           </div>
         </>
@@ -175,7 +176,7 @@ function DashboardView({ onNavigate, profileComplete, currency, dateFormat, comp
           <FileText size={32} className="text-neutral-300 mx-auto mb-4" />
           <p className="text-sm font-semibold text-ink">No transactions yet</p>
           <p className="text-xs text-muted mt-1 mb-5">Record your first transaction to start tracking your financial activity.</p>
-          <button className="btn-primary flex items-center gap-2 mx-auto" onClick={() => onNavigate?.('add')}>
+          <button className="btn-primary flex items-center gap-2 mx-auto" onClick={() => setShowAddModal(true)}>
             <Plus size={16} /> Add Transaction
           </button>
         </div>
@@ -229,15 +230,13 @@ function DashboardView({ onNavigate, profileComplete, currency, dateFormat, comp
         </div>
       </div>
 
-      {hasTransactions && (
-        <div className="flex justify-start">
-          <button className="btn-primary flex items-center gap-2" onClick={() => onNavigate?.('add')}>
-            <Plus size={16} /> Add Transaction
-          </button>
-        </div>
-      )}
+      <div className="flex justify-start">
+        <button className="btn-primary flex items-center gap-2" onClick={() => setShowAddModal(true)}>
+          <Plus size={16} /> Add Transaction
+        </button>
+      </div>
 
-      <LedgerOverlay open={ledgerOpen} onClose={() => setLedgerOpen(false)} role="admin" currency={currency} dateFormat={dateFormat} />
+      <LedgerOverlay open={ledgerOpen || showAddModal} onClose={() => { setLedgerOpen(false); setShowAddModal(false) }} role="admin" currency={currency} dateFormat={dateFormat} />
     </div>
   )
 }

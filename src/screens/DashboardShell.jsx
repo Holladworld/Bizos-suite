@@ -58,7 +58,7 @@ export default function DashboardShell({
           onLogout={onLogout}
           onProfileClick={onProfileClick}
         />
-        <main className="flex-1 overflow-y-auto bg-neutral-50">
+        <main className="flex-1 overflow-y-auto bg-neutral-50 pt-2 sm:pt-0">
           {role === 'admin' ? (
             <PlatformAdmin activeTab={activeTab} />
           ) : role === 'staff' ? (

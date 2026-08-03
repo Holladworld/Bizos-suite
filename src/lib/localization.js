@@ -97,9 +97,9 @@ export function getLocalizedLabels(country) {
   const key = LABEL_SETS[country] ? country : 'Other'
   const labels = LABEL_SETS[key]
   return [
-    { id: 'rc', label: labels.rc, value: '', status: 'ok' },
-    { id: 'cac', label: labels.cac, value: '', status: 'ok' },
-    { id: 'tin', label: labels.tin, value: '', status: 'warn' },
+    { id: 'rc', label: labels.rc, value: '', status: 'pending' },
+    { id: 'cac', label: labels.cac, value: '', status: 'pending' },
+    { id: 'tin', label: labels.tin, value: '', status: 'pending' },
     { id: 'scuml', label: labels.scuml, value: '', status: 'pending' },
   ]
 }

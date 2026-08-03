@@ -142,7 +142,7 @@ export default function LegalScreen({ country, companyName, onAgentRequest, curr
   const showCritical = ipMissing || founderMissing
   const missingCount = docs.filter((d) => d.status === 'missing').length
   return (
-    <div className="p-8 lg:p-10 space-y-10 animate-fade-in">
+    <div className="p-4 sm:p-8 lg:p-10 space-y-8 sm:space-y-10 animate-fade-in">
       <div>
         {onNavigate && (
           <button onClick={() => onNavigate('dashboard')} className="btn-ghost text-xs flex items-center gap-1.5 mb-4">
@@ -196,11 +196,15 @@ export default function LegalScreen({ country, companyName, onAgentRequest, curr
           {regulatoryItems.map((item) => (
             <div key={item.id} className="px-6 py-4 flex items-center justify-between">
               <div className="flex items-center gap-3">
-                {item.status === 'ok' ? <CheckCircle2 size={16} className="text-emerald-600" /> : <AlertTriangle size={16} className="text-amber-600" />}
+                {item.status === 'ok' ? (
+                  <CheckCircle2 size={16} className="text-emerald-600" />
+                ) : (
+                  <div className="w-4 h-4 rounded-full border-1.5 border-amber-400 bg-amber-50 shrink-0" />
+                )}
                 <span className="text-sm text-ink font-medium">{item.label}</span>
               </div>
-              <span className={`font-mono text-xs ${item.status === 'warn' || item.status === 'pending' ? 'text-amber-700' : 'text-neutral-600'}`}>
-                {item.value || '—'}
+              <span className={`font-mono text-xs ${item.status === 'ok' ? 'text-emerald-700' : 'text-amber-600'}`}>
+                {item.value || (item.status === 'ok' ? 'Verified' : 'Unverified')}
               </span>
             </div>
           ))}

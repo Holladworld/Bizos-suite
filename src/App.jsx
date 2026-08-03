@@ -18,6 +18,8 @@ import Landing from './screens/Landing'
 import About from './screens/About'
 import Contact from './screens/Contact'
 import Pricing from './screens/Pricing'
+import AgentDashboard from './screens/AgentDashboard'
+import ChatScreen from './screens/ChatScreen'
 
 const isProfileComplete = (profile) => {
   if (!profile) return false
@@ -165,7 +167,11 @@ function AppInner() {
     if (target === 'landing') { setPublicPage('landing'); setDevView(null); return }
     if (target === 'login') { signOut(); setDevView(null); setPublicPage(null); return }
     if (target === 'demo') { setDemoMode(true); setDevView('admin'); setPublicPage(null); return }
-    setDemoMode(target === 'demo')
+    if (target === 'agent-projects' || target === 'agent-chat' || target === 'agent-profile' || target === 'agent-upload') {
+      setDevView(target); setPublicPage(null); return
+    }
+    if (target === 'messages') { setDevView('messages'); setPublicPage(null); return }
+    setDemoMode(false)
     setDevView(target)
     setPublicPage(null)
   }
@@ -237,6 +243,16 @@ function AppInner() {
         )}
         {effectiveView === 'discover' && (
           <Discover onAccessRequest={handleAgentRequest} />
+        )}
+        {(effectiveView === 'agent-projects' || effectiveView === 'agent-chat' || effectiveView === 'agent-profile' || effectiveView === 'agent-upload') && (
+          <div className="flex-1 overflow-y-auto bg-neutral-50">
+            <AgentDashboard activeTab={effectiveView} onNavigate={handleSwitchView} />
+          </div>
+        )}
+        {effectiveView === 'messages' && (
+          <div className="flex-1 overflow-y-auto bg-neutral-50">
+            <ChatScreen onNavigate={handleSwitchView} />
+          </div>
         )}
         {publicSlug && (
           <PublicCompanyProfile slug={publicSlug} />
