@@ -73,13 +73,34 @@ export const chatApi = {
 
     const recipientId = senderType === 'founder' ? conv?.agent_id : conv?.founder_id
     if (recipientId) {
-      await supabase.from('notifications').insert({
-        user_id: recipientId,
-        type: 'chat_message',
-        title: `New message from ${senderEmail || senderType}`,
-        message: body ? body.slice(0, 200) : `Attachment: ${attachmentName}`,
-        data: { conversation_id: conversationId },
+      await supabase.rpc('create_notification_with_email', {
+        p_user_id: recipientId,
+        p_type: 'chat_message',
+        p_title: `New message from ${senderEmail || senderType}`,
+        p_message: body ? body.slice(0, 200) : `Attachment: ${attachmentName}`,
+        p_data: { conversation_id: conversationId },
       })
+      // Fire email notification
+      const { data: recipientProfile } = await supabase
+        .from('profiles')
+        .select('email')
+        .eq('id', recipientId)
+        .maybeSingle()
+      if (recipientProfile?.email) {
+        try {
+          await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/send-notification-email`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              to: recipientProfile.email,
+              type: 'chat_message',
+              title: `New message from ${senderEmail || senderType}`,
+              message: body ? body.slice(0, 200) : `Attachment: ${attachmentName}`,
+              data: { conversation_id: conversationId },
+            }),
+          })
+        } catch { /* email is best-effort */ }
+      }
     }
 
     return { data, error: null }
@@ -148,5 +169,87 @@ export const chatApi = {
       .update({ read: true })
       .eq('id', id)
     return error ? handleError(error) : { error: null }
+  },
+
+  async markAllNotificationsRead(userId) {
+    const { error } = await supabase
+      .from('notifications')
+      .update({ read: true })
+      .eq('user_id', userId)
+      .eq('read', false)
+    return error ? handleError(error) : { error: null }
+  },
+
+  async createAgentInquiry({ companyId, documentName, founderEmail, founderId, message }) {
+    const { data, error } = await supabase
+      .from('agent_requests')
+      .insert({
+        company_id: companyId,
+        document_name: documentName,
+        status: 'Open',
+      })
+      .select()
+      .single()
+    if (error) return handleError(error)
+
+    // Notify all platform admins
+    const { data: admins } = await supabase
+      .from('profiles')
+      .select('id, email')
+      .eq('role', 'admin')
+
+    if (admins && admins.length > 0) {
+      await Promise.all(
+        admins.map(async (admin) => {
+          await supabase.rpc('create_notification_with_email', {
+            p_user_id: admin.id,
+            p_type: 'agent_request',
+            p_title: `New agent request: ${documentName}`,
+            p_message: message || `Agent inquiry for ${documentName} from ${founderEmail || 'a founder'}`,
+            p_data: {
+              agent_request_id: data.id,
+              company_id: companyId,
+              document_name: documentName,
+              founder_email: founderEmail,
+            },
+          })
+          // Fire email notification
+          if (admin.email) {
+            try {
+              await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/send-notification-email`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  to: admin.email,
+                  type: 'agent_request',
+                  title: `New agent request: ${documentName}`,
+                  message: message || `Agent inquiry for ${documentName} from ${founderEmail || 'a founder'}`,
+                  data: { agent_request_id: data.id, company_id: companyId },
+                }),
+              })
+            } catch { /* email is best-effort */ }
+          }
+        })
+      )
+    }
+
+    return { data, error: null }
+  },
+
+  async subscribeToNotifications(userId, callback) {
+    const channel = supabase
+      .channel(`notifications:${userId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'notifications',
+          filter: `user_id=eq.${userId}`,
+        },
+        (payload) => callback(payload.new)
+      )
+      .subscribe()
+    return () => supabase.removeChannel(channel)
   },
 }

@@ -10,6 +10,7 @@ import { getLocalizedLabels } from '../lib/localization'
 import AgentModal from '../components/AgentModal'
 import { useToast } from '../lib/ToastContext'
 import { documentsApi, agentRequestsApi } from '../lib/api'
+import { supabase } from '../lib/supabase'
 import { calculateScore, CATEGORY_LABELS } from '../lib/governanceScore'
 import { getSignedUrlByPath } from '../lib/storage'
 
@@ -107,7 +108,40 @@ export default function LegalScreen({ country, companyName, onAgentRequest, curr
   const handleAgentRequest = async (payload) => {
     onAgentRequest?.(payload)
     if (companyId) {
-      await agentRequestsApi.create({ company_id: companyId, document_name: payload.docName, status: 'Assigned' })
+      const { data: { user } } = await supabase.auth.getUser()
+      await agentRequestsApi.create({ company_id: companyId, document_name: payload.docName, status: 'Open' })
+      // Notify platform admins
+      const { data: admins } = await supabase
+        .from('profiles')
+        .select('id, email')
+        .eq('role', 'admin')
+      if (admins && admins.length > 0) {
+        await Promise.all(
+          admins.map(async (admin) => {
+            await supabase.rpc('create_notification_with_email', {
+              p_user_id: admin.id,
+              p_type: 'agent_request',
+              p_title: `New agent request: ${payload.docName}`,
+              p_message: payload.message || `Agent inquiry for ${payload.docName} from ${payload.email || 'a founder'}`,
+              p_data: { company_id: companyId, document_name: payload.docName, founder_email: payload.email },
+            })
+            if (admin.email) {
+              try {
+                await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/send-notification-email`, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    to: admin.email,
+                    type: 'agent_request',
+                    title: `New agent request: ${payload.docName}`,
+                    message: payload.message || `Agent inquiry for ${payload.docName} from ${payload.email || 'a founder'}`,
+                  }),
+                })
+              } catch { /* best-effort */ }
+            }
+          })
+        )
+      }
     }
     toast(`Agent request submitted for: ${payload.docName}`, 'success')
   }

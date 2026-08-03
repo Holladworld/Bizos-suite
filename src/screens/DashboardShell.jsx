@@ -57,6 +57,7 @@ export default function DashboardShell({
           onBack={showBack ? () => handleSelect(defaultTab) : null}
           onLogout={onLogout}
           onProfileClick={onProfileClick}
+          onNavigate={handleSelect}
         />
         <main className="flex-1 overflow-y-auto bg-neutral-50 pt-2 sm:pt-0">
           {role === 'admin' ? (

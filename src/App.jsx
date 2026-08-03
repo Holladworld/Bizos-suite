@@ -179,11 +179,17 @@ function AppInner() {
   const effectiveView = devView || view
 
   const handleLogout = () => { signOut(); setDevView(null); setPublicPage('landing') }
-  const handleProfileClick = () => { setDevView('admin'); setProfileNav('profile') }
+  const handleProfileClick = () => {
+    const targetView = effectiveView === 'staff' ? 'staff' : effectiveView === 'platform' ? 'platform' : 'admin'
+    setDevView(targetView)
+    setProfileNav('profile')
+  }
 
   return (
     <div className="min-h-full flex flex-col">
-      <DevPreviewBar currentView={publicPage || (effectiveView === 'login' ? 'login' : devView || view)} onSwitchView={handleSwitchView} />
+      {import.meta.env.DEV && (
+        <DevPreviewBar currentView={publicPage || (effectiveView === 'login' ? 'login' : devView || view)} onSwitchView={handleSwitchView} />
+      )}
       {publicPage ? (
         <>
           {publicPage === 'landing' && <Landing onNavigate={setPublicPage} onGetStarted={() => { setPublicPage(null); setDevView('login') }} />}

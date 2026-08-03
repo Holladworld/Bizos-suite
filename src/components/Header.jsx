@@ -1,6 +1,7 @@
 import { Menu, User, ArrowLeft, LogOut } from 'lucide-react'
+import NotificationsCenter from './NotificationsCenter'
 
-export default function Header({ company, user, profile, role, onMenu, onBack, onLogout, onProfileClick }) {
+export default function Header({ company, user, profile, role, onMenu, onBack, onLogout, onProfileClick, onNavigate }) {
   const roleLabel = role === 'admin'
     ? 'Platform Admin'
     : role === 'staff'
@@ -31,8 +32,9 @@ export default function Header({ company, user, profile, role, onMenu, onBack, o
         )}
         <span className="font-bold text-ink tracking-tight hidden sm:inline">Bizos Suite</span>
       </div>
-      <div className="flex items-center gap-5">
+      <div className="flex items-center gap-3 sm:gap-5">
         {company && <span className="text-sm font-medium text-ink hidden sm:inline">{company}</span>}
+        <NotificationsCenter onNavigate={onNavigate} />
         <div className="flex items-center gap-2">
           <button
             onClick={onProfileClick}
