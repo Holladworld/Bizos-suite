@@ -4,7 +4,7 @@ import react from '@vitejs/plugin-react'
 export default defineConfig({
   plugins: [react()],
   
-  // ✅ NEW - Build optimization
+  // ✅ Build optimization (KEEP YOUR EXISTING SETTINGS)
   build: {
     // Code splitting
     rollupOptions: {
@@ -31,21 +31,39 @@ export default defineConfig({
     sourcemap: true,
     // Chunk size warning limit
     chunkSizeWarningLimit: 1000,
+    
+    // ✅ ADD THIS - Fix MIME type issues on Cloudflare
+    assetsInlineLimit: 0, // Don't inline assets
+    rollupOptions: {
+      output: {
+        // ✅ Ensure JS files have proper extensions
+        entryFileNames: 'assets/[name].[hash].js',
+        chunkFileNames: 'assets/[name].[hash].js',
+        assetFileNames: 'assets/[name].[hash].[ext]',
+      },
+    },
   },
 
-  // ✅ NEW - Development server
+  // ✅ Development server
   server: {
     port: 5173,
     open: true,
   },
 
-  // ✅ NEW - Preview server
+  // ✅ Preview server
   preview: {
     port: 5173,
   },
 
-  // ✅ NEW - Optimize dependencies
+  // ✅ Optimize dependencies
   optimizeDeps: {
     include: ['react', 'react-dom', 'lucide-react', '@supabase/supabase-js'],
+  },
+
+  // ✅ ADD THIS - Ensure proper MIME types
+  esbuild: {
+    loader: 'jsx',
+    include: /src\/.*\.[jt]sx?$/,
+    exclude: [],
   },
 })

@@ -1,0 +1,9 @@
+name = "bizos-suite"
+type = "pages"
+
+[env.production]
+routes = ["bizos.vobels.com.ng/*", "bizos-suite.pages.dev/*"]
+
+[build]
+command = "npm run build"
+output_dir = "dist"
