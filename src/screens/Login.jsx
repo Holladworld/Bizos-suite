@@ -51,6 +51,7 @@ export default function Login({ onOnboarded }) {
   const [cookieAccepted, setCookieAccepted] = useState(false)
   const [authError, setAuthError] = useState(null)
   const [submitting, setSubmitting] = useState(false)
+  const [signUpSuccess, setSignUpSuccess] = useState(false)
   const { toast } = useToast()
 
   useEffect(() => {
@@ -85,20 +86,6 @@ export default function Login({ onOnboarded }) {
   const [showCountryModal, setShowCountryModal] = useState(false)
   const [googleCountry, setGoogleCountry] = useState('Nigeria')
 
-  const PHONE_REGEX_BY_COUNTRY = {
-    Nigeria: /^\+234[789]\d{9}$/,
-    'United States': /^\+1[2-9]\d{9}$/,
-    'United Kingdom': /^\+44[1-9]\d{8,9}$/,
-    Canada: /^\+1[2-9]\d{9}$/,
-    Australia: /^\+61[2-9]\d{8}$/,
-    Germany: /^\+49[1-9]\d{9,11}$/,
-    Singapore: /^\+65[689]\d{7}$/,
-    'South Africa': /^\+27[1-9]\d{8}$/,
-    Kenya: /^\+254[17]\d{8}$/,
-    India: /^\+91[6-9]\d{9}$/,
-    UAE: /^\+971[2-9]\d{7,8}$/,
-  }
-
   const passwordStrength = (() => {
     const p = regPassword
     if (!p) return { score: 0, label: '', color: '', suggestions: [] }
@@ -115,6 +102,7 @@ export default function Login({ onOnboarded }) {
     return { score, label: labels[idx], color: colors[idx], suggestions }
   })()
 
+  // ✅ Google Sign-in with better error handling
   const signInWithGoogle = async () => {
     setAuthError(null)
     try {
@@ -122,20 +110,19 @@ export default function Login({ onOnboarded }) {
         provider: 'google',
         options: { 
           redirectTo: window.location.origin,
-          queryParams: {
-            access_type: 'offline',
-            prompt: 'consent',
-          }
         },
       })
-      if (error) throw error
+      if (error) {
+        if (error.message?.includes('Unsupported provider') || error.error_code === 'validation_failed') {
+          setAuthError('Google sign-in is not yet configured. Please use email sign-in.')
+          toast('Google sign-in not configured. Use email sign-in.', 'warning')
+          return
+        }
+        throw error
+      }
     } catch (err) {
-      // ✅ Better error message for Google
-      const message = err?.message?.includes('Unsupported provider')
-        ? 'Google sign-in is not enabled in Supabase. Please:\n1. Go to Supabase Dashboard → Authentication → Providers\n2. Enable Google and add your Client ID/Secret\n\nUse email sign-in for now.'
-        : (err.message || 'Google sign-in failed')
-      setAuthError(message)
-      toast('Google sign-in failed: ' + message, 'error')
+      setAuthError('Google sign-in is currently unavailable. Please use email sign-in.')
+      toast('Google sign-in failed. Please use email sign-in.', 'error')
     }
   }
 
@@ -169,54 +156,85 @@ export default function Login({ onOnboarded }) {
     onOnboarded?.({ founderEmail: session.user.email, country: googleCountry, currency: defaultCurrency, role: 'founder', companyId: newCompany?.id })
   }
 
+  // ✅ Sign In - FIXED
   const signIn = async (e) => {
     e.preventDefault()
     setAuthError(null)
+    
+    if (!email || !email.trim()) {
+      setAuthError('Email is required.')
+      return
+    }
+    if (!password || !password.trim()) {
+      setAuthError('Password is required.')
+      return
+    }
+    
     const rl = checkRateLimit('login', email || 'anon')
     if (!rl.allowed) {
       setAuthError('Too many login attempts. Please wait a minute and try again.')
       return
     }
+    
     setSubmitting(true)
     try {
-      const { data, error } = await supabase.auth.signInWithPassword({ email, password })
-      if (error) throw error
+      const { data, error } = await supabase.auth.signInWithPassword({ 
+        email: email.trim(), 
+        password: password 
+      })
+      
+      if (error) {
+        if (error.message.includes('Invalid login credentials')) {
+          setAuthError('Invalid email or password. Please try again.')
+          toast('Invalid credentials', 'error')
+          return
+        }
+        throw error
+      }
+      
       toast('Signed in successfully.', 'success')
       const { data: profile } = await supabase.from('profiles').select('role, company_id, onboarding_complete').eq('id', data.user.id).maybeSingle()
       const role = profile?.role || 'founder'
-      onOnboarded?.({ email, role, companyId: profile?.company_id, onboardingComplete: profile?.onboarding_complete })
+      onOnboarded?.({ 
+        email: email.trim(), 
+        role, 
+        companyId: profile?.company_id, 
+        onboardingComplete: profile?.onboarding_complete 
+      })
     } catch (err) {
-      setAuthError(err.message || 'Invalid credentials')
-      toast('Sign-in failed: ' + (err.message || 'Invalid credentials'), 'error')
+      setAuthError(err.message || 'Sign in failed. Please try again.')
+      toast('Sign-in failed: ' + (err.message || 'Unknown error'), 'error')
     } finally {
       setSubmitting(false)
     }
   }
 
+  // ✅ Create Account - FIXED
   const createAccount = async (e) => {
     e.preventDefault()
     setAuthError(null)
+    setSignUpSuccess(false)
 
-    // ✅ Validate company name
+    // Validate company name
     if (!company || !company.trim()) {
       setAuthError('Company name is required.')
       return
     }
 
-    // ✅ Validate email
+    // Validate email
     if (!founderEmail || !founderEmail.trim()) {
       setAuthError('Founder email is required.')
       return
     }
 
-    // ✅ Validate email format
+    // Validate email format
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
     if (!emailRegex.test(founderEmail)) {
       setAuthError('Please enter a valid email address.')
       return
     }
 
-    // ✅ Validate password
+    // Validate password
     if (!regPassword) {
       setAuthError('Password is required.')
       return
@@ -237,12 +255,12 @@ export default function Login({ onOnboarded }) {
     // Block generic email domains
     const emailDomain = founderEmail.split('@')[1]?.toLowerCase()
     if (BLOCKED_EMAIL_DOMAINS.includes(emailDomain)) {
-      setAuthError('Bizos requires a verified corporate domain email.\nPlease use your company email (e.g., you@yourcompany.com).')
+      setAuthError('Bizos requires a verified corporate domain email.')
       toast('Bizos requires a verified corporate domain email', 'error')
       return
     }
 
-    // ✅ Password strength check
+    // Password strength check
     const passwordStrength = checkPasswordStrength(regPassword)
     if (!passwordStrength.isValid) {
       setAuthError(`Password too weak: ${passwordStrength.feedback.join(', ')}`)
@@ -252,20 +270,20 @@ export default function Login({ onOnboarded }) {
     setSubmitting(true)
 
     try {
+      // ✅ Step 1: Create auth user
       const { data, error } = await supabase.auth.signUp({
-        email: founderEmail,
+        email: founderEmail.trim(),
         password: regPassword,
         options: {
           emailRedirectTo: `${window.location.origin}/auth/recovery`,
           data: {
-            full_name: company,
+            full_name: company.trim(),
             role: 'founder'
           }
         }
       })
 
       if (error) {
-        // ✅ Better error messages
         if (error.message.includes('already registered')) {
           setAuthError('This email is already registered. Please sign in instead.')
           toast('Email already registered. Please sign in.', 'error')
@@ -274,51 +292,60 @@ export default function Login({ onOnboarded }) {
         throw error
       }
 
-      toast('Please check your email to verify your account.', 'info')
+      // ✅ Step 2: User created - show success message
+      setSignUpSuccess(true)
+      toast('Account created! Please check your email to verify.', 'success')
 
-      const defaultCurrency = getDefaultCurrency(country).code
-      const slug = company.toLowerCase().replace(/[^a-z0-9]+/g, '-')
+      // ✅ Step 3: Create company and profile (only after email is verified)
+      // For now, we'll create them but user needs to verify email first
+      if (data.user) {
+        const defaultCurrency = getDefaultCurrency(country).code
+        const slug = company.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-')
 
-      const { data: newCompany } = await supabase
-        .from('companies')
-        .insert({
-          name: company,
-          slug,
-          country,
-          currency: defaultCurrency,
-          subscription_tier: 'seed',
-          owner_id: data.user.id
-        })
-        .select()
-        .single()
+        // Create company
+        const { data: newCompany } = await supabase
+          .from('companies')
+          .insert({
+            name: company.trim(),
+            slug,
+            country,
+            currency: defaultCurrency,
+            subscription_tier: 'seed',
+            owner_id: data.user.id
+          })
+          .select()
+          .single()
 
-      if (newCompany) {
-        await supabase.from('profiles').insert({
-          id: data.user.id,
-          email: founderEmail,
-          role: 'founder',
-          company_id: newCompany.id,
-          onboarding_complete: false
-        })
+        if (newCompany) {
+          // Create profile
+          await supabase.from('profiles').insert({
+            id: data.user.id,
+            email: founderEmail.trim(),
+            role: 'founder',
+            company_id: newCompany.id,
+            onboarding_complete: false
+          })
 
-        await supabase.from('subscriptions').insert({
-          company_id: newCompany.id,
-          plan: 'seed',
-          status: 'trial',
-          trial_ends_at: new Date(Date.now() + 14 * 86400000).toISOString().split('T')[0]
-        })
+          // Create subscription
+          await supabase.from('subscriptions').insert({
+            company_id: newCompany.id,
+            plan: 'seed',
+            status: 'trial',
+            trial_ends_at: new Date(Date.now() + 14 * 86400000).toISOString().split('T')[0]
+          })
+
+          // Call onOnboarded with company data
+          onOnboarded?.({
+            company: company.trim(),
+            founderEmail: founderEmail.trim(),
+            country,
+            currency: defaultCurrency,
+            role: 'founder',
+            companyId: newCompany.id,
+            onboardingComplete: false
+          })
+        }
       }
-
-      toast('Account created! Please verify your email.', 'success')
-      onOnboarded?.({
-        company,
-        founderEmail,
-        country,
-        currency: defaultCurrency,
-        role: 'founder',
-        companyId: newCompany?.id,
-        onboardingComplete: false
-      })
 
     } catch (err) {
       setAuthError(err.message || 'Failed to create account. Please try again.')
@@ -335,7 +362,7 @@ export default function Login({ onOnboarded }) {
     setForgotLoading(true)
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(forgotEmail.trim(), {
-        redirectTo: `${window.location.origin}/auth/recovery`, // ✅ FIXED
+        redirectTo: `${window.location.origin}/auth/recovery`,
       })
       if (error) throw error
       setForgotSent(true)
@@ -444,7 +471,9 @@ export default function Login({ onOnboarded }) {
                     Forgot password?
                   </button>
                 </div>
-                <button type="submit" className="btn-primary w-full" disabled={submitting}>{submitting ? 'Signing in...' : 'Sign In'}</button>
+                <button type="submit" className="btn-primary w-full" disabled={submitting}>
+                  {submitting ? 'Signing in...' : 'Sign In'}
+                </button>
                 {authError && (
                   <div className="flex items-center gap-2 text-xs text-rose-600 border border-rose-200 bg-rose-50 px-3 py-2">
                     <AlertCircle size={14} /> {authError}
@@ -461,79 +490,103 @@ export default function Login({ onOnboarded }) {
             ) : (
               <form onSubmit={createAccount} className="space-y-5">
                 <h2 className="text-base font-semibold text-ink">Onboard your company</h2>
-                <div>
-                  <label htmlFor="company" className="label-above">Company Name</label>
-                  <input
-                    id="company"
-                    type="text"
-                    value={company}
-                    onChange={(e) => setCompany(e.target.value)}
-                    placeholder="Acme Innovations Ltd"
-                    className="input-flat"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="founderEmail" className="label-above">Founder Email</label>
-                  <input
-                    id="founderEmail"
-                    type="email"
-                    value={founderEmail}
-                    onChange={(e) => setFounderEmail(e.target.value)}
-                    placeholder="founder@company.com"
-                    className="input-flat"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="regPassword" className="label-above">Password</label>
-                  <div className="relative">
-                    <input
-                      id="regPassword"
-                      type={showPassword ? 'text' : 'password'}
-                      value={regPassword}
-                      onChange={(e) => setRegPassword(e.target.value)}
-                      placeholder="••••••••"
-                      className="input-flat pr-10"
-                      autoComplete="new-password"
-                      name="password"
-                    />
-                    <button type="button" onClick={() => setShowPassword((s) => !s)} className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-ink" aria-label={showPassword ? 'Hide password' : 'Show password'}>
-                      {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                    </button>
+                {signUpSuccess ? (
+                  <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-lg">
+                    <Check size={16} className="text-emerald-600 inline mr-2" />
+                    <span className="text-sm text-emerald-700">Account created! Please check your email to verify.</span>
                   </div>
-                  {regPassword && (
-                    <div className="mt-2 space-y-1.5">
-                      <div className="flex items-center gap-2">
-                        <div className="flex-1 h-1.5 bg-neutral-100">
-                          <div className={`h-full transition-all duration-300 ${passwordStrength.color}`} style={{ width: `${(passwordStrength.score / 5) * 100}%` }} />
-                        </div>
-                        <span className="text-[11px] font-semibold text-neutral-500 w-20 text-right">{passwordStrength.label}</span>
+                ) : (
+                  <>
+                    <div>
+                      <label htmlFor="company" className="label-above">Company Name</label>
+                      <input
+                        id="company"
+                        type="text"
+                        value={company}
+                        onChange={(e) => setCompany(e.target.value)}
+                        placeholder="Acme Innovations Ltd"
+                        className="input-flat"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="founderEmail" className="label-above">Founder Email</label>
+                      <input
+                        id="founderEmail"
+                        type="email"
+                        value={founderEmail}
+                        onChange={(e) => setFounderEmail(e.target.value)}
+                        placeholder="founder@company.com"
+                        className="input-flat"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="regPassword" className="label-above">Password</label>
+                      <div className="relative">
+                        <input
+                          id="regPassword"
+                          type={showPassword ? 'text' : 'password'}
+                          value={regPassword}
+                          onChange={(e) => setRegPassword(e.target.value)}
+                          placeholder="••••••••"
+                          className="input-flat pr-10"
+                          autoComplete="new-password"
+                          name="password"
+                          required
+                        />
+                        <button type="button" onClick={() => setShowPassword((s) => !s)} className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-ink" aria-label={showPassword ? 'Hide password' : 'Show password'}>
+                          {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                        </button>
                       </div>
-                      {passwordStrength.suggestions.length > 0 && (
-                        <ul className="space-y-0.5">
-                          {passwordStrength.suggestions.map((s) => (
-                            <li key={s} className="text-[11px] text-muted flex items-center gap-1.5">
-                              <span className="w-1 h-1 bg-neutral-300" /> {s}
-                            </li>
-                          ))}
-                        </ul>
+                      {regPassword && (
+                        <div className="mt-2 space-y-1.5">
+                          <div className="flex items-center gap-2">
+                            <div className="flex-1 h-1.5 bg-neutral-100">
+                              <div className={`h-full transition-all duration-300 ${passwordStrength.color}`} style={{ width: `${(passwordStrength.score / 5) * 100}%` }} />
+                            </div>
+                            <span className="text-[11px] font-semibold text-neutral-500 w-20 text-right">{passwordStrength.label}</span>
+                          </div>
+                          {passwordStrength.suggestions.length > 0 && (
+                            <ul className="space-y-0.5">
+                              {passwordStrength.suggestions.map((s) => (
+                                <li key={s} className="text-[11px] text-muted flex items-center gap-1.5">
+                                  <span className="w-1 h-1 bg-neutral-300" /> {s}
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
                       )}
                     </div>
-                  )}
-                </div>
-                <div>
-                  <label htmlFor="country" className="label-above">Country</label>
-                  <select
-                    id="country"
-                    value={country}
-                    onChange={(e) => setCountry(e.target.value)}
-                    className="input-flat"
-                  >
-                    {COUNTRIES.map((c) => (
-                      <option key={c}>{c}</option>
-                    ))}
-                  </select>
-                </div>
-                <button type="submit" className="btn-primary w-full" disabled={submitting}>{submitting ? 'Creating account...' : 'Create Account'}</button>
+                    <div>
+                      <label htmlFor="country" className="label-above">Country</label>
+                      <select
+                        id="country"
+                        value={country}
+                        onChange={(e) => setCountry(e.target.value)}
+                        className="input-flat"
+                      >
+                        {COUNTRIES.map((c) => (
+                          <option key={c}>{c}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <button 
+                      type="submit" 
+                      className="btn-primary w-full" 
+                      disabled={submitting}
+                    >
+                      {submitting ? (
+                        <>
+                          <Loader2 size={16} className="animate-spin mr-2" /> Creating account...
+                        </>
+                      ) : (
+                        'Create Account'
+                      )}
+                    </button>
+                  </>
+                )}
                 {authError && (
                   <div className="flex items-center gap-2 text-xs text-rose-600 border border-rose-200 bg-rose-50 px-3 py-2">
                     <AlertCircle size={14} /> {authError}
