@@ -1,8 +1,7 @@
 /**
  * useKeyboard Hook - Keyboard shortcuts and navigation
  */
-
-import { useEffect, useCallback, useRef } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 
 // Keyboard shortcut definitions
 export const SHORTCUTS = {
@@ -30,22 +29,26 @@ export const SHORTCUTS = {
   SEND_MESSAGE: ['ctrl+enter', 'cmd+enter'],
 }
 
-// Normalize key combination
+// ✅ FIXED: Normalize key combination with null/undefined check
 function normalizeKey(key) {
+  if (!key || typeof key !== 'string') return ''
   return key.toLowerCase().replace(/^(ctrl|cmd|alt|shift)\+/, '')
 }
 
-// Check if event matches shortcut
+// ✅ FIXED: Check if event matches shortcut with null/undefined checks
 function matchesShortcut(event, shortcut) {
+  if (!event || !shortcut) return false
+  if (typeof shortcut !== 'string') return false
+  
   const keys = shortcut.split('+')
   const hasCtrl = keys.includes('ctrl') && (event.ctrlKey || event.metaKey)
   const hasCmd = keys.includes('cmd') && event.metaKey
   const hasAlt = keys.includes('alt') && event.altKey
   const hasShift = keys.includes('shift') && event.shiftKey
-  const key = normalizeKey(event.key)
   
   const keyPart = keys.filter(k => !['ctrl', 'cmd', 'alt', 'shift'].includes(k))
-  const matchesKey = keyPart.length === 0 || key === normalizeKey(keyPart[0])
+  const eventKey = normalizeKey(event.key)
+  const matchesKey = keyPart.length === 0 || eventKey === normalizeKey(keyPart[0])
   
   return matchesKey && (hasCtrl || hasCmd || hasAlt || hasShift || keys.length === 1)
 }
@@ -65,6 +68,9 @@ export function useKeyboardShortcut(shortcut, callback, options = {}) {
     if (!enabled) return
 
     const handler = (event) => {
+      // ✅ FIXED: Skip if shortcut is invalid
+      if (!shortcut || typeof shortcut !== 'string') return
+      
       if (matchesShortcut(event, shortcut)) {
         if (preventDefault) {
           event.preventDefault()
@@ -163,6 +169,9 @@ export function useCommand(shortcut, callback, enabled = true) {
   
   useKeyboardShortcut(fullShortcut, callback, { enabled })
 }
+
+// ✅ FIXED: Add missing useState import
+import { useState } from 'react'
 
 export default {
   SHORTCUTS,

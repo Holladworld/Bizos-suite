@@ -106,26 +106,30 @@ export default function Login({ onOnboarded }) {
   const signInWithGoogle = async () => {
     setAuthError(null)
     try {
-      const { error } = await supabase.auth.signInWithOAuth({
+      // ✅ Automatically uses the correct domain
+      const baseUrl = import.meta.env.VITE_APP_URL || window.location.origin
+      const redirectUrl = `${baseUrl}/auth/v1/callback`
+      
+      const { data, error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
-        options: { 
-          redirectTo: window.location.origin,
+        options: {
+          redirectTo: redirectUrl,
+          queryParams: {
+            access_type: 'offline',
+            prompt: 'consent',
+          },
         },
       })
-      if (error) {
-        if (error.message?.includes('Unsupported provider') || error.error_code === 'validation_failed') {
-          setAuthError('Google sign-in is not yet configured. Please use email sign-in.')
-          toast('Google sign-in not configured. Use email sign-in.', 'warning')
-          return
-        }
-        throw error
-      }
+      if (error) throw error
+      // Supabase will redirect to Google automatically
     } catch (err) {
-      setAuthError('Google sign-in is currently unavailable. Please use email sign-in.')
-      toast('Google sign-in failed. Please use email sign-in.', 'error')
+      const message = err?.message?.includes('Unsupported provider')
+        ? 'Google sign-in is not enabled yet. Please use email sign-in.'
+        : (err.message || 'Google sign-in failed')
+      setAuthError(message)
+      toast('Google sign-in failed: ' + message, 'error')
     }
   }
-
   // After Google OAuth redirect, check if user needs country selection
   useEffect(() => {
     const checkGoogleUser = async () => {
@@ -209,148 +213,93 @@ export default function Login({ onOnboarded }) {
     }
   }
 
-  // ✅ Create Account - FIXED
   const createAccount = async (e) => {
     e.preventDefault()
     setAuthError(null)
-    setSignUpSuccess(false)
-
-    // Validate company name
+    
+    // ✅ Validation (keep this)
     if (!company || !company.trim()) {
       setAuthError('Company name is required.')
       return
     }
-
-    // Validate email
+    
     if (!founderEmail || !founderEmail.trim()) {
       setAuthError('Founder email is required.')
       return
     }
-
-    // Validate email format
+    
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-    if (!emailRegex.test(founderEmail)) {
+    if (!emailRegex.test(founderEmail.trim())) {
       setAuthError('Please enter a valid email address.')
       return
     }
-
-    // Validate password
-    if (!regPassword) {
-      setAuthError('Password is required.')
-      return
-    }
-
-    if (regPassword.length < 8) {
+    
+    if (!regPassword || regPassword.length < 8) {
       setAuthError('Password must be at least 8 characters.')
       return
     }
-
+    
     // Rate limiting
     const rl = checkRateLimit('signup', founderEmail || 'anon')
     if (!rl.allowed) {
       setAuthError('Too many attempts. Please wait a minute and try again.')
       return
     }
-
+    
     // Block generic email domains
     const emailDomain = founderEmail.split('@')[1]?.toLowerCase()
     if (BLOCKED_EMAIL_DOMAINS.includes(emailDomain)) {
-      setAuthError('Bizos requires a verified corporate domain email.')
+      setAuthError('Bizos requires a verified corporate domain email')
       toast('Bizos requires a verified corporate domain email', 'error')
       return
     }
-
-    // Password strength check
-    const passwordStrength = checkPasswordStrength(regPassword)
-    if (!passwordStrength.isValid) {
-      setAuthError(`Password too weak: ${passwordStrength.feedback.join(', ')}`)
-      return
-    }
-
+    
     setSubmitting(true)
-
     try {
-      // ✅ Step 1: Create auth user
-      const { data, error } = await supabase.auth.signUp({
-        email: founderEmail.trim(),
+      const { data, error } = await supabase.auth.signUp({ 
+        email: founderEmail.trim(), 
         password: regPassword,
         options: {
-          emailRedirectTo: `${window.location.origin}/auth/recovery`,
           data: {
             full_name: company.trim(),
-            role: 'founder'
-          }
+            company_name: company.trim(),
+          },
+          // ✅ This is important - where to redirect after signup
+          emailRedirectTo: `${window.location.origin}/auth/recovery`,
         }
       })
-
+      
       if (error) {
+        // ✅ Show proper error message
         if (error.message.includes('already registered')) {
           setAuthError('This email is already registered. Please sign in instead.')
-          toast('Email already registered. Please sign in.', 'error')
-          return
+          toast('Email already exists. Please sign in.', 'error')
+        } else {
+          setAuthError(error.message)
+          toast('Sign-up failed: ' + error.message, 'error')
         }
-        throw error
+        setSubmitting(false)
+        return
       }
-
-      // ✅ Step 2: User created - show success message
-      setSignUpSuccess(true)
-      toast('Account created! Please check your email to verify.', 'success')
-
-      // ✅ Step 3: Create company and profile (only after email is verified)
-      // For now, we'll create them but user needs to verify email first
-      if (data.user) {
-        const defaultCurrency = getDefaultCurrency(country).code
-        const slug = company.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-')
-
-        // Create company
-        const { data: newCompany } = await supabase
-          .from('companies')
-          .insert({
-            name: company.trim(),
-            slug,
-            country,
-            currency: defaultCurrency,
-            subscription_tier: 'seed',
-            owner_id: data.user.id
-          })
-          .select()
-          .single()
-
-        if (newCompany) {
-          // Create profile
-          await supabase.from('profiles').insert({
-            id: data.user.id,
-            email: founderEmail.trim(),
-            role: 'founder',
-            company_id: newCompany.id,
-            onboarding_complete: false
-          })
-
-          // Create subscription
-          await supabase.from('subscriptions').insert({
-            company_id: newCompany.id,
-            plan: 'seed',
-            status: 'trial',
-            trial_ends_at: new Date(Date.now() + 14 * 86400000).toISOString().split('T')[0]
-          })
-
-          // Call onOnboarded with company data
-          onOnboarded?.({
-            company: company.trim(),
-            founderEmail: founderEmail.trim(),
-            country,
-            currency: defaultCurrency,
-            role: 'founder',
-            companyId: newCompany.id,
-            onboardingComplete: false
-          })
-        }
+      
+      // ✅ Success - check if user was created
+      if (data?.user) {
+        toast('Account created successfully. Please check your email for confirmation.', 'success')
+        
+        // ✅ Auto-redirect to login after signup
+        setTimeout(() => {
+          setTab('signin')
+          setEmail(founderEmail.trim())
+          setSubmitting(false)
+        }, 1500)
+      } else {
+        setAuthError('Failed to create account. Please try again.')
+        setSubmitting(false)
       }
-
+      
     } catch (err) {
-      setAuthError(err.message || 'Failed to create account. Please try again.')
+      setAuthError(err.message || 'Failed to create account')
       toast('Sign-up failed: ' + (err.message || 'Unknown error'), 'error')
-    } finally {
       setSubmitting(false)
     }
   }
