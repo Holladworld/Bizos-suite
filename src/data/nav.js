@@ -184,6 +184,15 @@ export const STAFF_NAV = [
     icon: 'Users', 
     route: 'activity' 
   },
+  {
+    id: 'settings',
+    label: 'Settings',
+    icon: 'Settings',
+    children: [
+      { id: 'staff-profile', label: 'My Profile', route: 'staff-profile' },
+      { id: 'staff-preferences', label: 'Preferences', route: 'staff-preferences' },
+    ],
+  },
 ]
 
 /* ============================================================

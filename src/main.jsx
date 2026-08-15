@@ -3,6 +3,9 @@ import ReactDOM from 'react-dom/client'
 import App from './App.jsx'
 import './index.css'
 
+// ✅ NEW: Error Boundary
+import ErrorBoundary from './components/ErrorBoundary'
+
 // Performance monitoring
 import { reportWebVitals } from './lib/performance'
 
@@ -38,6 +41,8 @@ if (import.meta.env.PROD) {
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
-    <App />
+    <ErrorBoundary>
+      <App />
+    </ErrorBoundary>
   </React.StrictMode>,
 )

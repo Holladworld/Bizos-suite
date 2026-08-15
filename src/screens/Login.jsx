@@ -25,6 +25,26 @@ const TERMS_TEXT = `Terms of Service\n\n1. Acceptance of Terms\nBy accessing and
 
 const PRIVACY_TEXT = `Privacy Policy\n\n1. Data Collection\nBizos Suite collects company information, founder identity data, financial records, and compliance documents necessary for platform operation. We do not sell your data to third parties.\n\n2. Data Storage and Security\nAll data is encrypted at rest and in transit. Documents are stored in isolated tenant containers with row-level security policies. Access is logged through our audit trail system.\n\n3. Data Usage\nYour data is used to provide governance tools, generate compliance reports, and facilitate investor access upon your explicit approval. We use analytical data nodes to ensure institutional compliance integrity.\n\n4. Investor Access\nInvestors may only view your documents through time-limited access tokens that you explicitly generate and approve. You may revoke access at any time.\n\n5. Data Retention\nFinancial records are retained for the duration of your subscription. Upon cancellation, you may export your data for 30 days before it is permanently deleted.\n\n6. Cookie Usage\nWe use essential cookies to maintain session integrity and authentication. Analytical cookies help us improve platform performance and compliance monitoring.\n\n7. Your Rights\nYou may request data export, correction, or deletion at any time. Contact compliance@bizossuite.com for data-related inquiries.`
 
+// ✅ Password strength checker
+function checkPasswordStrength(password) {
+  if (!password) return { isValid: false, feedback: ['Password is required'], score: 0 }
+  
+  let score = 0
+  const feedback = []
+  
+  if (password.length >= 8) score++; else feedback.push('at least 8 characters')
+  if (/[A-Z]/.test(password)) score++; else feedback.push('uppercase letter')
+  if (/[a-z]/.test(password)) score++; else feedback.push('lowercase letter')
+  if (/[0-9]/.test(password)) score++; else feedback.push('number')
+  if (/[^A-Za-z0-9]/.test(password)) score++; else feedback.push('special character')
+  
+  return { 
+    isValid: score >= 3, 
+    feedback, 
+    score 
+  }
+}
+
 export default function Login({ onOnboarded }) {
   const [tab, setTab] = useState('signin')
   const [legalModal, setLegalModal] = useState(null)
@@ -100,12 +120,22 @@ export default function Login({ onOnboarded }) {
     try {
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
-        options: { redirectTo: window.location.origin },
+        options: { 
+          redirectTo: window.location.origin,
+          queryParams: {
+            access_type: 'offline',
+            prompt: 'consent',
+          }
+        },
       })
       if (error) throw error
     } catch (err) {
-      setAuthError(err.message || 'Google sign-in failed')
-      toast('Google sign-in failed: ' + (err.message || 'Unknown error'), 'error')
+      // ✅ Better error message for Google
+      const message = err?.message?.includes('Unsupported provider')
+        ? 'Google sign-in is not enabled in Supabase. Please:\n1. Go to Supabase Dashboard → Authentication → Providers\n2. Enable Google and add your Client ID/Secret\n\nUse email sign-in for now.'
+        : (err.message || 'Google sign-in failed')
+      setAuthError(message)
+      toast('Google sign-in failed: ' + message, 'error')
     }
   }
 
@@ -162,118 +192,141 @@ export default function Login({ onOnboarded }) {
       setSubmitting(false)
     }
   }
-const createAccount = async (e) => {
-  e.preventDefault()
-  setAuthError(null)
-  
-  if (!company || !founderEmail || !regPassword) return
-  
-  // Rate limiting
-  const rl = checkRateLimit('signup', founderEmail || 'anon')
-  if (!rl.allowed) {
-    setAuthError('Too many attempts. Please wait a minute and try again.')
-    return
-  }
-  
-  // Block generic email domains
-  const emailDomain = founderEmail.split('@')[1]?.toLowerCase()
-  if (BLOCKED_EMAIL_DOMAINS.includes(emailDomain)) {
-    setAuthError('Bizos requires a verified corporate domain email')
-    toast('Bizos requires a verified corporate domain email', 'error')
-    return
-  }
-  
-  // ✅ Password strength check
-  const passwordStrength = checkPasswordStrength(regPassword)
-  if (!passwordStrength.isValid) {
-    setAuthError(`Password too weak: ${passwordStrength.feedback.join(', ')}`)
-    return
-  }
-  
-  setSubmitting(true)
-  
-  try {
-    // ✅ SINGLE signUp call with all options
-    const { data, error } = await supabase.auth.signUp({
-      email: founderEmail,
-      password: regPassword,
-      options: {
-        emailRedirectTo: `${window.location.origin}/verify-email`,
-        data: {
-          full_name: company,
-          role: 'founder'
-        }
-      }
-    })
-    
-    if (error) throw error
-    
-    // ✅ Show verification message
-    toast('Please check your email to verify your account.', 'info')
-    
-    // Wait for email verification before creating company
-    // User needs to verify email first
-    
-    const defaultCurrency = getDefaultCurrency(country).code
-    const slug = company.toLowerCase().replace(/[^a-z0-9]+/g, '-')
-    
-    const { data: newCompany } = await supabase
-      .from('companies')
-      .insert({ 
-        name: company, 
-        slug, 
-        country, 
-        currency: defaultCurrency, 
-        subscription_tier: 'seed', 
-        owner_id: data.user.id 
-      })
-      .select()
-      .single()
-      
-    if (newCompany) {
-      await supabase.from('profiles').insert({ 
-        id: data.user.id, 
-        email: founderEmail, 
-        role: 'founder', 
-        company_id: newCompany.id, 
-        onboarding_complete: false 
-      })
-      
-      await supabase.from('subscriptions').insert({ 
-        company_id: newCompany.id, 
-        plan: 'seed', 
-        status: 'trial', 
-        trial_ends_at: new Date(Date.now() + 14 * 86400000).toISOString().split('T')[0]
-      })
+
+  const createAccount = async (e) => {
+    e.preventDefault()
+    setAuthError(null)
+
+    // ✅ Validate company name
+    if (!company || !company.trim()) {
+      setAuthError('Company name is required.')
+      return
     }
-    
-    // ✅ Log successful signup
-    await logSecurityEvent({
-      event: 'user.created',
-      actor: data.user.id,
-      target: data.user.id,
-      details: { email: founderEmail, company },
-      severity: 'info'
-    })
-    
-    toast('Account created! Please verify your email.', 'success')
-    onOnboarded?.({ 
-      company, 
-      founderEmail, 
-      country, 
-      currency: defaultCurrency, 
-      role: 'founder', 
-      companyId: newCompany?.id, 
-      onboardingComplete: false 
-    })
-    
-  } catch (err) {
-    setAuthError(err.message || 'Failed to create account')
-    toast('Sign-up failed: ' + (err.message || 'Email already exists'), 'error')
-  } finally {
-    setSubmitting(false)
+
+    // ✅ Validate email
+    if (!founderEmail || !founderEmail.trim()) {
+      setAuthError('Founder email is required.')
+      return
+    }
+
+    // ✅ Validate email format
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+    if (!emailRegex.test(founderEmail)) {
+      setAuthError('Please enter a valid email address.')
+      return
+    }
+
+    // ✅ Validate password
+    if (!regPassword) {
+      setAuthError('Password is required.')
+      return
+    }
+
+    if (regPassword.length < 8) {
+      setAuthError('Password must be at least 8 characters.')
+      return
+    }
+
+    // Rate limiting
+    const rl = checkRateLimit('signup', founderEmail || 'anon')
+    if (!rl.allowed) {
+      setAuthError('Too many attempts. Please wait a minute and try again.')
+      return
+    }
+
+    // Block generic email domains
+    const emailDomain = founderEmail.split('@')[1]?.toLowerCase()
+    if (BLOCKED_EMAIL_DOMAINS.includes(emailDomain)) {
+      setAuthError('Bizos requires a verified corporate domain email.\nPlease use your company email (e.g., you@yourcompany.com).')
+      toast('Bizos requires a verified corporate domain email', 'error')
+      return
+    }
+
+    // ✅ Password strength check
+    const passwordStrength = checkPasswordStrength(regPassword)
+    if (!passwordStrength.isValid) {
+      setAuthError(`Password too weak: ${passwordStrength.feedback.join(', ')}`)
+      return
+    }
+
+    setSubmitting(true)
+
+    try {
+      const { data, error } = await supabase.auth.signUp({
+        email: founderEmail,
+        password: regPassword,
+        options: {
+          emailRedirectTo: `${window.location.origin}/auth/recovery`,
+          data: {
+            full_name: company,
+            role: 'founder'
+          }
+        }
+      })
+
+      if (error) {
+        // ✅ Better error messages
+        if (error.message.includes('already registered')) {
+          setAuthError('This email is already registered. Please sign in instead.')
+          toast('Email already registered. Please sign in.', 'error')
+          return
+        }
+        throw error
+      }
+
+      toast('Please check your email to verify your account.', 'info')
+
+      const defaultCurrency = getDefaultCurrency(country).code
+      const slug = company.toLowerCase().replace(/[^a-z0-9]+/g, '-')
+
+      const { data: newCompany } = await supabase
+        .from('companies')
+        .insert({
+          name: company,
+          slug,
+          country,
+          currency: defaultCurrency,
+          subscription_tier: 'seed',
+          owner_id: data.user.id
+        })
+        .select()
+        .single()
+
+      if (newCompany) {
+        await supabase.from('profiles').insert({
+          id: data.user.id,
+          email: founderEmail,
+          role: 'founder',
+          company_id: newCompany.id,
+          onboarding_complete: false
+        })
+
+        await supabase.from('subscriptions').insert({
+          company_id: newCompany.id,
+          plan: 'seed',
+          status: 'trial',
+          trial_ends_at: new Date(Date.now() + 14 * 86400000).toISOString().split('T')[0]
+        })
+      }
+
+      toast('Account created! Please verify your email.', 'success')
+      onOnboarded?.({
+        company,
+        founderEmail,
+        country,
+        currency: defaultCurrency,
+        role: 'founder',
+        companyId: newCompany?.id,
+        onboardingComplete: false
+      })
+
+    } catch (err) {
+      setAuthError(err.message || 'Failed to create account. Please try again.')
+      toast('Sign-up failed: ' + (err.message || 'Unknown error'), 'error')
+    } finally {
+      setSubmitting(false)
+    }
   }
-}
 
   const handleForgotPassword = async (e) => {
     e.preventDefault()
@@ -282,7 +335,7 @@ const createAccount = async (e) => {
     setForgotLoading(true)
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(forgotEmail.trim(), {
-        redirectTo: window.location.origin,
+        redirectTo: `${window.location.origin}/auth/recovery`, // ✅ FIXED
       })
       if (error) throw error
       setForgotSent(true)

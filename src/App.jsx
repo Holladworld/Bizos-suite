@@ -1,6 +1,8 @@
 // ✅ All imports - useState/useEffect only ONCE at the top
 import { useState, useEffect } from 'react'
 import Login from './screens/Login'
+import PasswordRecovery from './screens/PasswordRecovery'
+import Demo from './screens/Demo'
 import { useSessionTimeout } from './hooks/useSessionTimeout'
 import DashboardShell from './screens/DashboardShell'
 import OnboardingWizard from './components/OnboardingWizard'
@@ -33,10 +35,7 @@ import './styles/globals.css'
 
 // ✅ Helper to determine if we should show DevPreviewBar
 const shouldShowDevBar = () => {
-  // 1. In production, NEVER show
   if (import.meta.env.PROD) return false
-  
-  // 2. In development/staging, show
   return import.meta.env.DEV || import.meta.env.VITE_DEPLOY_ENV === 'staging'
 }
 
@@ -111,12 +110,25 @@ function AppInner() {
     }
   })
 
+  // ✅ Handle URL paths - only for special cases
   useEffect(() => {
     const path = window.location.pathname
 
+    // ✅ Handle password recovery route
+    if (path === '/auth/recovery') {
+      setDemoMode(false)
+      setPublicPage(null)
+      setDevView('password-recovery')
+      setView('password-recovery')
+      return
+    }
+
+    // ✅ Handle demo route - set publicPage to 'demo'
     if (path === '/demo') {
-      setDemoMode(true)
-      setView('admin')
+      setDemoMode(false)
+      setPublicPage('demo')
+      setDevView(null)
+      setView('demo')
       return
     }
 
@@ -133,6 +145,8 @@ function AppInner() {
 
   useEffect(() => {
     if (investorToken || demoMode) return
+    if (window.location.pathname === '/auth/recovery') return
+    if (window.location.pathname === '/demo') return
     if (!user) { setView('login'); setPublicPage('landing'); return }
 
     if (onboardingComplete) {
@@ -218,19 +232,59 @@ function AppInner() {
 
   const authUser = { name: profile?.full_name, email: user?.email }
 
+  // ✅ Handle navigation - NO URL changes for public pages
   const handleSwitchView = (target) => {
-    if (target === 'agent-registration') { 
-      setDevView('agent-registration'); 
+    // ✅ Special routes
+    if (target === 'agent-registration') {
+      setDevView('agent-registration');
+      setPublicPage(null);
+      return
+    }
+    // ✅ Public pages - just set publicPage state, NO URL change
+    if (target === 'landing') { 
+      setPublicPage('landing'); 
+      setDevView(null); 
+      return 
+    }
+    if (target === 'about') { 
+      setPublicPage('about'); 
+      setDevView(null); 
+      return 
+    }
+    if (target === 'contact') { 
+      setPublicPage('contact'); 
+      setDevView(null); 
+      return 
+    }
+    if (target === 'pricing') { 
+      setPublicPage('pricing'); 
+      setDevView(null); 
+      return 
+    }
+    if (target === 'demo') { 
+      setPublicPage('demo'); 
+      setDevView(null); 
+      setDemoMode(false);
+      return 
+    }
+    if (target === 'login') { 
+      signOut(); 
+      setDevView(null); 
       setPublicPage(null); 
       return 
     }
-    if (target === 'landing') { setPublicPage('landing'); setDevView(null); return }
-    if (target === 'login') { signOut(); setDevView(null); setPublicPage(null); return }
-    if (target === 'demo') { setDemoMode(true); setDevView('admin'); setPublicPage(null); return }
+    // ✅ Dashboard views
     if (target === 'agent-projects' || target === 'agent-chat' || target === 'agent-profile' || target === 'agent-upload') {
-      setDevView(target); setPublicPage(null); return
+      setDevView(target); 
+      setPublicPage(null); 
+      return
     }
-    if (target === 'messages') { setDevView('messages'); setPublicPage(null); return }
+    if (target === 'messages') { 
+      setDevView('messages'); 
+      setPublicPage(null); 
+      return 
+    }
+    // ✅ Default: switch to dashboard view
     setDemoMode(false)
     setDevView(target)
     setPublicPage(null)
@@ -250,26 +304,38 @@ function AppInner() {
       <div className="min-h-full flex flex-col">
         {/* ✅ Only show DevPreviewBar in development or staging - NEVER in production */}
         {shouldShowDevBar() && (
-          <DevPreviewBar 
-            currentView={publicPage || (effectiveView === 'login' ? 'login' : devView || view)} 
-            onSwitchView={handleSwitchView} 
+          <DevPreviewBar
+            currentView={publicPage || (effectiveView === 'login' ? 'login' : devView || view)}
+            onSwitchView={handleSwitchView}
           />
         )}
-        
+
         {publicPage ? (
           <>
-            {publicPage === 'landing' && <Landing onNavigate={setPublicPage} onGetStarted={() => { setPublicPage(null); setDevView('login') }} />}
-            {publicPage === 'about' && <About onNavigate={setPublicPage} onGetStarted={() => { setPublicPage(null); setDevView('login') }} />}
-            {publicPage === 'contact' && <Contact onNavigate={setPublicPage} onGetStarted={() => { setPublicPage(null); setDevView('login') }} />}
-            {publicPage === 'pricing' && <Pricing onNavigate={setPublicPage} onGetStarted={() => { setPublicPage(null); setDevView('login') }} />}
+            {publicPage === 'landing' && <Landing onNavigate={handleSwitchView} onGetStarted={() => { setPublicPage(null); setDevView('login') }} />}
+            {publicPage === 'about' && <About onNavigate={handleSwitchView} onGetStarted={() => { setPublicPage(null); setDevView('login') }} />}
+            {publicPage === 'contact' && <Contact onNavigate={handleSwitchView} onGetStarted={() => { setPublicPage(null); setDevView('login') }} />}
+            {publicPage === 'pricing' && <Pricing onNavigate={handleSwitchView} onGetStarted={() => { setPublicPage(null); setDevView('login') }} />}
+            {/* ✅ NEW: Demo page */}
+            {publicPage === 'demo' && <Demo onNavigate={handleSwitchView} onGetStarted={() => { setPublicPage(null); setDevView('login') }} />}
           </>
         ) : (
           <LedgerProvider demoMode={demoMode}>
             {effectiveView === 'login' && <Login onOnboarded={handleOnboarded} />}
-            
+
+            {/* ✅ Password Recovery Route */}
+            {effectiveView === 'password-recovery' && (
+              <PasswordRecovery 
+                onBackToSignIn={() => { 
+                  setDevView('login'); 
+                  setView('login'); 
+                }} 
+              />
+            )}
+
             {effectiveView === 'agent-registration' && (
               <div className="flex-1 overflow-y-auto bg-neutral-50">
-                <AgentRegistration 
+                <AgentRegistration
                   onComplete={() => handleSwitchView('agent-projects')}
                   onCancel={() => handleSwitchView('landing')}
                 />
@@ -299,7 +365,7 @@ function AppInner() {
                 initialTab={profileNav}
               />
             )}
-            
+
             {effectiveView === 'staff' && (
               <DashboardShell
                 nav={STAFF_NAV}
@@ -312,7 +378,7 @@ function AppInner() {
                 onProfileClick={handleProfileClick}
               />
             )}
-            
+
             {effectiveView === 'platform' && (
               <DashboardShell
                 nav={PLATFORM_NAV}
@@ -327,23 +393,23 @@ function AppInner() {
                 onProfileClick={handleProfileClick}
               />
             )}
-            
+
             {effectiveView === 'discover' && (
               <Discover onAccessRequest={handleAgentRequest} />
             )}
-            
+
             {(effectiveView === 'agent-projects' || effectiveView === 'agent-chat' || effectiveView === 'agent-profile' || effectiveView === 'agent-upload') && (
               <div className="flex-1 overflow-y-auto bg-neutral-50">
                 <AgentDashboard activeTab={effectiveView} onNavigate={handleSwitchView} />
               </div>
             )}
-            
+
             {effectiveView === 'messages' && (
               <div className="flex-1 overflow-y-auto bg-neutral-50">
                 <ChatScreen onNavigate={handleSwitchView} />
               </div>
             )}
-            
+
             {publicSlug && (
               <PublicCompanyProfile slug={publicSlug} />
             )}

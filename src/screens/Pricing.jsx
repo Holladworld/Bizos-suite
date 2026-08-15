@@ -7,6 +7,8 @@ import { PLANS } from '../data/pricing'
 const ICONS = { Zap, Star, Building2 }
 
 function getPlanRank(planId) {
+  // ✅ Safety check - if PLANS is undefined, return -1
+  if (!PLANS || !Array.isArray(PLANS)) return -1
   return PLANS.findIndex((p) => p.id === planId)
 }
 
@@ -54,6 +56,9 @@ export default function Pricing({ onNavigate, onGetStarted }) {
   const [openFaq, setOpenFaq] = useState(null)
   const [currentPlan, setCurrentPlan] = useState(null)
 
+  // ✅ Safety check - if PLANS is undefined or empty, use empty array
+  const plans = PLANS && Array.isArray(PLANS) ? PLANS : []
+
   useEffect(() => {
     if (!company?.id) return
     let mounted = true
@@ -98,6 +103,18 @@ export default function Pricing({ onNavigate, onGetStarted }) {
     }
   }
 
+  // ✅ If no plans, show loading or error
+  if (plans.length === 0) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <Loader2 size={32} className="animate-spin text-brand mx-auto" />
+          <p className="mt-4 text-muted">Loading pricing plans...</p>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="min-h-screen bg-white">
       <nav className="fixed top-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-md shadow-sm">
@@ -113,7 +130,7 @@ export default function Pricing({ onNavigate, onGetStarted }) {
             <button onClick={() => onNavigate('about')} className="text-sm font-medium text-neutral-700 hover:text-brand">About</button>
             <button onClick={() => onNavigate('contact')} className="text-sm font-medium text-neutral-700 hover:text-brand">Contact</button>
             <button onClick={onGetStarted} className="text-sm font-semibold text-brand">Sign In</button>
-            <button onClick={onGetStarted} className="btn-primary text-sm">Get Started</button>
+            <button onClick={() => onNavigate('pricing')} className="btn-primary text-sm">Get Started</button>
           </div>
         </div>
       </nav>
@@ -142,60 +159,66 @@ export default function Pricing({ onNavigate, onGetStarted }) {
 
       <section className="pb-24 px-6">
         <div className="max-w-7xl mx-auto grid md:grid-cols-3 gap-8">
-          {PLANS.map((plan, i) => (
-            <FadeIn key={plan.id} delay={i * 0.1}>
-              <div className={`relative p-8 rounded-2xl border-2 transition-all ${plan.highlighted ? 'border-brand shadow-xl scale-105' : 'border-neutral-200 hover:border-neutral-300'}`}>
-                {plan.highlighted && (
-                  <span className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-1 bg-brand text-white text-xs font-bold rounded-full">MOST POPULAR</span>
-                )}
-                <div className="flex items-center gap-3 mb-4">
-                  <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${plan.highlighted ? 'bg-brand' : 'bg-ink'}`}>
-                    {(() => { const Icon = ICONS[plan.icon]; return <Icon size={20} className="text-white" /> })()}
+          {plans.map((plan, i) => {
+            // ✅ Safety check for icon
+            const Icon = ICONS[plan.icon] || Star
+            const isCurrent = user && currentPlan === plan.id
+            return (
+              <FadeIn key={plan.id} delay={i * 0.1}>
+                <div className={`relative p-8 rounded-2xl border-2 transition-all ${plan.highlighted ? 'border-brand shadow-xl scale-105' : 'border-neutral-200 hover:border-neutral-300'}`}>
+                  {plan.highlighted && (
+                    <span className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-1 bg-brand text-white text-xs font-bold rounded-full">MOST POPULAR</span>
+                  )}
+                  <div className="flex items-center gap-3 mb-4">
+                    <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${plan.highlighted ? 'bg-brand' : 'bg-ink'}`}>
+                      <Icon size={20} className="text-white" />
+                    </div>
+                    <h3 className="text-xl font-bold text-ink">{plan.name}</h3>
                   </div>
-                  <h3 className="text-xl font-bold text-ink">{plan.name}</h3>
+                  <p className="text-sm text-neutral-500 mb-6">{plan.tagline}</p>
+                  <div className="mb-6">
+                    <span className="text-4xl font-bold text-ink">₦{plan.price.toLocaleString()}</span>
+                    <span className="text-neutral-400">/{plan.period}</span>
+                  </div>
+                  <button
+                    onClick={() => handleSubscribe(plan.id)}
+                    disabled={user && isCurrent}
+                    className={`w-full py-3 rounded-lg font-semibold text-sm transition-all ${
+                      user && isCurrent
+                        ? 'bg-neutral-100 text-neutral-400 cursor-not-allowed border border-neutral-200'
+                        : plan.highlighted
+                          ? 'btn-primary'
+                          : 'btn-secondary'
+                    }`}
+                  >
+                    {!user
+                      ? 'Start Free Trial'
+                      : isCurrent
+                        ? 'Current Plan'
+                        : getPlanRank(plan.id) < getPlanRank(currentPlan)
+                          ? 'Downgrade'
+                          : 'Upgrade'}
+                  </button>
+                  <div className="mt-8 space-y-3">
+                    {/* ✅ Safety check for features */}
+                    {plan.features && plan.features.map((feature) => (
+                      <div key={feature} className="flex items-start gap-2">
+                        <Check size={16} className="text-emerald-600 shrink-0 mt-0.5" />
+                        <span className="text-sm text-neutral-700">{feature}</span>
+                      </div>
+                    ))}
+                    {/* ✅ Safety check for notIncluded */}
+                    {plan.notIncluded && plan.notIncluded.map((feature) => (
+                      <div key={feature} className="flex items-start gap-2 opacity-50">
+                        <X size={16} className="text-neutral-400 shrink-0 mt-0.5" />
+                        <span className="text-sm text-neutral-400 line-through">{feature}</span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
-                <p className="text-sm text-neutral-500 mb-6">{plan.tagline}</p>
-                <div className="mb-6">
-                  <span className="text-4xl font-bold text-ink">₦{plan.price.toLocaleString()}</span>
-                  <span className="text-neutral-400">/{plan.period}</span>
-                </div>
-                <button
-                  onClick={() => handleSubscribe(plan.id)}
-                  disabled={user && currentPlan === plan.id}
-                  className={`w-full py-3 rounded-lg font-semibold text-sm transition-all ${
-                    user && currentPlan === plan.id
-                      ? 'bg-neutral-100 text-neutral-400 cursor-not-allowed border border-neutral-200'
-                      : plan.highlighted
-                        ? 'btn-primary'
-                        : 'btn-secondary'
-                  }`
-                  }
-                >
-                  {!user
-                    ? 'Start Free Trial'
-                    : currentPlan === plan.id
-                      ? 'Current Plan'
-                      : getPlanRank(plan.id) < getPlanRank(currentPlan)
-                        ? 'Downgrade'
-                        : 'Upgrade'}
-                </button>
-                <div className="mt-8 space-y-3">
-                  {plan.features.map((feature) => (
-                    <div key={feature} className="flex items-start gap-2">
-                      <Check size={16} className="text-emerald-600 shrink-0 mt-0.5" />
-                      <span className="text-sm text-neutral-700">{feature}</span>
-                    </div>
-                  ))}
-                  {plan.notIncluded.map((feature) => (
-                    <div key={feature} className="flex items-start gap-2 opacity-50">
-                      <X size={16} className="text-neutral-400 shrink-0 mt-0.5" />
-                      <span className="text-sm text-neutral-400 line-through">{feature}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </FadeIn>
-          ))}
+              </FadeIn>
+            )
+          })}
         </div>
       </section>
 

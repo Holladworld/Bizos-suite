@@ -7,6 +7,8 @@ import { subscriptionsApi, tokensApi, invoicesApi, paymentsApi } from '../lib/ap
 import { PLANS, getPlan } from '../data/pricing'
 
 function getPlanRank(planId) {
+  // ✅ Safety check - if PLANS is undefined, return -1
+  if (!PLANS || !Array.isArray(PLANS)) return -1
   return PLANS.findIndex((p) => p.id === planId)
 }
 
@@ -27,6 +29,9 @@ export default function Billing({ currentPlan = 'seed', onNavigateBilling, compa
   const [subStatus, setSubStatus] = useState('Inactive')
   const [upgrading, setUpgrading] = useState(false)
   const { toast } = useToast()
+
+  // ✅ Safety check for PLANS
+  const plans = PLANS && Array.isArray(PLANS) ? PLANS : []
 
   useEffect(() => {
     if (!companyId) return
@@ -55,7 +60,8 @@ export default function Billing({ currentPlan = 'seed', onNavigateBilling, compa
     return () => { mounted = false }
   }, [companyId])
 
-  const activePlan = getPlan(plan)
+  // ✅ Safety check for getPlan
+  const activePlan = plans.length > 0 ? getPlan(plan) : { name: 'Seed', price: 15000 }
 
   const handleUpgrade = async (newPlan) => {
     if (newPlan === plan) return
@@ -81,11 +87,6 @@ export default function Billing({ currentPlan = 'seed', onNavigateBilling, compa
   return (
     <div className="p-8 lg:p-10 space-y-8 animate-fade-in">
       <div>
-        {/* {onNavigate && (
-          <button onClick={() => onNavigate('dashboard')} className="btn-ghost text-xs flex items-center gap-1.5 mb-4">
-            <ArrowLeft size={14} /> Back to Dashboard
-          </button>
-        )} */}
         <h1 className="text-2xl font-bold text-ink">Billing &amp; Subscription</h1>
         <p className="text-sm text-muted mt-1">Manage your workspace plan, agent tokens, and billing history.</p>
       </div>
@@ -158,7 +159,7 @@ export default function Billing({ currentPlan = 'seed', onNavigateBilling, compa
       <div>
         <h3 className="text-sm font-semibold uppercase tracking-[0.14em] text-neutral-500 mb-4">Subscription Tiers</h3>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          {PLANS.map((p) => {
+          {plans.map((p) => {
             const isCurrent = p.id === plan
             return (
               <div
@@ -171,7 +172,8 @@ export default function Billing({ currentPlan = 'seed', onNavigateBilling, compa
                 </div>
                 <p className="text-2xl font-bold text-ink font-mono mb-1">{formatCurrency(p.price, 'NGN')}<span className="text-xs font-normal text-muted">/mo</span></p>
                 <div className="space-y-2 my-4 flex-1">
-                  {p.features.map((f) => (
+                  {/* ✅ Safety check for features */}
+                  {p.features && p.features.map((f) => (
                     <div key={f} className="flex items-start gap-2">
                       <Check size={14} className="text-emerald-600 shrink-0 mt-0.5" />
                       <span className="text-xs text-neutral-600">{f}</span>

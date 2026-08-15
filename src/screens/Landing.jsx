@@ -1,9 +1,9 @@
 import { useState, useEffect, useRef } from 'react'
-import { 
-  Shield, FileCheck, Users, TrendingUp, ArrowRight, Check, Star, 
-  Lock, Zap, Globe, ChevronDown, Phone, MessageCircle, Instagram, 
-  Music, Sparkles, Crown, Award, Rocket, BarChart3, 
-  Building2, Wallet, Scale, Briefcase, PlayCircle, 
+import {
+  Shield, FileCheck, Users, TrendingUp, ArrowRight, Check, Star,
+  Lock, Zap, Globe, ChevronDown, Phone, MessageCircle, Instagram,
+  Music, Sparkles, Crown, Award, Rocket, BarChart3,
+  Building2, Wallet, Scale, Briefcase, PlayCircle,
   ChevronRight, ExternalLink, Coffee, Sun, Moon
 } from 'lucide-react'
 
@@ -24,7 +24,7 @@ const HeroIllustration = () => (
           </div>
         </div>
       </div>
-      
+
       <div className="space-y-3">
         {[
           { label: 'Corporate Documents', value: 18, total: 24, color: 'bg-brand' },
@@ -37,7 +37,7 @@ const HeroIllustration = () => (
               <span className="text-ink font-medium">{item.value}/{item.total}</span>
             </div>
             <div className="w-full h-1.5 bg-neutral-100 rounded-full overflow-hidden">
-              <div 
+              <div
                 className={`h-full ${item.color} rounded-full transition-all duration-1000`}
                 style={{ width: `${(item.value / item.total) * 100}%` }}
               />
@@ -45,7 +45,7 @@ const HeroIllustration = () => (
           </div>
         ))}
       </div>
-      
+
       <div className="mt-6 pt-6 border-t border-neutral-100 flex items-center justify-between">
         <div className="flex items-center gap-2">
           <div className="w-8 h-8 bg-emerald-100 rounded-full flex items-center justify-center">
@@ -58,7 +58,7 @@ const HeroIllustration = () => (
         </button>
       </div>
     </div>
-    
+
     {/* Floating badges */}
     <div className="absolute -top-4 -right-4 bg-white rounded-xl shadow-xl p-3 animate-float">
       <div className="flex items-center gap-2">
@@ -103,7 +103,7 @@ const DashboardPreview = () => (
           <div className="w-6 h-6 bg-neutral-700 rounded-full" />
         </div>
       </div>
-      
+
       {/* Mock content */}
       <div className="p-6 space-y-4">
         <div className="flex items-center justify-between">
@@ -118,7 +118,7 @@ const DashboardPreview = () => (
             <span className="text-xs font-semibold text-emerald-700">92%</span>
           </div>
         </div>
-        
+
         <div className="grid grid-cols-3 gap-3">
           {[
             { label: 'Income', value: '₦45.2M', change: '+12%', color: 'text-emerald-600' },
@@ -132,7 +132,7 @@ const DashboardPreview = () => (
             </div>
           ))}
         </div>
-        
+
         <div className="flex items-center gap-2">
           <div className="flex-1 h-2 bg-neutral-100 rounded-full overflow-hidden">
             <div className="h-full bg-brand rounded-full" style={{ width: '78%' }} />
@@ -146,39 +146,39 @@ const DashboardPreview = () => (
 
 // ✅ Premium features with icons
 const FEATURES = [
-  { 
-    icon: Shield, 
-    title: 'Compliance Vault', 
+  {
+    icon: Shield,
+    title: 'Compliance Vault',
     desc: 'Bank-grade encrypted storage for every corporate document. Access controlled, always audit-ready.',
     gradient: 'from-brand to-brand-dark'
   },
-  { 
-    icon: FileCheck, 
-    title: 'Smart Verification', 
+  {
+    icon: FileCheck,
+    title: 'Smart Verification',
     desc: 'AI-powered document validation with real-time governance scoring. Know your readiness instantly.',
     gradient: 'from-emerald-500 to-emerald-600'
   },
-  { 
-    icon: Crown, 
-    title: 'Investor Portal', 
+  {
+    icon: Crown,
+    title: 'Investor Portal',
     desc: 'Secure, time-limited vault access for investors. Full transparency with complete control.',
     gradient: 'from-amber-500 to-amber-600'
   },
-  { 
-    icon: TrendingUp, 
-    title: 'Readiness Scoring', 
+  {
+    icon: TrendingUp,
+    title: 'Readiness Scoring',
     desc: 'Proprietary algorithm that flags gaps before investors find them. Always stay ahead.',
     gradient: 'from-blue-500 to-blue-600'
   },
-  { 
-    icon: Lock, 
-    title: 'Audit Trail', 
+  {
+    icon: Lock,
+    title: 'Audit Trail',
     desc: 'Immutable blockchain-backed audit logs. Every action tracked, every stakeholder accountable.',
     gradient: 'from-purple-500 to-purple-600'
   },
-  { 
-    icon: Globe, 
-    title: 'Global Compliance', 
+  {
+    icon: Globe,
+    title: 'Global Compliance',
     desc: 'Multi-jurisdictional support. Nigeria, US, UK, Kenya, South Africa — all in one platform.',
     gradient: 'from-teal-500 to-teal-600'
   },
@@ -194,23 +194,23 @@ const STATS = [
 
 // ✅ Premium testimonials
 const TESTIMONIALS = [
-  { 
-    name: 'Adaeze Okonkwo', 
-    role: 'CEO, GreenPath Agric', 
+  {
+    name: 'Adaeze Okonkwo',
+    role: 'CEO, GreenPath Agric',
     quote: 'Bizos Suite transformed how we prepare for investor due diligence. Our governance score went from 40% to 92% in three months.',
     rating: 5,
     image: 'AE'
   },
-  { 
-    name: 'Tunde Bakare', 
-    role: 'CFO, Lagos Energy Co.', 
+  {
+    name: 'Tunde Bakare',
+    role: 'CFO, Lagos Energy Co.',
     quote: 'The investor portal alone closed our Series A. Investors could verify everything without chasing us for documents.',
     rating: 5,
     image: 'TB'
   },
-  { 
-    name: 'Fatima Ibrahim', 
-    role: 'Founder, Northern Logistics', 
+  {
+    name: 'Fatima Ibrahim',
+    role: 'Founder, Northern Logistics',
     quote: 'We used to spend weeks gathering compliance documents. Now it takes minutes. The audit trail gives investors confidence.',
     rating: 5,
     image: 'FI'
@@ -219,27 +219,27 @@ const TESTIMONIALS = [
 
 // ✅ Target audiences
 const AUDIENCES = [
-  { 
-    icon: Rocket, 
-    title: 'Startups Raising Capital', 
+  {
+    icon: Rocket,
+    title: 'Startups Raising Capital',
     desc: 'Prepare for due diligence before investors ask. Show a verified governance score that sets you apart.',
     gradient: 'from-brand to-brand-dark'
   },
-  { 
-    icon: Building2, 
-    title: 'SMEs & Growing Companies', 
+  {
+    icon: Building2,
+    title: 'SMEs & Growing Companies',
     desc: 'Stay on top of CAC filings, tax clearance, and sector permits without spreadsheets and scattered folders.',
     gradient: 'from-emerald-500 to-emerald-600'
   },
-  { 
-    icon: Users, 
-    title: 'Investors & Fund Managers', 
+  {
+    icon: Users,
+    title: 'Investors & Fund Managers',
     desc: 'Access verified company vaults with confidence. Every document is authenticated and audit-trail backed.',
     gradient: 'from-amber-500 to-amber-600'
   },
-  { 
-    icon: Briefcase, 
-    title: 'Compliance Agents', 
+  {
+    icon: Briefcase,
+    title: 'Compliance Agents',
     desc: 'Offer document preparation and verification services through our agent network. Earn while you help companies stay compliant.',
     gradient: 'from-blue-500 to-blue-600'
   },
@@ -359,7 +359,7 @@ export default function Landing({ onNavigate, onGetStarted }) {
         <div className="absolute top-20 right-0 w-[600px] h-[600px] bg-brand-soft rounded-full blur-3xl opacity-20" />
         <div className="absolute bottom-0 left-0 w-[400px] h-[400px] bg-emerald-50 rounded-full blur-3xl opacity-30" />
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] bg-brand/5 rounded-full blur-3xl" />
-        
+
         <div className="relative max-w-7xl mx-auto grid lg:grid-cols-2 gap-16 items-center w-full">
           <div>
             <FadeIn>
@@ -375,7 +375,7 @@ export default function Landing({ onNavigate, onGetStarted }) {
             </FadeIn>
             <FadeIn delay={0.2}>
               <p className="mt-6 text-lg text-neutral-600 leading-relaxed max-w-lg">
-                The all-in-one platform for compliance management, document verification, 
+                The all-in-one platform for compliance management, document verification,
                 and investor due diligence preparation. Built for Nigerian and pan-African companies.
               </p>
             </FadeIn>
@@ -384,7 +384,8 @@ export default function Landing({ onNavigate, onGetStarted }) {
                 <button onClick={() => onNavigate('pricing')} className="btn-primary flex items-center gap-2 shadow-lg shadow-brand/25 hover:shadow-brand/40 transition-shadow">
                   Start Free Trial <ArrowRight size={16} />
                 </button>
-                <button onClick={() => onNavigate('about')} className="btn-secondary flex items-center gap-2">
+                {/* ✅ FIXED: Changed from 'about' to 'demo' */}
+                <button onClick={() => onNavigate('demo')} className="btn-secondary flex items-center gap-2">
                   <PlayCircle size={16} /> Watch Demo
                 </button>
               </div>
@@ -599,7 +600,7 @@ export default function Landing({ onNavigate, onGetStarted }) {
               {/* Background effects */}
               <div className="absolute top-0 right-0 w-64 h-64 bg-brand/20 rounded-full blur-3xl" />
               <div className="absolute bottom-0 left-0 w-64 h-64 bg-emerald-500/10 rounded-full blur-3xl" />
-              
+
               <div className="relative text-center">
                 <div className="w-16 h-16 bg-brand/20 rounded-2xl flex items-center justify-center mx-auto mb-6">
                   <Rocket size={28} className="text-brand" />

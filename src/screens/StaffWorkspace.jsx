@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { 
   CheckCircle2, AlertTriangle, Upload, Lock, Pencil, Trash2, Plus, 
   BookOpen, FileText, ClipboardList, ExternalLink, Eye, EyeOff, Users,
-  X, Check
+  X, Check, User, Settings  // ✅ Added User and Settings
 } from 'lucide-react'
 import { useLedger } from '../lib/LedgerContext'
 import { categories, docCategories } from '../data/seed'
@@ -16,6 +16,8 @@ import DocumentUpload from '../components/legal/DocumentUpload'
 import DocumentPermissionManager from '../components/DocumentPermissionManager'
 import TeamActivityFeed from '../components/TeamActivityFeed'
 import { Badge, Button, Card, Spinner } from '../components/ui'
+import StaffProfile from '../components/StaffProfile'
+import StaffPreferences from '../components/StaffPreferences'
 
 const TIME_WINDOW_MS = 30 * 60 * 1000
 
@@ -61,7 +63,7 @@ export default function StaffWorkspace({ activeTab, currency = 'NGN', dateFormat
       {tab === 'docs' && <DocsTab companyId={company?.id} userId={user?.id} />}
       {tab === 'tasks' && <TasksTab isAdmin={false} />}
       {tab === 'activity' && <ActivityTab companyId={company?.id} />}
-    </div>
+      </div>
   )
 }
 
@@ -204,7 +206,6 @@ function fmtCountdown(ms) {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
 }
 
-// ✅ Fixed: Using inline SVG instead of separate Clock component
 function CountdownClock() {
   return (
     <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
