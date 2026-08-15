@@ -1,0 +1,245 @@
+/* stylelint-disable at-rule-no-unknown */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  
+  /* Apply to ALL elements */
+  * {
+    @apply font-medium; /* Make everything medium by default */
+  }
+  
+  body {
+    @apply bg-neutral-50 text-neutral-950 font-sans antialiased;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    font-weight: 650;
+  }
+  
+  /* Override for specific elements that should be lighter */
+  .text-muted, 
+  .text-neutral-400,
+  .text-neutral-500,
+  .text-xs.text-neutral-400,
+  .text-xs.text-neutral-500,
+  .text-sm.text-neutral-400,
+  .text-sm.text-neutral-500 {
+    @apply font-normal;
+  }
+  
+  h1, h2, h3, h4, h5, h6 {
+    @apply tracking-tight font-bold text-neutral-950;
+  }
+  
+  h1 { @apply text-2xl font-extrabold; }
+  h2 { @apply text-xl font-bold; }
+  h3 { @apply text-lg font-bold; }
+  
+  /* Make all text elements bolder */
+  p, span, div, li, a, button, label, input, textarea, select {
+    @apply font-medium;
+  }
+  
+  /* Override for fine print */
+  .text-xs,
+  .text-\[10px\],
+  .text-\[11px\] {
+    @apply font-normal;
+  }
+  
+  /* Override for muted text */
+  .text-muted {
+    @apply font-medium;
+  }
+  
+  /* Make links bold */
+  a:not(.btn-primary):not(.btn-secondary):not(.btn-ghost) {
+    @apply font-semibold;
+  }
+  
+  /* Make buttons bold */
+  button:not(.btn-primary):not(.btn-secondary):not(.btn-ghost) {
+    @apply font-medium;
+  }
+}
+
+@layer components {
+  .input-flat {
+    @apply w-full bg-transparent border-0 border-b border-neutral-200 px-0 py-3 text-sm text-ink
+      transition-colors duration-200
+      focus:border-brand focus:outline-none focus:ring-0 placeholder:text-neutral-400;
+  }
+  .input-box {
+    @apply w-full bg-white border border-neutral-200 px-4 py-3 text-sm text-ink
+      transition-colors duration-200
+      focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/10 placeholder:text-neutral-400;
+  }
+  .label-above {
+    @apply block text-[11px] font-bold uppercase tracking-[0.14em] text-neutral-500 mb-2;
+  }
+  .btn-primary {
+    @apply bg-brand text-white text-sm font-bold px-6 py-3
+      transition-all duration-200
+      hover:bg-brand-dark active:bg-brand-dark
+      focus:outline-none focus:ring-2 focus:ring-brand focus:ring-offset-2 disabled:opacity-40 disabled:cursor-not-allowed;
+  }
+  .btn-secondary {
+    @apply bg-white text-ink text-sm font-bold px-6 py-3 border border-neutral-200
+      transition-all duration-200 hover:border-brand hover:text-brand
+      focus:outline-none focus:ring-2 focus:ring-brand focus:ring-offset-2;
+  }
+  .btn-ghost {
+    @apply bg-transparent text-brand text-sm font-bold px-4 py-2
+      transition-colors duration-200 hover:bg-brand-soft
+      focus:outline-none focus:ring-2 focus:ring-brand focus:ring-offset-2;
+  }
+  .link-secondary {
+    @apply text-brand text-sm font-bold hover:text-brand-dark transition-colors hover:underline underline-offset-4;
+  }
+  .surface {
+    @apply bg-surface border border-neutral-200;
+  }
+  .tab-btn {
+    @apply flex-1 py-3 text-sm font-bold tracking-wide transition-all duration-200
+      focus:outline-none focus:ring-2 focus:ring-brand;
+  }
+  .tab-btn-active {
+    @apply text-brand;
+  }
+  .tab-btn-inactive {
+    @apply text-neutral-400 hover:text-neutral-600;
+  }
+  .drawer-enter {
+    @apply translate-x-0 transition-transform duration-300 ease-out;
+  }
+  .drawer-exit {
+    @apply -translate-x-full transition-transform duration-300 ease-out;
+  }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.animate-fade-in {
+  animation: fade-in 0.25s ease-out;
+}
+
+@keyframes slide-in {
+  from { opacity: 0; transform: translateX(20px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+.animate-slide-in {
+  animation: slide-in 0.3s ease-out;
+}
+
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+.animate-float {
+  animation: float 3s ease-in-out infinite;
+}
+
+/* ---- Mobile responsiveness ---- */
+@media (max-width: 767px) {
+  .surface {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .grid-cols-12 {
+    min-width: 600px;
+  }
+  .p-8 {
+    padding: 1rem;
+  }
+  .lg\:p-10 {
+    padding: 1rem;
+  }
+  h1 {
+    font-size: 1.25rem;
+  }
+  h2 {
+    font-size: 1.125rem;
+  }
+  .flex.items-center.justify-between {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .grid.lg\:grid-cols-2,
+  .grid.lg\:grid-cols-3,
+  .grid.lg\:grid-cols-4 {
+    grid-template-columns: 1fr;
+  }
+  .lg\:col-span-2,
+  .lg\:col-span-3 {
+    grid-column: span 1;
+  }
+  body {
+    overflow-x: hidden;
+  }
+  .btn-primary,
+  .btn-secondary,
+  .btn-ghost {
+    white-space: nowrap;
+  }
+  .grid.sm\:grid-cols-3,
+  .grid.sm\:grid-cols-4 {
+    grid-template-columns: 1fr;
+  }
+  .input-flat,
+  .input-box {
+    width: 100%;
+  }
+  .space-y-8 {
+    margin-top: 0;
+    margin-bottom: 0;
+  }
+  .space-y-8 > * + * {
+    margin-top: 1rem;
+  }
+  .space-y-6 > * + * {
+    margin-top: 0.75rem;
+  }
+}
+
+/* stylelint-enable at-rule-no-unknown */
+/* ============================================================
+   Z-INDEX OVERRIDES - Ensure proper stacking
+   ============================================================ */
+
+/* Ledger Overlay - should be on top of everything */
+.ledger-overlay {
+  z-index: 100 !important;
+}
+
+.ledger-correction-modal {
+  z-index: 110 !important;
+}
+
+/* Sidebar should be below overlays */
+.sidebar-container {
+  z-index: 30;
+}
+
+/* Header should be below overlays but above content */
+.header-container {
+  z-index: 40;
+}
+
+/* Ensure overlays are above header/sidebar */
+.fixed.inset-0.z-50 {
+  z-index: 100 !important;
+}
+
+/* Correction modal inside ledger */
+.z-\[60\] {
+  z-index: 110 !important;
+}

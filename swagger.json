@@ -1,0 +1,1006 @@
+
+---
+
+## 📄 swagger.json
+
+```json
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "Bizos Suite API",
+    "description": "Enterprise Governance & Compliance Platform API",
+    "version": "1.0.0",
+    "contact": {
+      "name": "Bizos Suite Support",
+      "email": "bizoshigroups@gmail.com",
+      "url": "https://bizos.vobels.com.ng"
+    },
+    "license": {
+      "name": "MIT",
+      "url": "https://opensource.org/licenses/MIT"
+    }
+  },
+  "servers": [
+    {
+      "url": "https://bizos.vobels.com.ng",
+      "description": "Production Server"
+    },
+    {
+      "url": "http://localhost:5173",
+      "description": "Development Server"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Supabase JWT token"
+      }
+    },
+    "schemas": {
+      "Company": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "123e4567-e89b-12d3-a456-426614174000"
+          },
+          "name": {
+            "type": "string",
+            "example": "Acme Innovations Ltd"
+          },
+          "slug": {
+            "type": "string",
+            "example": "acme-innovations"
+          },
+          "country": {
+            "type": "string",
+            "enum": ["Nigeria", "United States", "United Kingdom", "Kenya", "South Africa"],
+            "example": "Nigeria"
+          },
+          "currency": {
+            "type": "string",
+            "enum": ["NGN", "USD", "GBP", "KES", "ZAR"],
+            "example": "NGN"
+          },
+          "industry": {
+            "type": "string",
+            "example": "Technology"
+          },
+          "subscription_tier": {
+            "type": "string",
+            "enum": ["seed", "growth", "enterprise", "starter", "professional"],
+            "example": "seed"
+          },
+          "governance_score": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "example": 85
+          },
+          "public_visibility": {
+            "type": "boolean",
+            "example": false
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Document": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "company_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "label": {
+            "type": "string",
+            "example": "CAC Certificate"
+          },
+          "category": {
+            "type": "integer",
+            "enum": [1, 2, 3, 4, 5],
+            "description": "1: Corporate, 2: Financial, 3: Team, 4: Risk, 5: Legal"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["missing", "uploaded", "pending", "draft", "awaiting", "verified", "rejected", "archived"],
+            "example": "uploaded"
+          },
+          "file_url": {
+            "type": "string",
+            "example": "company_123/1/cac-certificate.pdf"
+          },
+          "file_name": {
+            "type": "string",
+            "example": "cac-certificate.pdf"
+          },
+          "critical": {
+            "type": "boolean",
+            "example": true
+          },
+          "uploaded_by": {
+            "type": "string",
+            "example": "Founder"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "InvestorToken": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "token": {
+            "type": "string",
+            "example": "INV-TOK-0091"
+          },
+          "company_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "investor_email": {
+            "type": "string",
+            "format": "email",
+            "example": "investor@vc.com"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["active", "revoked", "expired"],
+            "example": "active"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "AgentRequest": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "company_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "document_name": {
+            "type": "string",
+            "example": "CAC Certificate"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["Open", "Assigned", "Drafting", "Draft Ready", "Client Review", "Finalized"],
+            "example": "Assigned"
+          },
+          "agent_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "assigned_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "draft_uploaded_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Subscription": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "company_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "plan": {
+            "type": "string",
+            "enum": ["seed", "growth", "enterprise", "starter", "professional"],
+            "example": "growth"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["active", "trial", "canceled", "pending"],
+            "example": "active"
+          },
+          "renewal_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "trial_ends_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Payment": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "company_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reference": {
+            "type": "string",
+            "example": "bizos-growth-1734567890-abc123"
+          },
+          "amount": {
+            "type": "number",
+            "example": 45000
+          },
+          "currency": {
+            "type": "string",
+            "enum": ["NGN", "USD"],
+            "example": "NGN"
+          },
+          "plan": {
+            "type": "string",
+            "enum": ["seed", "growth", "enterprise", "starter", "professional"]
+          },
+          "status": {
+            "type": "string",
+            "enum": ["pending", "success", "failed"],
+            "example": "success"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string",
+            "example": "Invalid request parameters"
+          },
+          "status": {
+            "type": "integer",
+            "example": 400
+          }
+        }
+      }
+    }
+  },
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "paths": {
+    "/api/companies": {
+      "get": {
+        "summary": "List all companies",
+        "description": "Returns a list of companies (admin only for all, founder sees their own)",
+        "responses": {
+          "200": {
+            "description": "List of companies",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Company"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Create a company",
+        "description": "Creates a new company (founder only)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["name", "country"],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "example": "Acme Innovations Ltd"
+                  },
+                  "country": {
+                    "type": "string",
+                    "example": "Nigeria"
+                  },
+                  "industry": {
+                    "type": "string",
+                    "example": "Technology"
+                  },
+                  "corporate_address": {
+                    "type": "string",
+                    "example": "123 Victoria Island, Lagos"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Company created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Company"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/companies/{id}": {
+      "get": {
+        "summary": "Get company details",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Company details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Company"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Company not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Update company",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "country": {
+                    "type": "string"
+                  },
+                  "industry": {
+                    "type": "string"
+                  },
+                  "corporate_address": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Company updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Company"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/documents": {
+      "get": {
+        "summary": "List documents",
+        "description": "Returns all documents for the authenticated user's company",
+        "parameters": [
+          {
+            "name": "category",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "enum": [1, 2, 3, 4, 5]
+            },
+            "description": "Filter by category"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["missing", "uploaded", "pending", "draft", "awaiting", "verified", "rejected", "archived"]
+            },
+            "description": "Filter by status"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of documents",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Document"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Upload document",
+        "description": "Uploads a new document to the company vault",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["file", "label", "category"],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "Document file (PDF, DOCX, XLSX, JPG, PNG)"
+                  },
+                  "label": {
+                    "type": "string",
+                    "example": "CAC Certificate"
+                  },
+                  "category": {
+                    "type": "integer",
+                    "enum": [1, 2, 3, 4, 5],
+                    "example": 1
+                  },
+                  "uploaded_by": {
+                    "type": "string",
+                    "example": "Founder"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Document uploaded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Document"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "File too large (max 10MB)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/documents/{id}": {
+      "get": {
+        "summary": "Get document",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Document details with signed URL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Document"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "signed_url": {
+                          "type": "string",
+                          "description": "Temporary signed URL (expires in 60 seconds)"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Update document",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": ["uploaded", "pending", "draft", "awaiting", "verified", "rejected", "archived"]
+                  },
+                  "reject_reason": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Document updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Document"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete document",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Document deleted"
+          }
+        }
+      }
+    },
+    "/api/vault/tokens": {
+      "get": {
+        "summary": "List investor tokens",
+        "responses": {
+          "200": {
+            "description": "List of investor tokens",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InvestorToken"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Generate investor token",
+        "description": "Creates a time-limited access token for an investor",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["investor_email"],
+                "properties": {
+                  "investor_email": {
+                    "type": "string",
+                    "format": "email",
+                    "example": "investor@vc.com"
+                  },
+                  "investor_name": {
+                    "type": "string",
+                    "example": "David Okonkwo"
+                  },
+                  "expires_in_days": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 90,
+                    "default": 30,
+                    "example": 30
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Token created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvestorToken"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/vault/tokens/{id}": {
+      "delete": {
+        "summary": "Revoke investor token",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Token revoked"
+          }
+        }
+      }
+    },
+    "/api/subscriptions": {
+      "get": {
+        "summary": "Get subscription",
+        "responses": {
+          "200": {
+            "description": "Subscription details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Subscription"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Create or update subscription",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["plan"],
+                "properties": {
+                  "plan": {
+                    "type": "string",
+                    "enum": ["seed", "growth", "enterprise", "starter", "professional"]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Subscription updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Subscription"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/payments/initialize": {
+      "post": {
+        "summary": "Initialize payment",
+        "description": "Initializes a Paystack payment for subscription upgrade",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["plan", "callback_url"],
+                "properties": {
+                  "plan": {
+                    "type": "string",
+                    "enum": ["seed", "growth", "enterprise", "starter", "professional"]
+                  },
+                  "callback_url": {
+                    "type": "string",
+                    "format": "uri",
+                    "example": "https://bizos.vobels.com.ng/billing"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Payment initialized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "authorization_url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "reference": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/agent-requests": {
+      "get": {
+        "summary": "List agent requests",
+        "responses": {
+          "200": {
+            "description": "List of agent requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AgentRequest"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Create agent request",
+        "description": "Creates a request for an agent to handle a document",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["document_name"],
+                "properties": {
+                  "document_name": {
+                    "type": "string",
+                    "example": "CAC Certificate"
+                  },
+                  "message": {
+                    "type": "string",
+                    "example": "Need help with CAC filing"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Agent request created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentRequest"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/agent-requests/{id}": {
+      "put": {
+        "summary": "Update agent request",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": ["Assigned", "Drafting", "Draft Ready", "Client Review", "Finalized"]
+                  },
+                  "agent_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Agent request updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentRequest"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Companies",
+      "description": "Company management operations"
+    },
+    {
+      "name": "Documents",
+      "description": "Document management operations"
+    },
+    {
+      "name": "Vault",
+      "description": "Investor vault token management"
+    },
+    {
+      "name": "Subscriptions",
+      "description": "Subscription and billing operations"
+    },
+    {
+      "name": "Agent Requests",
+      "description": "Agent request management"
+    },
+    {
+      "name": "Payments",
+      "description": "Payment processing operations"
+    }
+  ]
+}
