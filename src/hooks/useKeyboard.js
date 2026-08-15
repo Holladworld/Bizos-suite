@@ -1,6 +1,7 @@
 /**
  * useKeyboard Hook - Keyboard shortcuts and navigation
  */
+
 import { useState, useEffect, useCallback, useRef } from 'react'
 
 // Keyboard shortcut definitions
@@ -29,13 +30,13 @@ export const SHORTCUTS = {
   SEND_MESSAGE: ['ctrl+enter', 'cmd+enter'],
 }
 
-// ✅ FIXED: Normalize key combination with null/undefined check
+// Normalize key combination with null/undefined check
 function normalizeKey(key) {
   if (!key || typeof key !== 'string') return ''
   return key.toLowerCase().replace(/^(ctrl|cmd|alt|shift)\+/, '')
 }
 
-// ✅ FIXED: Check if event matches shortcut with null/undefined checks
+// Check if event matches shortcut with null/undefined checks
 function matchesShortcut(event, shortcut) {
   if (!event || !shortcut) return false
   if (typeof shortcut !== 'string') return false
@@ -68,7 +69,6 @@ export function useKeyboardShortcut(shortcut, callback, options = {}) {
     if (!enabled) return
 
     const handler = (event) => {
-      // ✅ FIXED: Skip if shortcut is invalid
       if (!shortcut || typeof shortcut !== 'string') return
       
       if (matchesShortcut(event, shortcut)) {
@@ -169,9 +169,6 @@ export function useCommand(shortcut, callback, enabled = true) {
   
   useKeyboardShortcut(fullShortcut, callback, { enabled })
 }
-
-// ✅ FIXED: Add missing useState import
-import { useState } from 'react'
 
 export default {
   SHORTCUTS,
