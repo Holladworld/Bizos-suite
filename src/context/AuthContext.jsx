@@ -35,6 +35,37 @@ export function AuthProvider({ children }) {
     return data
   }, [])
 
+  const ensureStaffProfileFromInvite = useCallback(async (authUser, existingProfile = null) => {
+    if (!authUser || existingProfile) return existingProfile
+    const email = authUser.email?.toLowerCase()
+    if (!email) return null
+
+    const { data: invite } = await supabase
+      .from('staff')
+      .select('company_id, role, name')
+      .ilike('email', email)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+
+    if (!invite?.company_id) return null
+
+    const { data: created } = await supabase
+      .from('profiles')
+      .upsert({
+        id: authUser.id,
+        email: authUser.email,
+        full_name: invite.name || authUser.user_metadata?.full_name || null,
+        company_id: invite.company_id,
+        role: invite.role || 'staff',
+        onboarding_complete: true,
+      })
+      .select('*')
+      .single()
+
+    return created || null
+  }, [])
+
   const refreshProfile = useCallback(async () => {
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) {
@@ -42,13 +73,14 @@ export function AuthProvider({ children }) {
       return
     }
     setUser(user)
-    const p = await fetchProfile(user.id)
+    let p = await fetchProfile(user.id)
+    p = await ensureStaffProfileFromInvite(user, p) || p
     setProfile(p)
     if (p?.company_id) {
       const c = await fetchCompany(p.company_id)
       setCompany(c)
     }
-  }, [fetchProfile, fetchCompany])
+  }, [fetchProfile, fetchCompany, ensureStaffProfileFromInvite])
 
   useEffect(() => {
     let mounted = true
@@ -58,7 +90,8 @@ export function AuthProvider({ children }) {
       if (!mounted) return
       if (session?.user) {
         setUser(session.user)
-        const p = await fetchProfile(session.user.id)
+        let p = await fetchProfile(session.user.id)
+        p = await ensureStaffProfileFromInvite(session.user, p) || p
         if (!mounted) return
         setProfile(p)
         if (p?.company_id) {
@@ -78,8 +111,12 @@ export function AuthProvider({ children }) {
           setUser(null); setProfile(null); setCompany(null)
           return
         }
+        if (event === 'PASSWORD_RECOVERY') {
+          setUser(session.user)
+        }
         setUser(session.user)
-        const p = await fetchProfile(session.user.id)
+        let p = await fetchProfile(session.user.id)
+        p = await ensureStaffProfileFromInvite(session.user, p) || p
         setProfile(p)
         if (p?.company_id) {
           const c = await fetchCompany(p.company_id)
@@ -89,7 +126,7 @@ export function AuthProvider({ children }) {
     })
 
     return () => { mounted = false; subscription?.unsubscribe() }
-  }, [fetchProfile, fetchCompany])
+  }, [fetchProfile, fetchCompany, ensureStaffProfileFromInvite])
 
   const signOut = useCallback(async () => {
     await supabase.auth.signOut()

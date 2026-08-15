@@ -5,6 +5,17 @@ import { useAuth } from '../context/AuthContext'
 import { PLANS } from '../data/pricing'
 
 const ICONS = { Zap, Star, Building2 }
+const FALLBACK_PLAN = {
+  id: 'seed',
+  name: 'Plan',
+  price: 0,
+  period: 'month',
+  icon: 'Zap',
+  tagline: 'Contact support for plan details.',
+  features: [],
+  notIncluded: [],
+  highlighted: false,
+}
 
 function getPlanRank(planId) {
   return PLANS.findIndex((p) => p.id === planId)
@@ -98,6 +109,13 @@ export default function Pricing({ onNavigate, onGetStarted }) {
     }
   }
 
+  const safePlans = (Array.isArray(PLANS) && PLANS.length > 0 ? PLANS : [FALLBACK_PLAN]).map((plan) => ({
+    ...FALLBACK_PLAN,
+    ...plan,
+    features: Array.isArray(plan?.features) ? plan.features : [],
+    notIncluded: Array.isArray(plan?.notIncluded) ? plan.notIncluded : [],
+  }))
+
   return (
     <div className="min-h-screen bg-white">
       <nav className="fixed top-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-md shadow-sm">
@@ -142,7 +160,7 @@ export default function Pricing({ onNavigate, onGetStarted }) {
 
       <section className="pb-24 px-6">
         <div className="max-w-7xl mx-auto grid md:grid-cols-3 gap-8">
-          {PLANS.map((plan, i) => (
+          {safePlans.map((plan, i) => (
             <FadeIn key={plan.id} delay={i * 0.1}>
               <div className={`relative p-8 rounded-2xl border-2 transition-all ${plan.highlighted ? 'border-brand shadow-xl scale-105' : 'border-neutral-200 hover:border-neutral-300'}`}>
                 {plan.highlighted && (
@@ -150,7 +168,10 @@ export default function Pricing({ onNavigate, onGetStarted }) {
                 )}
                 <div className="flex items-center gap-3 mb-4">
                   <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${plan.highlighted ? 'bg-brand' : 'bg-ink'}`}>
-                    {(() => { const Icon = ICONS[plan.icon]; return <Icon size={20} className="text-white" /> })()}
+                    {(() => {
+                      const Icon = ICONS[plan.icon] || Zap
+                      return <Icon size={20} className="text-white" />
+                    })()}
                   </div>
                   <h3 className="text-xl font-bold text-ink">{plan.name}</h3>
                 </div>
@@ -175,21 +196,23 @@ export default function Pricing({ onNavigate, onGetStarted }) {
                     ? 'Start Free Trial'
                     : currentPlan === plan.id
                       ? 'Current Plan'
-                      : getPlanRank(plan.id) < getPlanRank(currentPlan)
+                      : getPlanRank(currentPlan) >= 0 && getPlanRank(plan.id) < getPlanRank(currentPlan)
                         ? 'Downgrade'
                         : 'Upgrade'}
                 </button>
                 <div className="mt-8 space-y-3">
-                  {plan.features.map((feature) => (
+                  {plan.features.length > 0 ? plan.features.map((feature) => (
                     <div key={feature} className="flex items-start gap-2">
                       <Check size={16} className="text-emerald-600 shrink-0 mt-0.5" />
                       <span className="text-sm text-neutral-700">{feature}</span>
                     </div>
-                  ))}
+                  )) : (
+                  <p className="text-sm text-neutral-500">Plan details will appear here shortly.</p>
+                  )}
                   {plan.notIncluded.map((feature) => (
-                    <div key={feature} className="flex items-start gap-2 opacity-50">
-                      <X size={16} className="text-neutral-400 shrink-0 mt-0.5" />
-                      <span className="text-sm text-neutral-400 line-through">{feature}</span>
+                  <div key={feature} className="flex items-start gap-2 opacity-50">
+                    <X size={16} className="text-neutral-400 shrink-0 mt-0.5" />
+                    <span className="text-sm text-neutral-400 line-through">{feature}</span>
                     </div>
                   ))}
                 </div>

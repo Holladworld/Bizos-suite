@@ -25,7 +25,7 @@ const TERMS_TEXT = `Terms of Service\n\n1. Acceptance of Terms\nBy accessing and
 
 const PRIVACY_TEXT = `Privacy Policy\n\n1. Data Collection\nBizos Suite collects company information, founder identity data, financial records, and compliance documents necessary for platform operation. We do not sell your data to third parties.\n\n2. Data Storage and Security\nAll data is encrypted at rest and in transit. Documents are stored in isolated tenant containers with row-level security policies. Access is logged through our audit trail system.\n\n3. Data Usage\nYour data is used to provide governance tools, generate compliance reports, and facilitate investor access upon your explicit approval. We use analytical data nodes to ensure institutional compliance integrity.\n\n4. Investor Access\nInvestors may only view your documents through time-limited access tokens that you explicitly generate and approve. You may revoke access at any time.\n\n5. Data Retention\nFinancial records are retained for the duration of your subscription. Upon cancellation, you may export your data for 30 days before it is permanently deleted.\n\n6. Cookie Usage\nWe use essential cookies to maintain session integrity and authentication. Analytical cookies help us improve platform performance and compliance monitoring.\n\n7. Your Rights\nYou may request data export, correction, or deletion at any time. Contact compliance@bizossuite.com for data-related inquiries.`
 
-export default function Login({ onOnboarded }) {
+export default function Login({ onOnboarded, initialAuthError = null }) {
   const [tab, setTab] = useState('signin')
   const [legalModal, setLegalModal] = useState(null)
   const [cookieAccepted, setCookieAccepted] = useState(false)
@@ -41,6 +41,11 @@ export default function Login({ onOnboarded }) {
     }
   }, [])
 
+  useEffect(() => {
+    if (!initialAuthError) return
+    setAuthError(initialAuthError)
+  }, [initialAuthError])
+
   const acceptCookies = () => {
     try { localStorage.setItem(COOKIE_KEY, 'true') } catch {}
     setCookieAccepted(true)
@@ -55,6 +60,7 @@ export default function Login({ onOnboarded }) {
   const [forgotEmail, setForgotEmail] = useState('')
   const [forgotSent, setForgotSent] = useState(false)
   const [forgotLoading, setForgotLoading] = useState(false)
+  const [staffMagicLoading, setStaffMagicLoading] = useState(false)
 
   // create-account fields
   const [company, setCompany] = useState('')
@@ -104,8 +110,37 @@ export default function Login({ onOnboarded }) {
       })
       if (error) throw error
     } catch (err) {
-      setAuthError(err.message || 'Google sign-in failed')
-      toast('Google sign-in failed: ' + (err.message || 'Unknown error'), 'error')
+      const message = err?.message?.includes('Unsupported provider')
+        ? 'Google sign-in is not enabled yet. Please use email sign-in while we finish setup.'
+        : (err.message || 'Google sign-in failed')
+      setAuthError(message)
+      toast('Google sign-in failed: ' + message, 'error')
+    }
+  }
+
+  const signInStaffWithMagicLink = async () => {
+    const staffEmail = email.trim().toLowerCase()
+    setAuthError(null)
+    if (!staffEmail) {
+      setAuthError('Enter your work email first, then click "Staff email sign-in".')
+      return
+    }
+    setStaffMagicLoading(true)
+    try {
+      const { error } = await supabase.auth.signInWithOtp({
+        email: staffEmail,
+        options: {
+          emailRedirectTo: `${window.location.origin}/`,
+          shouldCreateUser: true,
+        },
+      })
+      if (error) throw error
+      toast('Staff sign-in link sent. Check your email.', 'success')
+    } catch (err) {
+      setAuthError(err.message || 'Could not send staff sign-in link.')
+      toast('Staff email sign-in failed: ' + (err.message || 'Unknown error'), 'error')
+    } finally {
+      setStaffMagicLoading(false)
     }
   }
 
@@ -166,7 +201,18 @@ const createAccount = async (e) => {
   e.preventDefault()
   setAuthError(null)
   
-  if (!company || !founderEmail || !regPassword) return
+  if (!company.trim()) {
+    setAuthError('Company name is required.')
+    return
+  }
+  if (!founderEmail.trim()) {
+    setAuthError('Founder email is required.')
+    return
+  }
+  if (!regPassword) {
+    setAuthError('Password is required.')
+    return
+  }
   
   // Rate limiting
   const rl = checkRateLimit('signup', founderEmail || 'anon')
@@ -282,7 +328,7 @@ const createAccount = async (e) => {
     setForgotLoading(true)
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(forgotEmail.trim(), {
-        redirectTo: window.location.origin,
+        redirectTo: `${window.location.origin}/auth/recovery`,
       })
       if (error) throw error
       setForgotSent(true)
@@ -392,6 +438,14 @@ const createAccount = async (e) => {
                   </button>
                 </div>
                 <button type="submit" className="btn-primary w-full" disabled={submitting}>{submitting ? 'Signing in...' : 'Sign In'}</button>
+                <button
+                  type="button"
+                  onClick={signInStaffWithMagicLink}
+                  className="btn-secondary w-full"
+                  disabled={staffMagicLoading}
+                >
+                  {staffMagicLoading ? 'Sending staff link...' : 'Staff email sign-in'}
+                </button>
                 {authError && (
                   <div className="flex items-center gap-2 text-xs text-rose-600 border border-rose-200 bg-rose-50 px-3 py-2">
                     <AlertCircle size={14} /> {authError}
@@ -408,6 +462,7 @@ const createAccount = async (e) => {
             ) : (
               <form onSubmit={createAccount} className="space-y-5">
                 <h2 className="text-base font-semibold text-ink">Onboard your company</h2>
+                <p className="text-xs text-muted">Founder registration only. Staff should use “Staff email sign-in” from the Sign In tab after being invited.</p>
                 <div>
                   <label htmlFor="company" className="label-above">Company Name</label>
                   <input

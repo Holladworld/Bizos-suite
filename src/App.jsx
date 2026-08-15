@@ -22,6 +22,7 @@ import Pricing from './screens/Pricing'
 import AgentDashboard from './screens/AgentDashboard'
 import AgentRegistration from './screens/AgentRegistration'
 import ChatScreen from './screens/ChatScreen'
+import PasswordRecovery from './screens/PasswordRecovery'
 
 // ✅ NEW
 import { useKeyboardShortcut, SHORTCUTS } from './hooks/useKeyboard'
@@ -68,6 +69,7 @@ function AppInner() {
   const [investorToken, setInvestorToken] = useState(null)
   const [devView, setDevView] = useState(null)
   const [sessionWarning, setSessionWarning] = useState(false)
+  const [authBootError, setAuthBootError] = useState(null)
 
   const { reset: resetSession } = useSessionTimeout({
     onTimeout: () => { signOut?.(); setDevView(null); setPublicPage('landing') },
@@ -114,6 +116,27 @@ function AppInner() {
   useEffect(() => {
     const path = window.location.pathname
 
+    const searchParams = new URLSearchParams(window.location.search)
+    const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''))
+    const authErrorRaw =
+      searchParams.get('error_description') ||
+      searchParams.get('error') ||
+      hashParams.get('error_description') ||
+      hashParams.get('error')
+    if (authErrorRaw) {
+      setAuthBootError(decodeURIComponent(authErrorRaw))
+      const cleanUrl = `${window.location.origin}${window.location.pathname}`
+      window.history.replaceState({}, '', cleanUrl)
+    }
+
+    if (path === '/auth/recovery') {
+      setDemoMode(false)
+      setPublicPage(null)
+      setDevView('password-recovery')
+      setView('password-recovery')
+      return
+    }
+
     if (path === '/demo') {
       setDemoMode(true)
       setView('admin')
@@ -133,6 +156,7 @@ function AppInner() {
 
   useEffect(() => {
     if (investorToken || demoMode) return
+    if (window.location.pathname === '/auth/recovery') return
     if (!user) { setView('login'); setPublicPage('landing'); return }
 
     if (onboardingComplete) {
@@ -146,6 +170,22 @@ function AppInner() {
       setShowWizard(true)
     }
   }, [user, profile, role, onboardingComplete, investorToken, demoMode])
+
+  const handlePublicNavigate = (target) => {
+    if (target === 'demo') {
+      setPublicPage(null)
+      setDemoMode(true)
+      setDevView('admin')
+      setView('admin')
+      window.history.pushState({}, '', '/demo')
+      return
+    }
+    setDemoMode(false)
+    setPublicPage(target)
+    if (target === 'landing') {
+      window.history.pushState({}, '', '/')
+    }
+  }
 
   const profileComplete = isProfileComplete(profileData)
   const country = prefs.country || authCompany?.country || 'Nigeria'
@@ -258,14 +298,15 @@ function AppInner() {
         
         {publicPage ? (
           <>
-            {publicPage === 'landing' && <Landing onNavigate={setPublicPage} onGetStarted={() => { setPublicPage(null); setDevView('login') }} />}
-            {publicPage === 'about' && <About onNavigate={setPublicPage} onGetStarted={() => { setPublicPage(null); setDevView('login') }} />}
-            {publicPage === 'contact' && <Contact onNavigate={setPublicPage} onGetStarted={() => { setPublicPage(null); setDevView('login') }} />}
-            {publicPage === 'pricing' && <Pricing onNavigate={setPublicPage} onGetStarted={() => { setPublicPage(null); setDevView('login') }} />}
+            {publicPage === 'landing' && <Landing onNavigate={handlePublicNavigate} onGetStarted={() => { setPublicPage(null); setDevView('login') }} />}
+            {publicPage === 'about' && <About onNavigate={handlePublicNavigate} onGetStarted={() => { setPublicPage(null); setDevView('login') }} />}
+            {publicPage === 'contact' && <Contact onNavigate={handlePublicNavigate} onGetStarted={() => { setPublicPage(null); setDevView('login') }} />}
+            {publicPage === 'pricing' && <Pricing onNavigate={handlePublicNavigate} onGetStarted={() => { setPublicPage(null); setDevView('login') }} />}
           </>
         ) : (
           <LedgerProvider demoMode={demoMode}>
-            {effectiveView === 'login' && <Login onOnboarded={handleOnboarded} />}
+            {effectiveView === 'login' && <Login onOnboarded={handleOnboarded} initialAuthError={authBootError} />}
+            {effectiveView === 'password-recovery' && <PasswordRecovery onBackToSignIn={() => { setAuthBootError(null); setDevView('login'); setView('login'); window.history.pushState({}, '', '/') }} />}
             
             {effectiveView === 'agent-registration' && (
               <div className="flex-1 overflow-y-auto bg-neutral-50">

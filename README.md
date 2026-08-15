@@ -251,6 +251,29 @@ wrangler pages deploy dist --project-name=bizos-suite --branch=main
 
 # 3. Set environment variables
 # Cloudflare Dashboard → Pages → bizos-suite → Settings → Environment Variables
+
+### Supabase Auth Configuration (Required)
+
+Configure Supabase Auth before production release to prevent OAuth/reset failures:
+
+- **Site URL (Production):** set to your Cloudflare domain (for example `https://bizos.vobels.com.ng`), not localhost.
+- **Redirect URLs:** include all active environments:
+  - `https://bizos.vobels.com.ng/`
+  - `https://bizos.vobels.com.ng/auth/recovery`
+  - staging domain equivalents
+  - local development URLs (`http://localhost:5173/`, `http://localhost:5173/auth/recovery`)
+- **Google Provider:** enable Google in Supabase Auth providers and configure client ID/secret.
+- **Custom SMTP:** configure sender domain so auth emails are branded as Bizos (not default Supabase sender).
+- **Auth Email Templates:** update reset and confirmation templates with Bizos sender name and copy.
+
+### Password Recovery Route
+
+This app expects reset links to return users to:
+
+- `/auth/recovery`
+
+If this route is missing from Supabase redirect URLs, users may land on a blank or invalid page after clicking reset links.
+
 Supabase Edge Functions
 bash
 # Deploy all functions

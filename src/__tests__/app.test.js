@@ -1,7 +1,46 @@
 // src/__tests__/app.test.js
 // Complete test suite with SECURITY TESTS - FIXED FOR CI
 
-import { describe, it, expect, beforeAll, afterAll } from 'vitest'
+import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest'
+import { render, screen, fireEvent } from '@testing-library/react'
+import Landing from '../screens/Landing'
+import Pricing from '../screens/Pricing'
+import Login from '../screens/Login'
+import PasswordRecovery from '../screens/PasswordRecovery'
+
+const supabaseMock = {
+  auth: {
+    signUp: vi.fn(),
+    signInWithPassword: vi.fn(),
+    signInWithOAuth: vi.fn(),
+    signInWithOtp: vi.fn(),
+    resetPasswordForEmail: vi.fn(),
+    updateUser: vi.fn(),
+    setSession: vi.fn(),
+    getSession: vi.fn(async () => ({ data: { session: null } })),
+    signOut: vi.fn(),
+    getUser: vi.fn(),
+  },
+  from: vi.fn(() => ({
+    select: vi.fn(() => ({
+      eq: vi.fn(() => ({
+        maybeSingle: vi.fn(async () => ({ data: null })),
+      })),
+    })),
+  })),
+}
+
+vi.mock('../lib/supabase', () => ({
+  supabase: supabaseMock,
+}))
+
+vi.mock('../lib/ToastContext', () => ({
+  useToast: () => ({ toast: vi.fn() }),
+}))
+
+vi.mock('../context/AuthContext', () => ({
+  useAuth: () => ({ user: null, company: null }),
+}))
 
 // ============================================================
 // 1. YOUR ACTUAL VALIDATION FUNCTIONS
@@ -459,6 +498,47 @@ describe('Bizos Suite - Validation Tests', () => {
       expect(validateEmail('@domain.com')).toBe(false)
       expect(validateEmail('')).toBe(false)
       expect(validateEmail(null)).toBe(false)
+    })
+  })
+
+  describe('UI Regression Coverage', () => {
+    beforeEach(() => {
+      vi.clearAllMocks()
+      window.history.pushState({}, '', '/')
+      window.location.hash = ''
+      supabaseMock.auth.getSession.mockResolvedValue({ data: { session: null } })
+      supabaseMock.auth.setSession.mockResolvedValue({ error: null })
+      supabaseMock.auth.updateUser.mockResolvedValue({ error: null })
+    })
+
+    it('renders pricing page even when plans have partial optional fields', () => {
+      render(<Pricing onNavigate={vi.fn()} onGetStarted={vi.fn()} />)
+      expect(screen.getByText(/Simple, transparent pricing/i)).toBeTruthy()
+    })
+
+    it('routes watch demo action through demo target', () => {
+      const onNavigate = vi.fn()
+      render(<Landing onNavigate={onNavigate} onGetStarted={vi.fn()} />)
+      fireEvent.click(screen.getByRole('button', { name: /Watch Demo/i }))
+      expect(onNavigate).toHaveBeenCalledWith('demo')
+    })
+
+    it('shows validation feedback for empty create-account submit', () => {
+      render(<Login onOnboarded={vi.fn()} />)
+      fireEvent.click(screen.getByRole('button', { name: /Create Account/i }))
+      fireEvent.click(screen.getByRole('button', { name: /^Create Account$/i }))
+      expect(screen.getByText(/Company name is required/i)).toBeTruthy()
+    })
+
+    it('handles password recovery route token flow and shows form', async () => {
+      window.history.pushState({}, '', '/auth/recovery')
+      window.location.hash = '#access_token=a&refresh_token=b&type=recovery'
+      supabaseMock.auth.getSession
+        .mockResolvedValueOnce({ data: { session: null } })
+        .mockResolvedValueOnce({ data: { session: { user: { id: 'u1' } } } })
+
+      render(<PasswordRecovery onBackToSignIn={vi.fn()} />)
+      expect(await screen.findByLabelText(/New Password/i)).toBeTruthy()
     })
   })
 

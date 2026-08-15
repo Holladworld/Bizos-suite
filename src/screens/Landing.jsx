@@ -384,7 +384,7 @@ export default function Landing({ onNavigate, onGetStarted }) {
                 <button onClick={() => onNavigate('pricing')} className="btn-primary flex items-center gap-2 shadow-lg shadow-brand/25 hover:shadow-brand/40 transition-shadow">
                   Start Free Trial <ArrowRight size={16} />
                 </button>
-                <button onClick={() => onNavigate('about')} className="btn-secondary flex items-center gap-2">
+                <button onClick={() => onNavigate('demo')} className="btn-secondary flex items-center gap-2">
                   <PlayCircle size={16} /> Watch Demo
                 </button>
               </div>
