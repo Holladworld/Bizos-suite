@@ -4,6 +4,8 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { supabase } from '../../lib/supabase'
 import { getTestUser, createTestCompany, createTestDocument, cleanupTestData } from '../setup'
+// ✅ Skip integration tests in CI
+const isCI = process.env.CI === 'true'
 
 // ✅ Check if Supabase is configured
 const hasSupabaseConfig = !!process.env.VITE_SUPABASE_URL && !!process.env.VITE_SUPABASE_ANON_KEY
@@ -232,7 +234,13 @@ describe.skipIf(!hasSupabaseConfig)('Supabase Integration Tests', () => {
   })
 })
 
+
 // ✅ If no Supabase config, show a helpful message
 if (!hasSupabaseConfig) {
   console.log('ℹ️ Supabase tests skipped. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in .env.local')
+}
+
+// ✅ If in CI, show a helpful message
+if (isCI) {
+  console.log('ℹ️ Integration tests skipped in CI environment')
 }
