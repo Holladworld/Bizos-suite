@@ -3,6 +3,7 @@
 
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
+import React from 'react'
 import Landing from '../screens/Landing'
 import Pricing from '../screens/Pricing'
 import Login from '../screens/Login'
@@ -512,19 +513,19 @@ describe('Bizos Suite - Validation Tests', () => {
     })
 
     it('renders pricing page even when plans have partial optional fields', () => {
-      render(<Pricing onNavigate={vi.fn()} onGetStarted={vi.fn()} />)
+      render(React.createElement(Pricing, { onNavigate: vi.fn(), onGetStarted: vi.fn() }))
       expect(screen.getByText(/Simple, transparent pricing/i)).toBeTruthy()
     })
 
     it('routes watch demo action through demo target', () => {
       const onNavigate = vi.fn()
-      render(<Landing onNavigate={onNavigate} onGetStarted={vi.fn()} />)
+      render(React.createElement(Landing, { onNavigate, onGetStarted: vi.fn() }))
       fireEvent.click(screen.getByRole('button', { name: /Watch Demo/i }))
       expect(onNavigate).toHaveBeenCalledWith('demo')
     })
 
     it('shows validation feedback for empty create-account submit', () => {
-      render(<Login onOnboarded={vi.fn()} />)
+      render(React.createElement(Login, { onOnboarded: vi.fn() }))
       fireEvent.click(screen.getByRole('button', { name: /Create Account/i }))
       fireEvent.click(screen.getByRole('button', { name: /^Create Account$/i }))
       expect(screen.getByText(/Company name is required/i)).toBeTruthy()
@@ -537,7 +538,7 @@ describe('Bizos Suite - Validation Tests', () => {
         .mockResolvedValueOnce({ data: { session: null } })
         .mockResolvedValueOnce({ data: { session: { user: { id: 'u1' } } } })
 
-      render(<PasswordRecovery onBackToSignIn={vi.fn()} />)
+      render(React.createElement(PasswordRecovery, { onBackToSignIn: vi.fn() }))
       expect(await screen.findByLabelText(/New Password/i)).toBeTruthy()
     })
   })
