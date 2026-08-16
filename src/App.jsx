@@ -28,6 +28,7 @@ import ChatScreen from './screens/ChatScreen'
 // ✅ NEW
 import { useKeyboardShortcut, SHORTCUTS } from './hooks/useKeyboard'
 import { trackEvent, Events } from './lib/analytics'
+import VerifyEmail from './screens/VerifyEmail'
 
 // ✅ Theme imports
 import { ThemeProvider } from './lib/theme'
@@ -114,6 +115,14 @@ function AppInner() {
   useEffect(() => {
     const path = window.location.pathname
 
+    // ✅ Handle email verification route
+    if (path === '/auth/verify') {
+      setPublicPage(null)
+      setDevView('verify-email')
+      setView('verify-email')
+      return
+    }
+
     // ✅ Handle password recovery route
     if (path === '/auth/recovery') {
       setDemoMode(false)
@@ -123,7 +132,7 @@ function AppInner() {
       return
     }
 
-    // ✅ Handle demo route - set publicPage to 'demo'
+    // ✅ Handle demo route
     if (path === '/demo') {
       setDemoMode(false)
       setPublicPage('demo')
@@ -143,23 +152,71 @@ function AppInner() {
     if (match) setPublicSlug(match[1])
   }, [])
 
+  // ✅ Handle user authentication state
   useEffect(() => {
     if (investorToken || demoMode) return
     if (window.location.pathname === '/auth/recovery') return
+    if (window.location.pathname === '/auth/verify') return
     if (window.location.pathname === '/demo') return
-    if (!user) { setView('login'); setPublicPage('landing'); return }
+    if (!user) { 
+      setView('login'); 
+      setPublicPage('landing'); 
+      return 
+    }
 
     if (onboardingComplete) {
-      setView(role === 'admin' ? 'platform' : role === 'staff' ? 'staff' : 'admin')
+      const userRole = role || 'founder'
+      if (userRole === 'admin') {
+        setView('platform')
+      } else if (userRole === 'staff') {
+        setView('staff')
+      } else if (userRole === 'agent') {
+        setView('agent-projects')
+      } else {
+        setView('admin') // founder
+      }
       setShowWizard(false)
     } else if (profile && !onboardingComplete) {
-      setView('admin')
+      // Show onboarding wizard
+      setView('admin') // Default to founder view for onboarding
       setShowWizard(true)
     } else if (user && !profile) {
       setView('admin')
       setShowWizard(true)
     }
   }, [user, profile, role, onboardingComplete, investorToken, demoMode])
+
+  // ✅ Helper function to handle onboarding close for ALL roles
+  const handleOnboardingClose = () => {
+    setShowWizard(false)
+    
+    if (!user) {
+      setView('login')
+      return
+    }
+    
+    const userRole = role || profile?.role || 'founder'
+    
+    switch (userRole) {
+      case 'admin':
+        setView('platform')
+        setDevView('platform')
+        break
+      case 'staff':
+        setView('staff')
+        setDevView('staff')
+        break
+      case 'agent':
+        setView('agent-projects')
+        setDevView('agent-projects')
+        break
+      case 'founder':
+      default:
+        setView('admin')
+        setDevView('admin')
+        break
+    }
+  }
 
   const profileComplete = isProfileComplete(profileData)
   const country = prefs.country || authCompany?.country || 'Nigeria'
@@ -202,7 +259,22 @@ function AppInner() {
       })
       setShowWizard(false)
       await refreshProfile?.()
-      setView(role === 'admin' ? 'platform' : 'admin')
+      
+      // ✅ Navigate to correct dashboard after onboarding
+      const userRole = role || 'founder'
+      if (userRole === 'admin') {
+        setView('platform')
+        setDevView('platform')
+      } else if (userRole === 'staff') {
+        setView('staff')
+        setDevView('staff')
+      } else if (userRole === 'agent') {
+        setView('agent-projects')
+        setDevView('agent-projects')
+      } else {
+        setView('admin')
+        setDevView('admin')
+      }
     } catch (err) {
       console.error('Failed to save onboarding:', err)
     }
@@ -316,12 +388,21 @@ function AppInner() {
             {publicPage === 'about' && <About onNavigate={handleSwitchView} onGetStarted={() => { setPublicPage(null); setDevView('login') }} />}
             {publicPage === 'contact' && <Contact onNavigate={handleSwitchView} onGetStarted={() => { setPublicPage(null); setDevView('login') }} />}
             {publicPage === 'pricing' && <Pricing onNavigate={handleSwitchView} onGetStarted={() => { setPublicPage(null); setDevView('login') }} />}
-            {/* ✅ NEW: Demo page */}
             {publicPage === 'demo' && <Demo onNavigate={handleSwitchView} onGetStarted={() => { setPublicPage(null); setDevView('login') }} />}
           </>
         ) : (
           <LedgerProvider demoMode={demoMode}>
             {effectiveView === 'login' && <Login onOnboarded={handleOnboarded} />}
+
+            {/* ✅ Email Verification Route */}
+            {effectiveView === 'verify-email' && (
+              <VerifyEmail 
+                onVerified={() => {
+                  setDevView('admin');
+                  setView('admin');
+                }} 
+              />
+            )}
 
             {/* ✅ Password Recovery Route */}
             {effectiveView === 'password-recovery' && (
@@ -416,10 +497,12 @@ function AppInner() {
           </LedgerProvider>
         )}
 
+        {/* ✅ Onboarding Wizard - Now uses handleOnboardingClose for ALL roles */}
         <OnboardingWizard
           open={showWizard}
-          onClose={() => setShowWizard(false)}
+          onClose={handleOnboardingClose}
           onSave={handleSaveOnboarding}
+          onSkip={handleOnboardingClose}
         />
 
         <UpgradeModal

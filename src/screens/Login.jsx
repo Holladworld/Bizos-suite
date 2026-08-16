@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabase'
 import { useToast } from '../lib/ToastContext'
 import { getCountryIdTypes } from '../lib/idTypes'
 import { checkRateLimit } from '../lib/rateLimit'
+import AuthHeader from '../components/AuthHeader'
 
 function GoogleIcon({ size = 16 }) {
   return (
@@ -106,7 +107,6 @@ export default function Login({ onOnboarded }) {
   const signInWithGoogle = async () => {
     setAuthError(null)
     try {
-      // ✅ Automatically uses the correct domain
       const baseUrl = import.meta.env.VITE_APP_URL || window.location.origin
       const redirectUrl = `${baseUrl}/auth/v1/callback`
       
@@ -121,7 +121,6 @@ export default function Login({ onOnboarded }) {
         },
       })
       if (error) throw error
-      // Supabase will redirect to Google automatically
     } catch (err) {
       const message = err?.message?.includes('Unsupported provider')
         ? 'Google sign-in is not enabled yet. Please use email sign-in.'
@@ -130,6 +129,7 @@ export default function Login({ onOnboarded }) {
       toast('Google sign-in failed: ' + message, 'error')
     }
   }
+  
   // After Google OAuth redirect, check if user needs country selection
   useEffect(() => {
     const checkGoogleUser = async () => {
@@ -160,7 +160,7 @@ export default function Login({ onOnboarded }) {
     onOnboarded?.({ founderEmail: session.user.email, country: googleCountry, currency: defaultCurrency, role: 'founder', companyId: newCompany?.id })
   }
 
-  // ✅ Sign In - FIXED
+  // ✅ Sign In
   const signIn = async (e) => {
     e.preventDefault()
     setAuthError(null)
@@ -213,11 +213,12 @@ export default function Login({ onOnboarded }) {
     }
   }
 
+  // ✅ Create Account - FIXED
   const createAccount = async (e) => {
     e.preventDefault()
     setAuthError(null)
     
-    // ✅ Validation (keep this)
+    // Validation
     if (!company || !company.trim()) {
       setAuthError('Company name is required.')
       return
@@ -239,14 +240,12 @@ export default function Login({ onOnboarded }) {
       return
     }
     
-    // Rate limiting
     const rl = checkRateLimit('signup', founderEmail || 'anon')
     if (!rl.allowed) {
       setAuthError('Too many attempts. Please wait a minute and try again.')
       return
     }
     
-    // Block generic email domains
     const emailDomain = founderEmail.split('@')[1]?.toLowerCase()
     if (BLOCKED_EMAIL_DOMAINS.includes(emailDomain)) {
       setAuthError('Bizos requires a verified corporate domain email')
@@ -264,13 +263,11 @@ export default function Login({ onOnboarded }) {
             full_name: company.trim(),
             company_name: company.trim(),
           },
-          // ✅ This is important - where to redirect after signup
-          emailRedirectTo: `${window.location.origin}/auth/recovery`,
+          emailRedirectTo: `${window.location.origin}/auth/verify`,
         }
       })
       
       if (error) {
-        // ✅ Show proper error message
         if (error.message.includes('already registered')) {
           setAuthError('This email is already registered. Please sign in instead.')
           toast('Email already exists. Please sign in.', 'error')
@@ -282,16 +279,11 @@ export default function Login({ onOnboarded }) {
         return
       }
       
-      // ✅ Success - check if user was created
+      // ✅ SUCCESS - Show modal
       if (data?.user) {
-        toast('Account created successfully. Please check your email for confirmation.', 'success')
-        
-        // ✅ Auto-redirect to login after signup
-        setTimeout(() => {
-          setTab('signin')
-          setEmail(founderEmail.trim())
-          setSubmitting(false)
-        }, 1500)
+        setSignUpSuccess(true) // ✅ THIS WAS MISSING - shows the modal
+        setSubmitting(false)
+        toast('Account created. Please check your email for confirmation.', 'success', 6000)
       } else {
         setAuthError('Failed to create account. Please try again.')
         setSubmitting(false)
@@ -325,127 +317,132 @@ export default function Login({ onOnboarded }) {
   }
 
   return (
-    <div className="min-h-full flex items-center justify-center bg-neutral-50 px-4 py-12">
-      <div className="w-full max-w-[440px]">
-        <div className="flex flex-col items-center mb-10">
-          <div className="w-14 h-14 bg-brand flex items-center justify-center mb-4">
-            <Building2 className="text-white" size={26} />
-          </div>
-          <h1 className="text-[26px] font-bold text-ink">Bizos Suite</h1>
-          <p className="text-sm text-muted mt-1">Enterprise Finance & Governance</p>
-        </div>
+    <div className="min-h-full">
+      {/* ✅ AuthHeader - fixed at top */}
+      <AuthHeader showBack={false} />
 
-        <div className="bg-surface border border-neutral-200">
-          {/* Tabs */}
-          <div className="flex border-b border-neutral-200">
-            <button
-              onClick={() => setTab('signin')}
-              className={`tab-btn relative ${
-                tab === 'signin' ? 'tab-btn-active' : 'tab-btn-inactive'
-              }`}
-            >
-              Sign In
-              {tab === 'signin' && (
-                <span className="absolute left-0 right-0 -bottom-px h-[2px] bg-brand" />
-              )}
-            </button>
-            <button
-              onClick={() => setTab('signup')}
-              className={`tab-btn relative ${
-                tab === 'signup' ? 'tab-btn-active' : 'tab-btn-inactive'
-              }`}
-            >
-              Create Account
-              {tab === 'signup' && (
-                <span className="absolute left-0 right-0 -bottom-px h-[2px] bg-brand" />
-              )}
-            </button>
+      {/* Main Content - with padding for header */}
+      <div className="flex items-center justify-center bg-neutral-50 px-4 py-12 pt-28">
+        <div className="w-full max-w-[440px]">
+          <div className="flex flex-col items-center mb-10">
+            <div className="w-14 h-14 bg-brand flex items-center justify-center mb-4">
+              <Building2 className="text-white" size={26} />
+            </div>
+            <h1 className="text-[26px] font-bold text-ink">Bizos Suite</h1>
+            <p className="text-sm text-muted mt-1">Enterprise Finance & Governance</p>
           </div>
 
-          <div className="p-7">
-            {tab === 'signin' ? (
-              <form onSubmit={signIn} className="space-y-5">
-                <h2 className="text-base font-semibold text-ink">Welcome back</h2>
-                <div>
-                  <label htmlFor="email" className="label-above">Email</label>
-                  <input
-                    id="email"
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="you@company.com"
-                    className="input-flat"
-                    autoComplete="email"
-                    name="email"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="password" className="label-above">Password</label>
-                  <div className="relative">
+          <div className="bg-surface border border-neutral-200">
+            {/* Tabs */}
+            <div className="flex border-b border-neutral-200">
+              <button
+                onClick={() => {
+                  setTab('signin')
+                  setSignUpSuccess(false) // Reset success state when switching
+                }}
+                className={`tab-btn relative ${
+                  tab === 'signin' ? 'tab-btn-active' : 'tab-btn-inactive'
+                }`}
+              >
+                Sign In
+                {tab === 'signin' && (
+                  <span className="absolute left-0 right-0 -bottom-px h-[2px] bg-brand" />
+                )}
+              </button>
+              <button
+                onClick={() => {
+                  setTab('signup')
+                  setSignUpSuccess(false) // Reset success state when switching
+                }}
+                className={`tab-btn relative ${
+                  tab === 'signup' ? 'tab-btn-active' : 'tab-btn-inactive'
+                }`}
+              >
+                Create Account
+                {tab === 'signup' && (
+                  <span className="absolute left-0 right-0 -bottom-px h-[2px] bg-brand" />
+                )}
+              </button>
+            </div>
+
+            <div className="p-7">
+              {tab === 'signin' ? (
+                <form onSubmit={signIn} className="space-y-5">
+                  <h2 className="text-base font-semibold text-ink">Welcome back</h2>
+                  <div>
+                    <label htmlFor="email" className="label-above">Email</label>
                     <input
-                      id="password"
-                      type={showSignInPassword ? 'text' : 'password'}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="••••••••"
-                      className="input-flat pr-10"
-                      autoComplete="current-password"
-                      name="password"
+                      id="email"
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="you@company.com"
+                      className="input-flat"
+                      autoComplete="email"
+                      name="email"
                     />
+                  </div>
+                  <div>
+                    <label htmlFor="password" className="label-above">Password</label>
+                    <div className="relative">
+                      <input
+                        id="password"
+                        type={showSignInPassword ? 'text' : 'password'}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder="••••••••"
+                        className="input-flat pr-10"
+                        autoComplete="current-password"
+                        name="password"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowSignInPassword((s) => !s)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-ink"
+                        aria-label={showSignInPassword ? 'Hide password' : 'Show password'}
+                      >
+                        {showSignInPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                      </button>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <label className="flex items-center gap-2 text-sm text-ink cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={rememberMe}
+                        onChange={(e) => setRememberMe(e.target.checked)}
+                        className="w-4 h-4 accent-brand"
+                      />
+                      Remember me
+                    </label>
                     <button
                       type="button"
-                      onClick={() => setShowSignInPassword((s) => !s)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-ink"
-                      aria-label={showSignInPassword ? 'Hide password' : 'Show password'}
+                      onClick={() => { setForgotMode(true); setAuthError(null) }}
+                      className="link-secondary"
                     >
-                      {showSignInPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                      Forgot password?
                     </button>
                   </div>
-                </div>
-                <div className="flex items-center justify-between">
-                  <label className="flex items-center gap-2 text-sm text-ink cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={rememberMe}
-                      onChange={(e) => setRememberMe(e.target.checked)}
-                      className="w-4 h-4 accent-brand"
-                    />
-                    Remember me
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => { setForgotMode(true); setAuthError(null) }}
-                    className="link-secondary"
-                  >
-                    Forgot password?
+                  <button type="submit" className="btn-primary w-full" disabled={submitting}>
+                    {submitting ? 'Signing in...' : 'Sign In'}
                   </button>
-                </div>
-                <button type="submit" className="btn-primary w-full" disabled={submitting}>
-                  {submitting ? 'Signing in...' : 'Sign In'}
-                </button>
-                {authError && (
-                  <div className="flex items-center gap-2 text-xs text-rose-600 border border-rose-200 bg-rose-50 px-3 py-2">
-                    <AlertCircle size={14} /> {authError}
+                  {authError && (
+                    <div className="flex items-center gap-2 text-xs text-rose-600 border border-rose-200 bg-rose-50 px-3 py-2">
+                      <AlertCircle size={14} /> {authError}
+                    </div>
+                  )}
+                  <div className="relative py-1">
+                    <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-neutral-200" /></div>
+                    <div className="relative flex justify-center"><span className="bg-surface px-3 text-[11px] text-muted uppercase tracking-wider">or</span></div>
                   </div>
-                )}
-                <div className="relative py-1">
-                  <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-neutral-200" /></div>
-                  <div className="relative flex justify-center"><span className="bg-surface px-3 text-[11px] text-muted uppercase tracking-wider">or</span></div>
-                </div>
-                <button type="button" onClick={signInWithGoogle} className="w-full flex items-center justify-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-ink border border-neutral-200 hover:border-neutral-300 bg-surface transition-colors">
-                  <GoogleIcon size={17} /> Continue with Google
-                </button>
-              </form>
-            ) : (
-              <form onSubmit={createAccount} className="space-y-5">
-                <h2 className="text-base font-semibold text-ink">Onboard your company</h2>
-                {signUpSuccess ? (
-                  <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-lg">
-                    <Check size={16} className="text-emerald-600 inline mr-2" />
-                    <span className="text-sm text-emerald-700">Account created! Please check your email to verify.</span>
-                  </div>
-                ) : (
-                  <>
+                  <button type="button" onClick={signInWithGoogle} className="w-full flex items-center justify-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-ink border border-neutral-200 hover:border-neutral-300 bg-surface transition-colors">
+                    <GoogleIcon size={17} /> Continue with Google
+                  </button>
+                </form>
+              ) : (
+                <>
+                  <form onSubmit={createAccount} className="space-y-5">
+                    <h2 className="text-base font-semibold text-ink">Onboard your company</h2>
                     <div>
                       <label htmlFor="company" className="label-above">Company Name</label>
                       <input
@@ -534,45 +531,75 @@ export default function Login({ onOnboarded }) {
                         'Create Account'
                       )}
                     </button>
-                  </>
-                )}
-                {authError && (
-                  <div className="flex items-center gap-2 text-xs text-rose-600 border border-rose-200 bg-rose-50 px-3 py-2">
-                    <AlertCircle size={14} /> {authError}
-                  </div>
-                )}
-                <div className="relative py-1">
-                  <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-neutral-200" /></div>
-                  <div className="relative flex justify-center"><span className="bg-surface px-3 text-[11px] text-muted uppercase tracking-wider">or</span></div>
-                </div>
-                <button type="button" onClick={signInWithGoogle} className="w-full flex items-center justify-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-ink border border-neutral-200 hover:border-neutral-300 bg-surface transition-colors">
-                  <GoogleIcon size={17} /> Sign up with Google
-                </button>
-              </form>
-            )}
+                    {authError && (
+                      <div className="flex items-center gap-2 text-xs text-rose-600 border border-rose-200 bg-rose-50 px-3 py-2">
+                        <AlertCircle size={14} /> {authError}
+                      </div>
+                    )}
+                    <div className="relative py-1">
+                      <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-neutral-200" /></div>
+                      <div className="relative flex justify-center"><span className="bg-surface px-3 text-[11px] text-muted uppercase tracking-wider">or</span></div>
+                    </div>
+                    <button type="button" onClick={signInWithGoogle} className="w-full flex items-center justify-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-ink border border-neutral-200 hover:border-neutral-300 bg-surface transition-colors">
+                      <GoogleIcon size={17} /> Sign up with Google
+                    </button>
+                  </form>
+
+                  {/* ✅ Signup Success Modal - NOW OUTSIDE THE FORM */}
+                  {signUpSuccess && (
+                    <div className="fixed inset-0 z-50 flex items-center justify-center px-4 bg-ink/40">
+                      <div className="bg-white border border-neutral-200 rounded-xl p-8 max-w-md w-full text-center animate-fade-in">
+                        <div className="w-16 h-16 bg-emerald-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                          <Check size={32} className="text-emerald-600" />
+                        </div>
+                        <h2 className="text-xl font-bold text-ink">Check Your Email! 📧</h2>
+                        <p className="text-sm text-muted mt-2">
+                          We've sent a confirmation link to <strong>{founderEmail}</strong>.
+                          Please verify your email to continue.
+                        </p>
+                        <p className="text-xs text-muted mt-2">
+                          (Check your spam folder if you don't see it)
+                        </p>
+                        <button 
+                          onClick={() => {
+                            setSignUpSuccess(false)
+                            setTab('signin')
+                            setEmail(founderEmail)
+                          }}
+                          className="btn-primary w-full mt-6"
+                        >
+                          Back to Sign In
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
           </div>
-        </div>
 
-        <p className="text-center text-sm text-muted mt-6">
-          {tab === 'signin' ? (
-            <>Need an account? <button onClick={() => setTab('signup')} className="link-secondary">Create one</button></>
-          ) : (
-            <>Already registered? <button onClick={() => setTab('signin')} className="link-secondary">Sign in</button></>
-          )}
-        </p>
+          <p className="text-center text-sm text-muted mt-6">
+            {tab === 'signin' ? (
+              <>Need an account? <button onClick={() => { setTab('signup'); setSignUpSuccess(false) }} className="link-secondary">Create one</button></>
+            ) : (
+              <>Already registered? <button onClick={() => { setTab('signin'); setSignUpSuccess(false) }} className="link-secondary">Sign in</button></>
+            )}
+          </p>
 
-        {/* Footer links */}
-        <div className="flex items-center justify-center gap-4 mt-6 pb-4">
-          <button onClick={() => setLegalModal('terms')} className="text-xs text-muted hover:text-brand transition-colors flex items-center gap-1">
-            <Scroll size={12} /> Terms of Service
-          </button>
-          <span className="text-neutral-300">|</span>
-          <button onClick={() => setLegalModal('privacy')} className="text-xs text-muted hover:text-brand transition-colors flex items-center gap-1">
-            <FileText size={12} /> Privacy Policy
-          </button>
+          {/* Footer links */}
+          <div className="flex items-center justify-center gap-4 mt-6 pb-4">
+            <button onClick={() => setLegalModal('terms')} className="text-xs text-muted hover:text-brand transition-colors flex items-center gap-1">
+              <Scroll size={12} /> Terms of Service
+            </button>
+            <span className="text-neutral-300">|</span>
+            <button onClick={() => setLegalModal('privacy')} className="text-xs text-muted hover:text-brand transition-colors flex items-center gap-1">
+              <FileText size={12} /> Privacy Policy
+            </button>
+          </div>
         </div>
       </div>
 
+      {/* All Modals (unchanged) */}
       {/* Google OAuth Country Selection Modal */}
       {showCountryModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
