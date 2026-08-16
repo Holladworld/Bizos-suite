@@ -2,7 +2,8 @@
  * ToastContext - Enhanced toast with animations and positioning
  */
 
-import { createContext, useContext, useState, useCallback, useRef } from 'react'
+// ✅ FIXED: Add useEffect to imports
+import { createContext, useContext, useState, useCallback, useRef, useEffect } from 'react'
 import { CheckCircle, AlertTriangle, Info, X } from 'lucide-react'
 
 const ToastContext = createContext(null)
@@ -34,7 +35,7 @@ function ToastItem({ id, message, type = 'info', duration = 4000, onRemove, posi
     setTimeout(() => onRemove(id), 300)
   }, [id, onRemove])
 
-  // Auto dismiss
+  // ✅ useEffect is now imported
   useEffect(() => {
     if (duration === 0) return
     const timer = setTimeout(handleRemove, duration)
