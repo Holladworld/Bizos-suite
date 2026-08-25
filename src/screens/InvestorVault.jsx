@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { ArrowLeft, ShieldCheck, FileText, Download, Lock, CheckCircle2, AlertTriangle, Eye, Loader2, Building2 } from 'lucide-react'
 import { formatCurrency } from '../lib/format'
-import { vaultApi } from '../lib/api'
+import { investorAccessApi } from '../lib/investorAccessApi'
 import { getSignedUrlByPath } from '../lib/storage'
 
 export default function InvestorVault({ token, onExit }) {
@@ -20,23 +20,28 @@ export default function InvestorVault({ token, onExit }) {
         setLoading(false)
         return
       }
-      const { data, error: vErr } = await vaultApi.validateToken(token)
+      const { data, error: vErr } = await investorAccessApi.validateToken(token)
       if (!mounted) return
       if (vErr || !data) {
         setError('Invalid or expired token.')
         setLoading(false)
         return
       }
-      const comp = data.companies
+      const comp = data
       if (!comp) {
         setError('Company not found for this token.')
         setLoading(false)
         return
       }
       setCompany(comp)
-      setTokenInfo({ investor_email: data.investor_email, expires_at: data.expires_at })
-      const { data: vDocs } = await vaultApi.getVerifiedDocs(comp.id)
+      setTokenInfo({ investor_email: comp.investor_email, expires_at: comp.expires_at })
+      const { data: vDocs, error: docsErr } = await investorAccessApi.getVerifiedDocs(token)
       if (!mounted) return
+      if (docsErr) {
+        setError(docsErr.message || 'We could not load the verified documents for this vault.')
+        setLoading(false)
+        return
+      }
       setDocs(vDocs || [])
       setLoading(false)
     })()
@@ -116,103 +121,30 @@ export default function InvestorVault({ token, onExit }) {
         <section>
           <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-neutral-500 mb-4">Financial Summary</h2>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-            <div className="surface p-5">
-              <p className="text-xs text-muted">Income</p>
-              <p className="text-2xl font-bold text-ink mt-1">{formatCurrency(company?.income || 0, currency)}</p>
-            </div>
-            <div className="surface p-5">
-              <p className="text-xs text-muted">Expenses</p>
-              <p className="text-2xl font-bold text-ink mt-1">{formatCurrency(company?.expenses || 0, currency)}</p>
-            </div>
-            <div className="surface p-5">
-              <p className="text-xs text-muted">Profit</p>
-              <p className="text-2xl font-bold text-ink mt-1">{formatCurrency((company?.income || 0) - (company?.expenses || 0), currency)}</p>
-            </div>
+            <div className="surface p-5"><p className="text-xs text-muted">Income</p><p className="text-2xl font-bold text-ink mt-1">{formatCurrency(company?.income || 0, currency)}</p></div>
+            <div className="surface p-5"><p className="text-xs text-muted">Expenses</p><p className="text-2xl font-bold text-ink mt-1">{formatCurrency(company?.expenses || 0, currency)}</p></div>
+            <div className="surface p-5"><p className="text-xs text-muted">Profit</p><p className="text-2xl font-bold text-ink mt-1">{formatCurrency((company?.income || 0) - (company?.expenses || 0), currency)}</p></div>
           </div>
         </section>
 
         {company?.legal_compliance && company.legal_compliance.length > 0 && (
           <section>
             <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-neutral-500 mb-4">Legal Compliance Summary</h2>
-            <div className="surface divide-y divide-neutral-200">
-              {company.legal_compliance.map((item) => (
-                <div key={item.id} className="px-6 py-4 flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    {item.status === 'ok' ? <CheckCircle2 size={16} className="text-emerald-600" /> : <AlertTriangle size={16} className="text-amber-600" />}
-                    <span className="text-sm text-ink font-medium">{item.label}</span>
-                  </div>
-                  <span className="font-mono text-xs text-neutral-600">{item.value || '—'}</span>
-                </div>
-              ))}
-            </div>
+            <div className="surface divide-y divide-neutral-200">{company.legal_compliance.map((item) => (<div key={item.id} className="px-6 py-4 flex items-center justify-between"><div className="flex items-center gap-3">{item.status === 'ok' ? <CheckCircle2 size={16} className="text-emerald-600" /> : <AlertTriangle size={16} className="text-amber-600" />}<span className="text-sm text-ink font-medium">{item.label}</span></div><span className="font-mono text-xs text-neutral-600">{item.value || '—'}</span></div>))}</div>
           </section>
         )}
 
         <section>
-          <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-neutral-500 mb-4 flex items-center gap-2">
-            <ShieldCheck size={15} /> Chain Integrity
-          </h2>
-          <div className="surface p-6">
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <p className="text-sm text-ink">Tamper-evident audit chain</p>
-                <p className="font-mono text-xs text-neutral-500 mt-1">Chain ID: {company?.id ? company.id.slice(0, 8) : '—'}</p>
-              </div>
-              <button onClick={verifyChain} disabled={chainCheck.checking} className="btn-primary text-xs">
-                {chainCheck.checking ? 'Verifying…' : 'Verify Chain Integrity'}
-              </button>
-            </div>
-            {chainCheck.passed && (
-              <div className="flex items-center gap-2 text-sm text-emerald-700 animate-fade-in">
-                <CheckCircle2 size={16} />
-                <span className="font-semibold">Chain verified — no tampering detected.</span>
-              </div>
-            )}
-          </div>
+          <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-neutral-500 mb-4 flex items-center gap-2"><ShieldCheck size={15} /> Chain Integrity</h2>
+          <div className="surface p-6"><div className="flex items-center justify-between mb-4"><div><p className="text-sm text-ink">Tamper-evident audit chain</p><p className="font-mono text-xs text-neutral-500 mt-1">Chain ID: {company?.id ? company.id.slice(0, 8) : '—'}</p></div><button onClick={verifyChain} disabled={chainCheck.checking} className="btn-primary text-xs">{chainCheck.checking ? 'Verifying…' : 'Verify Chain Integrity'}</button></div>{chainCheck.passed && <div className="flex items-center gap-2 text-sm text-emerald-700 animate-fade-in"><CheckCircle2 size={16} /><span className="font-semibold">Chain verified — no tampering detected.</span></div>}</div>
         </section>
 
         <section>
-          <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-neutral-500 mb-4 flex items-center gap-2">
-            <FileText size={15} /> Verified Documents
-          </h2>
-          {docs.length > 0 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              {docs.map((doc) => (
-                <div key={doc.id} className="surface p-5 flex flex-col">
-                  <div className="flex items-start gap-3 mb-4">
-                    <div className="w-9 h-9 border border-neutral-200 bg-neutral-50 flex items-center justify-center shrink-0">
-                      <FileText size={15} className="text-neutral-400" />
-                    </div>
-                    <div>
-                      <p className="text-sm font-medium text-ink leading-tight">{doc.label}</p>
-                      <p className="font-mono text-[11px] text-neutral-500 mt-1 break-all">{doc.file_name || 'document.pdf'}</p>
-                    </div>
-                  </div>
-                  <div className="flex gap-1 mt-auto pt-4 border-t border-neutral-200">
-                    <button onClick={() => handleDownload(doc)} className="btn-ghost text-xs flex items-center gap-1 flex-1 justify-center" title="View">
-                      <Eye size={12} /> View
-                    </button>
-                    <button onClick={() => handleDownload(doc)} className="btn-ghost text-xs flex items-center gap-1 flex-1 justify-center" title="Download">
-                      <Download size={12} /> Download
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="surface p-10 text-center">
-              <FileText size={28} className="text-neutral-300 mx-auto mb-3" />
-              <p className="text-sm font-semibold text-ink">No verified documents available</p>
-              <p className="text-xs text-muted mt-1">Verified documents will appear here once the company completes verification.</p>
-            </div>
-          )}
+          <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-neutral-500 mb-4 flex items-center gap-2"><FileText size={15} /> Verified Documents</h2>
+          {docs.length > 0 ? <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">{docs.map((doc) => (<div key={doc.id} className="surface p-5 flex flex-col"><div className="flex items-start gap-3 mb-4"><div className="w-9 h-9 border border-neutral-200 bg-neutral-50 flex items-center justify-center shrink-0"><FileText size={15} className="text-neutral-400" /></div><div><p className="text-sm font-medium text-ink leading-tight">{doc.label}</p><p className="font-mono text-[11px] text-neutral-500 mt-1 break-all">{doc.file_name || 'document.pdf'}</p></div></div><div className="flex gap-1 mt-auto pt-4 border-t border-neutral-200"><button onClick={() => handleDownload(doc)} className="btn-ghost text-xs flex items-center gap-1 flex-1 justify-center" title="View"><Eye size={12} /> View</button><button onClick={() => handleDownload(doc)} className="btn-ghost text-xs flex items-center gap-1 flex-1 justify-center" title="Download"><Download size={12} /> Download</button></div></div>))}</div> : <div className="surface p-10 text-center"><FileText size={28} className="text-neutral-300 mx-auto mb-3" /><p className="text-sm font-semibold text-ink">No verified documents available</p><p className="text-xs text-muted mt-1">Verified documents will appear here once the company completes verification.</p></div>}
         </section>
 
-        {tokenInfo && (
-          <div className="text-center text-xs text-muted">
-            <p className="font-mono">Token expires: {tokenInfo.expires_at ? new Date(tokenInfo.expires_at).toLocaleDateString() : '—'}</p>
-          </div>
-        )}
+        {tokenInfo && <div className="text-center text-xs text-muted"><p className="font-mono">Token expires: {tokenInfo.expires_at ? new Date(tokenInfo.expires_at).toLocaleDateString() : '—'}</p></div>}
       </div>
     </div>
   )
