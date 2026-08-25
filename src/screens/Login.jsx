@@ -199,11 +199,19 @@ export default function Login({ onOnboarded }) {
       toast('Signed in successfully.', 'success')
       const { data: profile } = await supabase.from('profiles').select('role, company_id, onboarding_complete').eq('id', data.user.id).maybeSingle()
       const role = profile?.role || 'founder'
+
+      // ✅ Navigate directly to dashboard based on role
+      let targetView = 'admin' // default for founder
+      if (role === 'admin') targetView = 'platform'
+      else if (role === 'staff') targetView = 'staff'
+      else if (role === 'agent') targetView = 'agent-projects'
+      
       onOnboarded?.({ 
         email: email.trim(), 
         role, 
         companyId: profile?.company_id, 
-        onboardingComplete: profile?.onboarding_complete 
+        onboardingComplete: profile?.onboarding_complete,
+        targetView 
       })
     } catch (err) {
       setAuthError(err.message || 'Sign in failed. Please try again.')

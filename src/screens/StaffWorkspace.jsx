@@ -1,14 +1,14 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import { 
   CheckCircle2, AlertTriangle, Upload, Lock, Pencil, Trash2, Plus, 
   BookOpen, FileText, ClipboardList, ExternalLink, Eye, EyeOff, Users,
-  X, Check, User, Settings  // ✅ Added User and Settings
+  X, Check, User, Settings
 } from 'lucide-react'
 import { useLedger } from '../lib/LedgerContext'
-import { categories, docCategories } from '../data/seed'
+import { categories } from '../data/seed'
 import { formatCurrency, formatDate } from '../lib/format'
 import LedgerOverlay from '../components/LedgerOverlay'
-import { documentsApi, documentPermissionsApi, activityApi } from '../lib/api'
+import { documentsApi, documentPermissionsApi } from '../lib/api'
 import { useAuth } from '../hooks/useAuth'
 import { useToast } from '../lib/ToastContext'
 import { getSignedUrlByPath } from '../lib/storage'
@@ -21,59 +21,67 @@ import StaffPreferences from '../components/StaffPreferences'
 
 const TIME_WINDOW_MS = 30 * 60 * 1000
 
-const TABS = [
-  { id: 'ledger', label: 'My Ledger', icon: BookOpen },
-  { id: 'docs', label: 'Documents', icon: FileText },
-  { id: 'tasks', label: 'My Tasks', icon: ClipboardList },
-  { id: 'activity', label: 'Team Activity', icon: Users },
-]
-
-export default function StaffWorkspace({ activeTab, currency = 'NGN', dateFormat = 'DD/MM/YYYY' }) {
-  const [tab, setTab] = useState(activeTab || 'ledger')
+export default function StaffWorkspace({ activeTab, currency = 'NGN', dateFormat = 'DD/MM/YYYY', onNavigate }) {
   const { user, company } = useAuth()
 
-  return (
-    <div className="p-4 sm:p-8 lg:p-10 space-y-6 animate-fade-in">
-      <div>
-        <h1 className="text-2xl font-bold text-ink">Staff Workspace</h1>
-        <p className="text-sm text-muted mt-1">Manage your work and collaborate with your team.</p>
+  // ✅ If activeTab is 'profile', show StaffProfile
+  if (activeTab === 'profile') {
+    return (
+      <div className="p-4 sm:p-8 lg:p-10 space-y-6 animate-fade-in">
+        <h1 className="text-2xl font-bold text-ink">My Profile</h1>
+        <StaffProfile />
       </div>
+    )
+  }
 
-      <div className="flex border-b border-neutral-200 overflow-x-auto">
-        {TABS.map((t) => {
-          const Icon = t.icon
-          const active = tab === t.id
-          return (
-            <button
-              key={t.id}
-              onClick={() => setTab(t.id)}
-              className={`relative flex items-center gap-2 px-5 py-3 text-sm font-semibold transition-colors whitespace-nowrap focus:outline-none focus:ring-2 focus:ring-brand ${
-                active ? 'text-brand' : 'text-neutral-400 hover:text-neutral-600'
-              }`}
-            >
-              <Icon size={15} />
-              {t.label}
-              {active && <span className="absolute left-0 right-0 -bottom-px h-[2px] bg-brand" />}
-            </button>
-          )
-        })}
+  // ✅ If activeTab is 'preferences', show StaffPreferences
+  if (activeTab === 'preferences') {
+    return (
+      <div className="p-4 sm:p-8 lg:p-10 space-y-6 animate-fade-in">
+        <h1 className="text-2xl font-bold text-ink">My Preferences</h1>
+        <StaffPreferences 
+          prefs={{ country: 'Nigeria', currency: 'NGN', dateFormat: 'DD/MM/YYYY', timezone: 'Africa/Lagos (WAT)' }} 
+          onSave={() => {}} 
+        />
       </div>
+    )
+  }
 
-      {tab === 'ledger' && <LedgerTab currency={currency} dateFormat={dateFormat} />}
-      {tab === 'docs' && <DocsTab companyId={company?.id} userId={user?.id} />}
-      {tab === 'tasks' && <TasksTab isAdmin={false} />}
-      {tab === 'activity' && <ActivityTab companyId={company?.id} />}
+  // ✅ If activeTab is 'activity', show TeamActivityFeed
+  if (activeTab === 'activity') {
+    return (
+      <div className="p-4 sm:p-8 lg:p-10 space-y-6 animate-fade-in">
+        <div className="flex items-center justify-between mb-4">
+          <h1 className="text-2xl font-bold text-ink">Team Activity</h1>
+          <span className="text-sm text-muted">Recent updates</span>
+        </div>
+        <TeamActivityFeed companyId={company?.id} />
       </div>
-  )
+    )
+  }
+
+  // ✅ If activeTab is 'docs', show Documents
+  if (activeTab === 'docs') {
+    return <DocsView companyId={company?.id} userId={user?.id} />
+  }
+
+  // ✅ If activeTab is 'tasks', show Tasks (using TasksTab)
+  if (activeTab === 'tasks') {
+    return <TasksTab isAdmin={false} />
+  }
+
+  // ✅ DEFAULT: Show Ledger (activeTab === 'ledger')
+  return <LedgerView currency={currency} dateFormat={dateFormat} />
 }
 
 // ============================================================
-// LEDGER TAB - Staff sees only their own transactions
+// LEDGER VIEW - Full page
 // ============================================================
 
-function LedgerTab({ currency = 'NGN', dateFormat = 'DD/MM/YYYY' }) {
+function LedgerView({ currency = 'NGN', dateFormat = 'DD/MM/YYYY' }) {
   const { transactions, addTransaction, editTransaction, deleteTransaction, lockTransaction } = useLedger()
   const { user } = useAuth()
+  const { toast } = useToast()
   const [type, setType] = useState('income')
   const [amount, setAmount] = useState('')
   const [category, setCategory] = useState(categories[0])
@@ -83,9 +91,7 @@ function LedgerTab({ currency = 'NGN', dateFormat = 'DD/MM/YYYY' }) {
   const [savedFlash, setSavedFlash] = useState(false)
   const [editingId, setEditingId] = useState(null)
   const [ledgerOpen, setLedgerOpen] = useState(false)
-  const { toast } = useToast()
 
-  // ✅ Staff only sees their own transactions
   const myTransactions = transactions.filter(t => t.created_by === user?.id)
 
   const reset = () => {
@@ -97,8 +103,6 @@ function LedgerTab({ currency = 'NGN', dateFormat = 'DD/MM/YYYY' }) {
     e.preventDefault()
     const amt = Number(amount)
     if (!amount || isNaN(amt) || !description) return
-    
-    // ✅ Staff transactions are marked with their ID
     addTransaction({
       type: type === 'income' ? 'Income' : 'Expense',
       amount: type === 'income' ? Math.abs(amt) : -Math.abs(amt),
@@ -116,17 +120,17 @@ function LedgerTab({ currency = 'NGN', dateFormat = 'DD/MM/YYYY' }) {
   }
 
   return (
-    <div className="space-y-8">
+    <div className="p-4 sm:p-8 lg:p-10 space-y-8 animate-fade-in">
+      <div>
+        <h1 className="text-2xl font-bold text-ink">My Ledger</h1>
+        <p className="text-sm text-muted mt-1">Track your financial activity</p>
+      </div>
+
       <form onSubmit={save} className="surface p-7">
         <div className="flex items-center justify-between mb-6">
           <h3 className="text-base font-semibold text-ink">Add Transaction</h3>
-          {savedFlash && (
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 animate-fade-in">
-              <CheckCircle2 size={14} /> Transaction saved
-            </span>
-          )}
+          {savedFlash && <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 animate-fade-in"><CheckCircle2 size={14} /> Transaction saved</span>}
         </div>
-
         <fieldset className="mb-6">
           <legend className="label-above">Type</legend>
           <div className="flex gap-6">
@@ -138,35 +142,15 @@ function LedgerTab({ currency = 'NGN', dateFormat = 'DD/MM/YYYY' }) {
             ))}
           </div>
         </fieldset>
-
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-          <div>
-            <label className="label-above">Amount (₦)</label>
-            <input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} className="input-flat font-mono" placeholder="0" min="0" />
-          </div>
-          <div>
-            <label className="label-above">Category</label>
-            <select value={category} onChange={(e) => setCategory(e.target.value)} className="input-flat">
-              {categories.map((c) => (<option key={c}>{c}</option>))}
-            </select>
-          </div>
-          <div>
-            <label className="label-above">Date</label>
-            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="input-flat font-mono" />
-          </div>
+          <div><label className="label-above">Amount (₦)</label><input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} className="input-flat font-mono" placeholder="0" min="0" /></div>
+          <div><label className="label-above">Category</label><select value={category} onChange={(e) => setCategory(e.target.value)} className="input-flat">{categories.map((c) => (<option key={c}>{c}</option>))}</select></div>
+          <div><label className="label-above">Date</label><input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="input-flat font-mono" /></div>
         </div>
-
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mt-5">
-          <div>
-            <label className="label-above">Description</label>
-            <input type="text" value={description} onChange={(e) => setDescription(e.target.value)} className="input-flat" placeholder="e.g. Software subscription" />
-          </div>
-          <div>
-            <label className="label-above">Reference number</label>
-            <input type="text" value={reference} onChange={(e) => setReference(e.target.value)} className="input-flat font-mono" placeholder="REF-0000" />
-          </div>
+          <div><label className="label-above">Description</label><input type="text" value={description} onChange={(e) => setDescription(e.target.value)} className="input-flat" placeholder="e.g. Software subscription" /></div>
+          <div><label className="label-above">Reference number</label><input type="text" value={reference} onChange={(e) => setReference(e.target.value)} className="input-flat font-mono" placeholder="REF-0000" /></div>
         </div>
-
         <div className="flex gap-3 mt-7">
           <button type="button" onClick={reset} className="btn-secondary">Cancel</button>
           <button type="submit" className="btn-primary">Save Transaction</button>
@@ -273,19 +257,17 @@ function ImmutableTransactionsTable({ rows, onViewAll, editingId, setEditingId, 
             </div>
           )
         })}
-        {rows.length === 0 && (
-          <div className="px-6 py-10 text-center text-sm text-muted">No transactions found.</div>
-        )}
+        {rows.length === 0 && <div className="px-6 py-10 text-center text-sm text-muted">No transactions found.</div>}
       </div>
     </div>
   )
 }
 
 // ============================================================
-// DOCS TAB - Enhanced with stamps, permissions, and activity
+// DOCS VIEW
 // ============================================================
 
-function DocsTab({ companyId, userId }) {
+function DocsView({ companyId, userId }) {
   const [myDocs, setMyDocs] = useState([])
   const [allDocs, setAllDocs] = useState([])
   const [accessibleDocs, setAccessibleDocs] = useState([])
@@ -303,20 +285,14 @@ function DocsTab({ companyId, userId }) {
   const loadDocs = async () => {
     setLoading(true)
     try {
-      // 1. Get staff's own documents (can view/edit)
       const { data: myData } = await documentsApi.listForStaff(companyId, userId)
-      
-      // 2. Get ALL documents (stamps only)
       const { data: allData } = await documentsApi.list(companyId)
-      
-      // 3. Get documents staff has permission to view
       const { data: permsData } = await documentPermissionsApi.getStaffAccessibleDocuments(userId)
       
       setMyDocs(myData || [])
       setAllDocs(allData || [])
       setAccessibleDocs(permsData?.map(p => p.governance_documents) || [])
       
-      // 4. Get signed URLs for accessible documents
       const urls = {}
       const allDocsToFetch = [...(myData || []), ...(permsData?.map(p => p.governance_documents) || [])]
       for (const doc of allDocsToFetch) {
@@ -344,7 +320,6 @@ function DocsTab({ companyId, userId }) {
         category: 1,
         uploaded_by: user?.full_name || 'Staff',
       })
-      
       if (!result.error) {
         successCount++
       } else {
@@ -359,81 +334,47 @@ function DocsTab({ companyId, userId }) {
   }
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center py-12">
-        <Spinner size="lg" />
-      </div>
-    )
+    return <div className="flex items-center justify-center py-12"><Spinner size="lg" /></div>
   }
 
   return (
-    <div className="space-y-8">
-      {/* ============================================================
-          SECTION 1: Company Documents (Stamps Only)
-          ============================================================ */}
+    <div className="p-4 sm:p-8 lg:p-10 space-y-8 animate-fade-in">
+      <div>
+        <h1 className="text-2xl font-bold text-ink">Documents</h1>
+        <p className="text-sm text-muted mt-1">View and manage your documents</p>
+      </div>
+
       <Card className="p-6">
         <div className="flex items-center justify-between mb-4">
-          <div>
-            <h3 className="text-sm font-semibold text-ink">Company Documents</h3>
-            <p className="text-xs text-muted mt-0.5">View-only stamps of all documents in the company</p>
-          </div>
+          <div><h3 className="text-sm font-semibold text-ink">Company Documents</h3><p className="text-xs text-muted mt-0.5">View-only stamps of all documents in the company</p></div>
           <Badge variant="default">{allDocs.length} total</Badge>
         </div>
-        
         <div className="divide-y divide-neutral-200 border border-neutral-200 rounded-lg">
           {allDocs.length === 0 ? (
-            <div className="px-6 py-8 text-center text-sm text-muted">
-              No documents uploaded yet.
-            </div>
+            <div className="px-6 py-8 text-center text-sm text-muted">No documents uploaded yet.</div>
           ) : (
             allDocs.map((doc) => {
               const isMine = doc.uploaded_by_id === userId
               const hasAccess = accessibleDocs.some(d => d.id === doc.id)
               const canView = isMine || hasAccess
-              
               return (
                 <div key={doc.id} className="px-6 py-4 flex items-center justify-between">
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <p className="text-sm font-medium text-ink truncate">{doc.label}</p>
-                      {isMine && (
-                        <Badge variant="primary" size="sm">My Upload</Badge>
-                      )}
-                      {hasAccess && !isMine && (
-                        <Badge variant="success" size="sm">
-                          <Eye size={10} className="mr-1" /> Access
-                        </Badge>
-                      )}
-                      {!hasAccess && !isMine && (
-                        <Badge variant="default" size="sm">
-                          <EyeOff size={10} className="mr-1" /> Stamp Only
-                        </Badge>
-                      )}
+                      {isMine && <Badge variant="primary" size="sm">My Upload</Badge>}
+                      {hasAccess && !isMine && <Badge variant="success" size="sm"><Eye size={10} className="mr-1" /> Access</Badge>}
+                      {!hasAccess && !isMine && <Badge variant="default" size="sm"><EyeOff size={10} className="mr-1" /> Stamp Only</Badge>}
                     </div>
                     <div className="flex items-center gap-3 mt-1 text-xs text-muted">
                       <span>Uploaded by: {doc.uploaded_by || 'Unknown'}</span>
                       <span>•</span>
                       <span className="font-mono">{formatDate(doc.created_at)}</span>
-                      {doc.status && (
-                        <>
-                          <span>•</span>
-                          <DocStatusBadge status={doc.status} />
-                        </>
-                      )}
+                      {doc.status && <><span>•</span><DocStatusBadge status={doc.status} /></>}
                     </div>
                   </div>
                   <div className="flex items-center gap-2 ml-4">
-                    {canView && signedUrls[doc.id] && (
-                      <a 
-                        href={signedUrls[doc.id]} 
-                        target="_blank" 
-                        rel="noopener noreferrer"
-                        className="text-brand hover:text-brand-dark text-sm"
-                        title="View document"
-                      >
-                        <Eye size={14} />
-                      </a>
-                    )}
+                    {canView && signedUrls[doc.id] && <a href={signedUrls[doc.id]} target="_blank" rel="noopener noreferrer" className="text-brand hover:text-brand-dark text-sm"><Eye size={14} /></a>}
                   </div>
                 </div>
               )
@@ -442,23 +383,14 @@ function DocsTab({ companyId, userId }) {
         </div>
       </Card>
 
-      {/* ============================================================
-          SECTION 2: My Documents (Full Access)
-          ============================================================ */}
       <Card className="p-6">
         <div className="flex items-center justify-between mb-4">
-          <div>
-            <h3 className="text-sm font-semibold text-ink">My Documents</h3>
-            <p className="text-xs text-muted mt-0.5">Documents you've uploaded - full access</p>
-          </div>
+          <div><h3 className="text-sm font-semibold text-ink">My Documents</h3><p className="text-xs text-muted mt-0.5">Documents you've uploaded - full access</p></div>
           <Badge variant="primary">{myDocs.length}</Badge>
         </div>
-        
         <div className="divide-y divide-neutral-200 border border-neutral-200 rounded-lg">
           {myDocs.length === 0 ? (
-            <div className="px-6 py-8 text-center text-sm text-muted">
-              You haven't uploaded any documents yet.
-            </div>
+            <div className="px-6 py-8 text-center text-sm text-muted">You haven't uploaded any documents yet.</div>
           ) : (
             myDocs.map((doc) => (
               <div key={doc.id} className="px-6 py-4">
@@ -470,25 +402,11 @@ function DocsTab({ companyId, userId }) {
                       <span>•</span>
                       <DocStatusBadge status={doc.status} />
                     </div>
-                    {signedUrls[doc.id] && (
-                      <a 
-                        href={signedUrls[doc.id]} 
-                        target="_blank" 
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-xs text-brand hover:text-brand-dark mt-1"
-                      >
-                        <ExternalLink size={10} /> View file
-                      </a>
-                    )}
+                    {signedUrls[doc.id] && <a href={signedUrls[doc.id]} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs text-brand hover:text-brand-dark mt-1"><ExternalLink size={10} /> View file</a>}
                   </div>
                 </div>
-                
-                {/* ✅ Document Permission Manager - Staff can see who has access */}
                 <div className="mt-3 pt-3 border-t border-neutral-100">
-                  <DocumentPermissionManager 
-                    documentId={doc.id} 
-                    documentLabel={doc.label}
-                  />
+                  <DocumentPermissionManager documentId={doc.id} documentLabel={doc.label} />
                 </div>
               </div>
             ))
@@ -496,22 +414,10 @@ function DocsTab({ companyId, userId }) {
         </div>
       </Card>
 
-      {/* ============================================================
-          SECTION 3: Upload Document
-          ============================================================ */}
       <Card className="p-6">
         <h3 className="text-sm font-semibold text-ink mb-4">Upload Document</h3>
-        <DocumentUpload 
-          onUpload={handleUpload} 
-          multiple={false}
-          label="Upload Document"
-          description="Drop your document here or click to browse"
-        />
-        {uploading && (
-          <div className="mt-3 flex items-center gap-2 text-sm text-muted">
-            <Spinner size="sm" /> Uploading...
-          </div>
-        )}
+        <DocumentUpload onUpload={handleUpload} multiple={false} label="Upload Document" description="Drop your document here or click to browse" />
+        {uploading && <div className="mt-3 flex items-center gap-2 text-sm text-muted"><Spinner size="sm" /> Uploading...</div>}
       </Card>
     </div>
   )
@@ -533,26 +439,24 @@ function DocStatusBadge({ status }) {
     draft: { label: 'Draft', variant: 'primary' },
     awaiting: { label: 'Awaiting Verification', variant: 'warning' },
   }
-  
   const meta = statusMap[status] || { label: status, variant: 'default' }
   return <Badge variant={meta.variant} size="sm">{meta.label}</Badge>
 }
 
 // ============================================================
-// TASKS TAB - Staff sees only their tasks
+// TASKS TAB - Exported for AdminDashboard usage
 // ============================================================
 
 export function TasksTab({ isAdmin }) {
   const { tasks, addTask, setTaskStatus, deleteTask, staff } = useLedger()
   const { user } = useAuth()
+  const { toast } = useToast()
   const [showForm, setShowForm] = useState(false)
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [dueDate, setDueDate] = useState('')
   const [assignee, setAssignee] = useState(staff[0]?.name || '')
-  const { toast } = useToast()
 
-  // ✅ Staff only sees tasks assigned to them
   const myTasks = tasks.filter(t => t.assignee === user?.full_name)
 
   const create = (e) => {
@@ -564,35 +468,22 @@ export function TasksTab({ isAdmin }) {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="p-4 sm:p-8 lg:p-10 space-y-6 animate-fade-in">
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-sm font-semibold text-ink">My Tasks</h3>
-          <p className="text-xs text-muted mt-0.5">Tasks assigned to you</p>
+          <h1 className="text-2xl font-bold text-ink">My Tasks</h1>
+          <p className="text-sm text-muted mt-1">Tasks assigned to you</p>
         </div>
-        {isAdmin && (
-          <button onClick={() => setShowForm((s) => !s)} className="btn-primary text-xs flex items-center gap-1.5">
-            <Plus size={14} /> New Task
-          </button>
-        )}
+        {isAdmin && <button onClick={() => setShowForm((s) => !s)} className="btn-primary text-xs flex items-center gap-1.5"><Plus size={14} /> New Task</button>}
       </div>
 
       {isAdmin && showForm && (
         <form onSubmit={create} className="surface p-6 space-y-5 animate-fade-in">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-            <div>
-              <label className="label-above">Title</label>
-              <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} className="input-flat" placeholder="Task title" />
-            </div>
-            <div>
-              <label className="label-above">Due Date</label>
-              <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} className="input-flat font-mono" />
-            </div>
+            <div><label className="label-above">Title</label><input type="text" value={title} onChange={(e) => setTitle(e.target.value)} className="input-flat" placeholder="Task title" /></div>
+            <div><label className="label-above">Due Date</label><input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} className="input-flat font-mono" /></div>
           </div>
-          <div>
-            <label className="label-above">Description</label>
-            <input type="text" value={description} onChange={(e) => setDescription(e.target.value)} className="input-flat" placeholder="Task description" />
-          </div>
+          <div><label className="label-above">Description</label><input type="text" value={description} onChange={(e) => setDescription(e.target.value)} className="input-flat" placeholder="Task description" /></div>
           <div>
             <label className="label-above">Assignee</label>
             <select value={assignee} onChange={(e) => setAssignee(e.target.value)} className="input-flat">
@@ -601,10 +492,7 @@ export function TasksTab({ isAdmin }) {
             </select>
             {staff.length === 0 && <p className="text-xs text-rose-600 mt-1">No staff members. Add a staff member first.</p>}
           </div>
-          <div className="flex gap-3">
-            <button type="button" onClick={() => setShowForm(false)} className="btn-secondary">Cancel</button>
-            <button type="submit" className="btn-primary">Create Task</button>
-          </div>
+          <div className="flex gap-3"><button type="button" onClick={() => setShowForm(false)} className="btn-secondary">Cancel</button><button type="submit" className="btn-primary">Create Task</button></div>
         </form>
       )}
 
@@ -625,27 +513,20 @@ export function TasksTab({ isAdmin }) {
             </div>
             <div className="flex gap-2 mt-3">
               {task.status !== 'Completed' && (
-                <button
-                  onClick={() => setTaskStatus(task.id, task.status === 'Pending' ? 'In Progress' : 'Completed')}
-                  className="btn-ghost text-xs"
-                >
+                <button onClick={() => setTaskStatus(task.id, task.status === 'Pending' ? 'In Progress' : 'Completed')} className="btn-ghost text-xs">
                   {task.status === 'Pending' ? 'Mark In Progress' : 'Mark Completed'}
                 </button>
               )}
               {isAdmin && (
                 <>
-                  {task.status === 'Completed' && (
-                    <button onClick={() => setTaskStatus(task.id, 'Pending')} className="btn-ghost text-xs">Reopen</button>
-                  )}
+                  {task.status === 'Completed' && <button onClick={() => setTaskStatus(task.id, 'Pending')} className="btn-ghost text-xs">Reopen</button>}
                   <button onClick={() => deleteTask(task.id)} className="text-neutral-400 hover:text-rose-600 text-xs px-2">Delete</button>
                 </>
               )}
             </div>
           </div>
         ))}
-        {myTasks.length === 0 && (
-          <div className="px-6 py-10 text-center text-sm text-muted">No tasks assigned to you.</div>
-        )}
+        {myTasks.length === 0 && <div className="px-6 py-10 text-center text-sm text-muted">No tasks assigned to you.</div>}
       </div>
     </div>
   )
@@ -658,18 +539,4 @@ function TaskStatusBadge({ status }) {
     Completed: 'border-emerald-300 text-emerald-700 bg-emerald-50',
   }
   return <span className={`inline-flex items-center px-2 py-0.5 text-[11px] font-semibold border ${map[status] || ''}`}>{status}</span>
-}
-
-// ============================================================
-// ACTIVITY TAB
-// ============================================================
-
-function ActivityTab({ companyId }) {
-  return (
-    <div className="space-y-6">
-      <Card className="p-6">
-        <TeamActivityFeed companyId={companyId} />
-      </Card>
-    </div>
-  )
 }

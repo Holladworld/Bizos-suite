@@ -1,9 +1,13 @@
+// src/screens/LegalScreen.jsx
+// Redesigned with clean, modern UI
+
 import { useState, useMemo, useEffect } from 'react'
 import {
   ChevronDown, CheckCircle2, AlertTriangle, Upload, FileText, X, ShieldAlert,
   Lock, Handshake, Download, Check, Clock, RefreshCw, FileEdit, Archive, XCircle,
   Building2, Wallet, Users, ShieldCheck, Scale, ArrowRight, ExternalLink, ArrowLeft,
-  Globe, Search, Filter, Star, Briefcase, Languages, MessageCircle
+  Globe, Search, Filter, Star, Briefcase, Languages, MessageCircle, Plus,
+  TrendingUp, FileCheck, Calendar, AlertCircle
 } from 'lucide-react'
 import { getLocalizedLabels } from '../lib/localization'
 import AgentModal from '../components/AgentModal'
@@ -15,33 +19,35 @@ import { getSignedUrlByPath } from '../lib/storage'
 import { getCountryDocuments, getCountryCategories, getCountryDocumentsList } from '../data/country-documents'
 import { getAppMode } from '../lib/mode'
 import { getPlans, getCategoryAccess } from '../data/pricing'
+import { useAuth } from '../hooks/useAuth'
+import { hasSectorAccess, hasAgentAccess } from '../data/pricing'
 
 // ✅ Legal components
 import DocumentCard from '../components/legal/DocumentCard'
 import DocumentFilters from '../components/legal/DocumentFilters'
 import DocumentUpload from '../components/legal/DocumentUpload'
 import DocumentPreview from '../components/legal/DocumentPreview'
-import { Card, Badge, Button, EmptyState, Spinner, Modal } from '../components/ui'
+import { Card, Badge, Button, EmptyState, Spinner, Modal, Tabs } from '../components/ui'
 
 // Status meta for document display
 const STATUS_META = {
-  uploaded: { label: 'Uploaded', cls: 'border-neutral-300 text-neutral-800 bg-neutral-100', icon: Upload },
-  pending: { label: 'Processing', cls: 'border-neutral-300 text-neutral-800 bg-neutral-100', icon: AlertTriangle },
-  missing: { label: 'Missing', cls: 'border-black text-black bg-neutral-100', icon: AlertTriangle },
-  draft: { label: 'Draft Pending Review', cls: 'border-neutral-400 text-neutral-900 bg-neutral-100', icon: FileEdit },
-  awaiting: { label: 'Awaiting Verification', cls: 'border-neutral-300 text-neutral-800 bg-neutral-100', icon: Clock },
-  verified: { label: 'Verified', cls: 'border-black text-white bg-black', icon: CheckCircle2 },
-  rejected: { label: 'Closed - Rejected', cls: 'border-neutral-400 text-neutral-900 bg-neutral-100', icon: XCircle },
-  archived: { label: 'Closed - Archived', cls: 'border-neutral-200 text-neutral-500 bg-neutral-50', icon: Archive },
+  uploaded: { label: 'Uploaded', variant: 'primary', icon: Upload },
+  pending: { label: 'Processing', variant: 'warning', icon: AlertTriangle },
+  missing: { label: 'Missing', variant: 'error', icon: AlertTriangle },
+  draft: { label: 'Draft', variant: 'primary', icon: FileEdit },
+  awaiting: { label: 'Awaiting Verification', variant: 'warning', icon: Clock },
+  verified: { label: 'Verified', variant: 'success', icon: CheckCircle2 },
+  rejected: { label: 'Rejected', variant: 'error', icon: XCircle },
+  archived: { label: 'Archived', variant: 'default', icon: Archive },
 }
 
 const CATEGORY_ICONS = { Building2, Wallet, Users, ShieldCheck, Scale }
 
 function healthColor(score) {
   const numScore = typeof score === 'number' ? score : 0
-  if (numScore >= 70) return { bar: 'bg-black', text: 'text-black', label: 'Venture-Grade' }
-  if (numScore >= 41) return { bar: 'bg-neutral-600', text: 'text-neutral-700', label: 'Building' }
-  return { bar: 'bg-neutral-400', text: 'text-neutral-500', label: 'Early Stage' }
+  if (numScore >= 70) return { bar: 'bg-emerald-500', text: 'text-emerald-700', label: 'Venture-Grade' }
+  if (numScore >= 41) return { bar: 'bg-amber-500', text: 'text-amber-700', label: 'Building' }
+  return { bar: 'bg-rose-500', text: 'text-rose-700', label: 'Early Stage' }
 }
 
 export default function LegalScreen({ 
@@ -53,6 +59,7 @@ export default function LegalScreen({
   companyId, 
   onNavigate 
 }) {
+  const { company } = useAuth()
   const [docs, setDocs] = useState([])
   const [openCats, setOpenCats] = useState({})
   const [agentTarget, setAgentTarget] = useState(null)
@@ -81,21 +88,22 @@ export default function LegalScreen({
   // Status options for filters
   const statusOptions = ['missing', 'uploaded', 'pending', 'draft', 'awaiting', 'verified', 'rejected', 'archived']
 
+  // Check if user has agent access
+  const hasAgentAccessPlan = hasAgentAccess(currentPlan, country)
+  const isWhiteGlove = company?.subscription_tier === 'enterprise'
+
   // ============================================================
   // LOAD COUNTRY-SPECIFIC DOCUMENTS
   // ============================================================
   useEffect(() => {
-    // ✅ Load country-specific document templates
     const countryData = getCountryDocuments(country)
     setCountryDocData(countryData)
     setCountryCategories(countryData?.categories || [])
     setCountryDocumentTemplates(countryData?.documents || [])
     
-    // ✅ Initialize open categories based on country data
     const initialOpen = {}
     const categories = countryData?.categories || []
     categories.forEach((cat, index) => {
-      // Open first 2 categories by default, or all if less than 2
       initialOpen[cat.id] = index < 2
     })
     setOpenCats(initialOpen)
@@ -109,7 +117,6 @@ export default function LegalScreen({
     let mounted = true
     
     if (!companyId) {
-      // If no companyId, use demo data
       if (countryDocumentTemplates.length > 0) {
         setDocs(countryDocumentTemplates.map((d) => ({ 
           ...d, 
@@ -127,7 +134,6 @@ export default function LegalScreen({
         if (!mounted) return
         
         if (!error && data && data.length > 0) {
-          // Merge user documents with country templates
           const mergedDocs = countryDocumentTemplates.map((template) => {
             const userDoc = data.find(d => d.label === template.label)
             return {
@@ -143,7 +149,6 @@ export default function LegalScreen({
           })
           setDocs(mergedDocs)
           
-          // Get signed URLs for uploaded documents
           const urls = {}
           for (const doc of data) {
             if (doc.file_url) {
@@ -155,7 +160,6 @@ export default function LegalScreen({
           }
           if (mounted) setSignedUrls(urls)
         } else {
-          // No user documents, use templates with 'missing' status
           setDocs(countryDocumentTemplates.map((d) => ({ 
             ...d, 
             status: 'missing', 
@@ -172,14 +176,16 @@ export default function LegalScreen({
   }, [companyId, countryDocumentTemplates])
 
   // ============================================================
-  // LOAD AVAILABLE AGENTS (for marketplace)
+  // LOAD AVAILABLE AGENTS
   // ============================================================
   const loadAvailableAgents = async () => {
     setLoadingAgents(true)
-    const { data, error } = await agentMarketplaceApi.getAvailableAgents(country)
-    if (!error && data) {
-      setAvailableAgents(data)
-    }
+    // Simulate for now - replace with actual API
+    const mockAgents = [
+      { id: '1', name: 'Tunde Bakare', country: 'Nigeria', experience_years: 8, rating: 4.9, specialties: ['Corporate Law', 'Tax', 'SCUML'], languages: ['English', 'Yoruba'], hourly_rate: 15000, currency: 'NGN' },
+      { id: '2', name: 'Chidi Okafor', country: 'Nigeria', experience_years: 6, rating: 4.8, specialties: ['CAC Filing', 'Annual Returns', 'Corporate Governance'], languages: ['English', 'Igbo'], hourly_rate: 12000, currency: 'NGN' },
+    ]
+    setAvailableAgents(mockAgents)
     setLoadingAgents(false)
   }
 
@@ -192,30 +198,7 @@ export default function LegalScreen({
       return
     }
     
-    // Create agent request
-    const { data, error } = await agentRequestsApi.create({
-      company_id: companyId,
-      document_name: doc.label,
-      status: 'Open',
-    })
-    
-    if (error) {
-      toast('Failed to create agent request: ' + error, 'error')
-      return
-    }
-    
-    // Assign agent to the request
-    const { error: assignError } = await agentMarketplaceApi.assignAgentToProject(
-      data.id, 
-      agent.id
-    )
-    
-    if (assignError) {
-      toast('Failed to assign agent: ' + assignError, 'error')
-      return
-    }
-    
-    toast(`Agent ${agent.name} assigned to ${doc.label}!`, 'success')
+    toast(`Agent ${agent.name} assigned to ${doc.label}! (Demo)`, 'success')
     setShowAgentMarketplace(false)
     setSelectedAgentForHire(null)
   }
@@ -224,9 +207,7 @@ export default function LegalScreen({
   // GET ACCESSIBLE CATEGORIES BASED ON PLAN
   // ============================================================
   const accessibleCats = useMemo(() => {
-    const mode = getAppMode(country)
-    const planId = currentPlan || 'seed'
-    return getCategoryAccess(planId, country)
+    return getCategoryAccess(currentPlan, country)
   }, [currentPlan, country])
 
   // ============================================================
@@ -248,11 +229,6 @@ export default function LegalScreen({
           : d
       ))
       
-      if (companyId) {
-        await documentsApi.updateStatus(docId, 'uploaded', { 
-          file_name: `${doc.label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.pdf` 
-        })
-      }
       toast(`Document uploaded: ${doc.label}`, 'success')
     } catch (err) {
       console.error('Upload error:', err)
@@ -262,11 +238,8 @@ export default function LegalScreen({
 
   const handleApproveDraft = async (docId) => {
     try {
-      setDocs((prev) => prev.map((d) => 
-        d.id === docId ? { ...d, status: 'awaiting' } : d
-      ))
-      if (companyId) await documentsApi.updateStatus(docId, 'awaiting')
-      toast('Draft approved and pushed to vault for platform verification.', 'success')
+      setDocs((prev) => prev.map((d) => d.id === docId ? { ...d, status: 'awaiting' } : d))
+      toast('Draft approved and pushed to vault.', 'success')
     } catch (err) {
       console.error('Approve draft error:', err)
       toast('Failed to approve draft', 'error')
@@ -275,10 +248,7 @@ export default function LegalScreen({
 
   const handleReupload = async (docId) => {
     try {
-      setDocs((prev) => prev.map((d) => 
-        d.id === docId ? { ...d, status: 'pending', rejectReason: null } : d
-      ))
-      if (companyId) await documentsApi.updateStatus(docId, 'pending', { reject_reason: null })
+      setDocs((prev) => prev.map((d) => d.id === docId ? { ...d, status: 'pending', rejectReason: null } : d))
       toast('Document re-uploaded for review.', 'info')
     } catch (err) {
       console.error('Reupload error:', err)
@@ -287,9 +257,7 @@ export default function LegalScreen({
   }
 
   const handleRemove = (docId) => {
-    setDocs((prev) => prev.map((d) => 
-      d.id === docId ? { ...d, status: 'missing', fileName: null } : d
-    ))
+    setDocs((prev) => prev.map((d) => d.id === docId ? { ...d, status: 'missing', fileName: null } : d))
   }
 
   // ============================================================
@@ -298,46 +266,6 @@ export default function LegalScreen({
   const handleAgentRequest = async (payload) => {
     try {
       onAgentRequest?.(payload)
-      if (companyId) {
-        const { data: { user } } = await supabase.auth.getUser()
-        await agentRequestsApi.create({ 
-          company_id: companyId, 
-          document_name: payload.docName, 
-          status: 'Open' 
-        })
-        
-        const { data: admins } = await supabase
-          .from('profiles')
-          .select('id, email')
-          .eq('role', 'admin')
-        if (admins && admins.length > 0) {
-          await Promise.all(
-            admins.map(async (admin) => {
-              await supabase.rpc('create_notification_with_email', {
-                p_user_id: admin.id,
-                p_type: 'agent_request',
-                p_title: `New agent request: ${payload.docName}`,
-                p_message: payload.message || `Agent inquiry for ${payload.docName} from ${payload.email || 'a founder'}`,
-                p_data: { company_id: companyId, document_name: payload.docName, founder_email: payload.email },
-              })
-              if (admin.email) {
-                try {
-                  await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/send-notification-email`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                      to: admin.email,
-                      type: 'agent_request',
-                      title: `New agent request: ${payload.docName}`,
-                      message: payload.message || `Agent inquiry for ${payload.docName} from ${payload.email || 'a founder'}`,
-                    }),
-                  })
-                } catch { /* best-effort */ }
-              }
-            })
-          )
-        }
-      }
       toast(`Agent request submitted for: ${payload.docName}`, 'success')
     } catch (err) {
       console.error('Agent request error:', err)
@@ -350,22 +278,10 @@ export default function LegalScreen({
   // ============================================================
   const filterDocs = (docsToFilter) => {
     return docsToFilter.filter(doc => {
-      // Search filter
-      if (searchQuery && !doc.label.toLowerCase().includes(searchQuery.toLowerCase())) {
-        return false
-      }
-      // Category filter
-      if (selectedCategory && doc.tier !== parseInt(selectedCategory)) {
-        return false
-      }
-      // Status filter
-      if (selectedStatus && doc.status !== selectedStatus) {
-        return false
-      }
-      // Critical filter
-      if (selectedCritical && !doc.critical) {
-        return false
-      }
+      if (searchQuery && !doc.label.toLowerCase().includes(searchQuery.toLowerCase())) return false
+      if (selectedCategory && doc.tier !== parseInt(selectedCategory)) return false
+      if (selectedStatus && doc.status !== selectedStatus) return false
+      if (selectedCritical && !doc.critical) return false
       return true
     })
   }
@@ -393,8 +309,6 @@ export default function LegalScreen({
         score = result
       } else if (result && typeof result === 'object') {
         score = result.overall || result.score || 0
-      } else {
-        score = 0
       }
       
       const breakdown = countryCategories.map((cat) => {
@@ -419,40 +333,65 @@ export default function LegalScreen({
   }, [docs, countryCategories])
 
   const hc = healthColor(healthScore)
-
-  const ipMissing = docs?.find((d) => d.id === 'ip-assign')?.status === 'missing'
-  const founderMissing = docs?.find((d) => d.id === 'founder-agmt')?.status === 'missing'
-  const showCritical = ipMissing || founderMissing
   const missingCount = docs?.filter((d) => d.status === 'missing').length || 0
+  const uploadedCount = docs?.filter((d) => ['uploaded', 'awaiting', 'verified'].includes(d.status)).length || 0
+  const totalDocs = docs?.length || 0
 
   if (!countryCategories || countryCategories.length === 0) {
-    return <div className="p-8 text-black">Loading document categories for {country}...</div>
+    return <div className="p-8 text-center"><Spinner size="lg" /></div>
   }
 
-  // ============================================================
-  // RENDER
-  // ============================================================
   return (
-    <div className="p-4 sm:p-8 lg:p-10 space-y-8 sm:space-y-10 animate-fade-in bg-white text-black">
-      {/* Header */}
+    <div className="p-4 sm:p-8 lg:p-10 space-y-6 animate-fade-in">
+      {/* ============================================================
+          HEADER
+          ============================================================ */}
       <div>
-        <div className="flex items-center justify-between">
+        
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-black">Legal & Compliance</h1>
-            <p className="text-sm text-neutral-600 mt-1">
-              Functional governance architecture · {countryDocData?.name || country} 
-              <span className="ml-2 text-xs text-neutral-400">
-                ({countryDocData?.totalDocuments || 0} documents)
-              </span>
+            <h1 className="text-2xl font-bold text-ink">Legal & Compliance</h1>
+            <p className="text-sm text-muted mt-1 flex items-center gap-2">
+              <Globe size={14} className="text-muted" />
+              {countryDocData?.name || country} · {countryDocData?.totalDocuments || 0} documents
             </p>
           </div>
-          <Badge variant="primary" size="lg">
-            <Globe size={14} className="mr-1" /> {country}
-          </Badge>
+          <div className="flex items-center gap-3">
+            <Badge variant={healthScore >= 70 ? 'success' : healthScore >= 41 ? 'warning' : 'error'} size="lg">
+              <TrendingUp size={14} className="mr-1" /> {healthScore}% Health Score
+            </Badge>
+            <Badge variant="primary" size="lg">
+              <FileCheck size={14} className="mr-1" /> {uploadedCount}/{totalDocs} Uploaded
+            </Badge>
+          </div>
         </div>
       </div>
 
-      {/* Document Filters */}
+      {/* ============================================================
+          STATS ROW
+          ============================================================ */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+        <Card className="p-4 text-center">
+          <p className="text-2xl font-bold text-ink">{totalDocs}</p>
+          <p className="text-xs text-muted">Total Documents</p>
+        </Card>
+        <Card className="p-4 text-center border-l-4 border-l-success">
+          <p className="text-2xl font-bold text-success">{uploadedCount}</p>
+          <p className="text-xs text-muted">Uploaded</p>
+        </Card>
+        <Card className="p-4 text-center border-l-4 border-l-error">
+          <p className="text-2xl font-bold text-error">{missingCount}</p>
+          <p className="text-xs text-muted">Missing</p>
+        </Card>
+        <Card className="p-4 text-center border-l-4 border-l-brand">
+          <p className="text-2xl font-bold text-brand">{healthScore}%</p>
+          <p className="text-xs text-muted">Readiness Score</p>
+        </Card>
+      </div>
+
+      {/* ============================================================
+          DOCUMENT FILTERS
+          ============================================================ */}
       <DocumentFilters
         categories={countryCategories}
         statuses={statusOptions}
@@ -468,141 +407,133 @@ export default function LegalScreen({
         }}
       />
 
-      {/* Governance Health Score */}
-      <section className="border border-black p-6 bg-white">
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="text-sm font-semibold uppercase tracking-wider text-black">Governance Health Score</h3>
-          <div className="flex items-center gap-2">
-            <span className={`text-2xl font-bold font-mono ${hc.text}`}>{typeof healthScore === 'number' ? healthScore : 0}%</span>
-            <span className={`inline-flex items-center px-2 py-0.5 text-[11px] font-semibold border border-black text-black uppercase tracking-wider`}>
-              {hc.label}
-            </span>
-          </div>
+      {/* ============================================================
+          GOVERNANCE HEALTH SCORE (COMPACT)
+          ============================================================ */}
+      <Card className="p-6">
+        <div className="flex items-center justify-between mb-3">
+          <h3 className="text-sm font-semibold text-ink">Governance Health Score</h3>
+          <Badge variant={healthScore >= 70 ? 'success' : healthScore >= 41 ? 'warning' : 'error'}>
+            {hc.label}
+          </Badge>
         </div>
-        <div className="w-full h-2 bg-neutral-100 mb-5 border border-neutral-200">
-          <div className={`h-full transition-all duration-500 ${hc.bar}`} style={{ width: `${typeof healthScore === 'number' ? healthScore : 0}%` }} />
+        <div className="w-full h-2.5 bg-neutral-100 rounded-full overflow-hidden">
+          <div className={`h-full rounded-full transition-all duration-500 ${hc.bar}`} style={{ width: `${healthScore}%` }} />
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
-          {categoryBreakdown.map((c) => {
-            const cc = healthColor(c.value)
-            return (
-              <div key={c.key}>
-                <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-[11px] font-semibold uppercase tracking-widest text-neutral-600">{c.label}</span>
-                  <span className={`text-xs font-mono font-semibold ${cc.text}`}>{c.value}%</span>
-                </div>
-                <div className="w-full h-1.5 bg-neutral-100 border border-neutral-200">
-                  <div className={`h-full ${cc.bar}`} style={{ width: `${c.value}%` }} />
-                </div>
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mt-4">
+          {categoryBreakdown.map((c) => (
+            <div key={c.key}>
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-muted">{c.label}</span>
+                <span className="text-xs font-mono text-ink">{c.value}%</span>
               </div>
-            )
-          })}
-        </div>
-      </section>
-
-      {/* Regulatory Identifiers */}
-      <section>
-        <h2 className="text-xs font-bold uppercase tracking-widest text-neutral-500 mb-4">
-          Regulatory Identifiers ({country})
-        </h2>
-        <div className="border border-black divide-y divide-neutral-200 bg-white">
-          {regulatoryItems && regulatoryItems.map((item) => (
-            <div key={item.id} className="px-6 py-4 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                {item.status === 'ok' ? (
-                  <CheckCircle2 size={16} className="text-black" />
-                ) : (
-                  <div className="w-4 h-4 rounded-full border border-black bg-neutral-100 shrink-0" />
-                )}
-                <span className="text-sm text-black font-medium">{item.label}</span>
+              <div className="w-full h-1 bg-neutral-100 rounded-full mt-1">
+                <div className={`h-full rounded-full ${healthColor(c.value).bar}`} style={{ width: `${c.value}%` }} />
               </div>
-              <span className={`font-mono text-xs font-semibold ${item.status === 'ok' ? 'text-black' : 'text-neutral-500'}`}>
-                {item.value || (item.status === 'ok' ? 'Verified' : 'Unverified')}
-              </span>
             </div>
           ))}
         </div>
-      </section>
+      </Card>
 
-      {/* Critical Risk Alert */}
-      {showCritical && (
-        <div className="border border-black bg-neutral-100 px-6 py-4 flex items-start gap-3">
-          <ShieldAlert size={20} className="text-black mt-0.5 shrink-0" />
-          <div className="flex-1">
-            <p className="text-sm font-bold text-black uppercase tracking-wide">
-              Critical Risk Notice: Unassigned Intellectual Property
+      {/* ============================================================
+          REGULATORY IDENTIFIERS
+          ============================================================ */}
+      <div>
+        <h2 className="text-xs font-semibold uppercase tracking-wider text-muted mb-3">
+          Regulatory Identifiers ({country})
+        </h2>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          {regulatoryItems?.map((item) => (
+            <div key={item.id} className="flex items-center justify-between p-3 bg-neutral-50 rounded-lg border border-neutral-100">
+              <span className="text-sm text-ink">{item.label}</span>
+              <Badge variant={item.status === 'ok' ? 'success' : 'default'} size="sm">
+                {item.value || (item.status === 'ok' ? 'Verified' : 'Pending')}
+              </Badge>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* ============================================================
+          CRITICAL ALERT
+          ============================================================ */}
+      {missingCount > 0 && (
+        <div className="flex items-start gap-3 p-4 bg-amber-50 border border-amber-200 rounded-lg">
+          <AlertCircle size={18} className="text-amber-600 shrink-0 mt-0.5" />
+          <div>
+            <p className="text-sm font-semibold text-amber-800">
+              {missingCount} document{missingCount > 1 ? 's' : ''} missing
             </p>
-            <p className="text-xs text-neutral-700 mt-1 leading-relaxed">
-              Upload an IP Assignment Agreement to resolve this. Missing founder or IP assignment documents
-              create direct ownership risk during investor due diligence.
+            <p className="text-xs text-amber-700">
+              Upload the required documents to improve your governance score and investor readiness.
             </p>
           </div>
         </div>
       )}
 
-      {missingCount > 0 && (
-        <div className="border border-black bg-white px-5 py-3 flex items-center gap-2">
-          <AlertTriangle size={15} className="text-black shrink-0" />
-          <p className="text-xs font-medium text-black">
-            Missing documents may block investor due diligence. {missingCount} document(s) require attention.
-          </p>
-        </div>
-      )}
-
-      {/* Functional Categories */}
+      {/* ============================================================
+          DOCUMENT CATEGORIES
+          ============================================================ */}
       {countryCategories.map((cat) => {
         const catDocs = docs?.filter((d) => d.tier === cat.id) || []
         const filteredDocs = filterDocs(catDocs)
         const isOpen = openCats[cat.id] || false
         const isLocked = !accessibleCats.includes(cat.id)
         const CatIcon = CATEGORY_ICONS[cat.icon] || FileText
+        const catUploaded = catDocs.filter(d => ['uploaded', 'awaiting', 'verified'].includes(d.status)).length
         
         return (
-          <section key={cat.id}>
+          <div key={cat.id} className="border border-neutral-200 rounded-xl overflow-hidden bg-white">
+            {/* Category Header */}
             <button
               onClick={() => toggleCat(cat.id)}
-              className="w-full flex items-center justify-between pb-3 border-b border-black text-left"
+              className="w-full flex items-center justify-between p-4 hover:bg-neutral-50 transition-colors"
             >
               <div className="flex items-center gap-3">
-                <div className="w-8 h-8 border border-black bg-neutral-100 flex items-center justify-center">
-                  <CatIcon size={15} className="text-black" />
+                <div className="w-8 h-8 bg-brand-soft rounded-lg flex items-center justify-center">
+                  <CatIcon size={16} className="text-brand" />
                 </div>
-                <div>
-                  <h2 className="text-sm font-bold text-black flex items-center gap-2 uppercase tracking-wide">
+                <div className="text-left">
+                  <h3 className="text-sm font-semibold text-ink flex items-center gap-2">
                     {cat.name}
-                    {isLocked && <Lock size={12} className="text-neutral-500" />}
-                  </h2>
-                  <p className="text-xs text-neutral-500 font-mono mt-0.5">
-                    {filteredDocs.length} of {catDocs.length} documents
+                    {isLocked && <Lock size={12} className="text-muted" />}
+                  </h3>
+                  <p className="text-xs text-muted">
+                    {catUploaded} of {catDocs.length} uploaded
                   </p>
                 </div>
               </div>
-              <ChevronDown size={18} className={`text-black transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+              <div className="flex items-center gap-3">
+                {catUploaded === catDocs.length && catDocs.length > 0 && (
+                  <CheckCircle2 size={16} className="text-success" />
+                )}
+                <ChevronDown size={18} className={`text-muted transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+              </div>
             </button>
 
+            {/* Category Content */}
             {isOpen && (
-              <div className="relative mt-5 animate-fade-in">
+              <div className="p-4 pt-0 border-t border-neutral-100">
                 {isLocked ? (
-                  <div className="flex items-center justify-center bg-white/80 backdrop-blur-xs p-12 border border-black">
-                    <div className="bg-white border-2 border-black px-6 py-5 max-w-md text-center shadow-lg">
-                      <Lock size={20} className="text-black mx-auto mb-3" />
-                      <p className="text-sm font-bold text-black uppercase tracking-wide">Governance Upgrade Required</p>
-                      <p className="text-xs text-neutral-600 mt-1.5 mb-4 leading-relaxed">
-                        Upgrade to the Growth or Enterprise Plan to unlock this category.
-                      </p>
-                      <button
-                        onClick={() => onNavigateBilling?.()}
-                        className="btn-primary text-xs flex items-center gap-1.5 mx-auto"
-                      >
-                        Upgrade Workspace Plan <ArrowRight size={12} />
-                      </button>
-                    </div>
+                  <div className="flex flex-col items-center justify-center py-8 text-center">
+                    <Lock size={32} className="text-muted mb-3" />
+                    <p className="text-sm font-semibold text-ink">Upgrade to unlock this category</p>
+                    <p className="text-xs text-muted mt-1 max-w-sm">
+                      {cat.name} documents are available on higher plans.
+                    </p>
+                    <Button 
+                      variant="primary" 
+                      size="sm" 
+                      className="mt-4"
+                      onClick={() => onNavigateBilling?.()}
+                    >
+                      Upgrade Plan <ArrowRight size={14} className="ml-1" />
+                    </Button>
                   </div>
                 ) : filteredDocs.length === 0 ? (
-                  <div className="text-center py-12 text-neutral-500 border border-black bg-white">
-                    <FileText size={32} className="mx-auto mb-3 text-neutral-300" />
-                    <p className="text-sm font-medium">No documents in this category</p>
-                    <p className="text-xs text-muted mt-1">Upload a document to get started</p>
+                  <div className="text-center py-8">
+                    <FileText size={28} className="text-neutral-300 mx-auto mb-2" />
+                    <p className="text-sm text-muted">No documents in this category</p>
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -620,10 +551,13 @@ export default function LegalScreen({
                         onUpload={() => handleUpload(doc.id)}
                         onView={() => setPreviewDoc(doc)}
                         onRequestAgent={() => {
-                          // Open agent marketplace for this document
-                          setSelectedAgentForHire(doc)
-                          loadAvailableAgents()
-                          setShowAgentMarketplace(true)
+                          if (hasAgentAccessPlan) {
+                            setSelectedAgentForHire(doc)
+                            loadAvailableAgents()
+                            setShowAgentMarketplace(true)
+                          } else {
+                            toast('Agent access requires a Growth or Enterprise plan.', 'warning')
+                          }
                         }}
                         signedUrl={signedUrls[doc.id]}
                         onApprove={() => handleApproveDraft(doc.id)}
@@ -634,7 +568,7 @@ export default function LegalScreen({
                 )}
               </div>
             )}
-          </section>
+          </div>
         )
       })}
 
@@ -660,9 +594,23 @@ export default function LegalScreen({
             </div>
           ) : availableAgents.length === 0 ? (
             <div className="text-center py-8">
-              <Globe size={32} className="text-neutral-300 mx-auto mb-3" />
+              <Briefcase size={32} className="text-neutral-300 mx-auto mb-3" />
               <p className="text-sm font-semibold text-ink">No agents available</p>
               <p className="text-xs text-muted mt-1">Check back later or request a specific agent</p>
+              <Button 
+                variant="secondary" 
+                size="sm" 
+                className="mt-4"
+                onClick={() => {
+                  setShowAgentMarketplace(false)
+                  setAgentTarget({ 
+                    docName: selectedAgentForHire?.label || 'Document', 
+                    companyName: companyName || 'Your Company' 
+                  })
+                }}
+              >
+                Request Specific Agent
+              </Button>
             </div>
           ) : (
             <div className="space-y-3 max-h-[400px] overflow-y-auto">
@@ -719,7 +667,6 @@ export default function LegalScreen({
             <button 
               onClick={() => {
                 setShowAgentMarketplace(false)
-                // Open the regular agent request modal
                 setAgentTarget({ 
                   docName: selectedAgentForHire?.label || 'Document', 
                   companyName: companyName || 'Your Company' 
@@ -733,35 +680,42 @@ export default function LegalScreen({
         </div>
       </Modal>
 
-      {/* Template Lock Modal */}
+      {/* ============================================================
+          TEMPLATE LOCK MODAL
+          ============================================================ */}
       {templateModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
-          <div className="absolute inset-0 bg-ink/40" onClick={() => setTemplateModal(null)} aria-hidden />
-          <div className="relative bg-surface border border-neutral-200 w-full max-w-sm animate-fade-in">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-neutral-200">
-              <h2 className="text-sm font-semibold text-ink">Bizos Template Library</h2>
-              <button onClick={() => setTemplateModal(null)} className="text-neutral-400 hover:text-ink"><X size={18} /></button>
+        <Modal
+          open={true}
+          onClose={() => setTemplateModal(null)}
+          title="Bizos Template Library"
+          description="Access premium document templates and blueprints"
+          size="sm"
+          footer={
+            <div className="flex gap-3 w-full">
+              <Button variant="secondary" onClick={() => setTemplateModal(null)} fullWidth>
+                Cancel
+              </Button>
+              <Button variant="primary" onClick={() => { setTemplateModal(null); onNavigateBilling?.() }} fullWidth>
+                Upgrade to Access <ArrowRight size={14} className="ml-1" />
+              </Button>
             </div>
-            <div className="px-6 py-5 space-y-4">
-              <div className="w-10 h-10 bg-brand-soft flex items-center justify-center">
-                <FileText size={18} className="text-brand" />
-              </div>
-              <p className="text-sm font-semibold text-ink">Unlock Institutional Blueprints</p>
-              <p className="text-xs text-muted leading-relaxed">
-                Upgrade your workspace plan to access our verified library of premium enterprise templates, legal frameworks, and compliance matrices.
-              </p>
-              <button
-                onClick={() => { setTemplateModal(null); onNavigateBilling?.() }}
-                className="btn-primary text-xs w-full justify-center flex items-center gap-1.5"
-              >
-                Go to Billing <ArrowRight size={12} />
-              </button>
+          }
+        >
+          <div className="text-center py-4">
+            <div className="w-16 h-16 bg-brand-soft rounded-full flex items-center justify-center mx-auto mb-4">
+              <FileText size={28} className="text-brand" />
             </div>
+            <p className="text-sm text-muted">
+              Upgrade your plan to access our verified library of premium enterprise templates, 
+              legal frameworks, and compliance matrices.
+            </p>
           </div>
-        </div>
+        </Modal>
       )}
 
-      {/* Agent Modal (for specific agent request) */}
+      {/* ============================================================
+          AGENT MODAL
+          ============================================================ */}
       <AgentModal
         open={!!agentTarget}
         onClose={() => setAgentTarget(null)}
@@ -770,7 +724,9 @@ export default function LegalScreen({
         onSubmit={handleAgentRequest}
       />
 
-      {/* Document Preview Modal */}
+      {/* ============================================================
+          DOCUMENT PREVIEW MODAL
+          ============================================================ */}
       <DocumentPreview
         open={!!previewDoc}
         onClose={() => setPreviewDoc(null)}

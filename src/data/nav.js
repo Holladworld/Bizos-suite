@@ -31,6 +31,7 @@ import {
   Globe,
   Clock,
   CheckSquare,
+  LogOut,
 } from 'lucide-react'
 
 /* ============================================================
@@ -79,11 +80,14 @@ export const PLATFORM_NAV = [
     icon: 'Briefcase', 
     route: 'agents' 
   },
-  { 
-    id: 'settings', 
-    label: 'Platform Settings', 
-    icon: 'Settings', 
-    route: 'platform-settings' 
+  {
+    id: 'settings',
+    label: 'Settings',
+    icon: 'Settings',
+    children: [
+      { id: 'platform-settings', label: 'Platform Settings', route: 'platform-settings' },
+      { id: 'logout', label: 'Logout', icon: 'LogOut', route: 'logout' },
+    ],
   },
 ]
 
@@ -104,7 +108,7 @@ export const COMPANY_NAV = [
     children: [
       { id: 'ledger', label: 'Ledger', route: 'ledger' },
       { id: 'reports', label: 'Reports', route: 'reports' },
-      { id: 'billing', label: 'Billing', route: 'billing' },
+      // ✅ Moved Billing to Settings (removed from here)
     ],
   },
   {
@@ -137,12 +141,13 @@ export const COMPANY_NAV = [
     icon: 'MessageSquare', 
     route: 'messages' 
   },
-  { 
-    id: 'discover', 
-    label: 'Discover', 
-    icon: 'Compass', 
-    route: 'discover' 
-  },
+  // ✅ Removed Discover from founder sidebar
+  // { 
+  //   id: 'discover', 
+  //   label: 'Discover', 
+  //   icon: 'Compass', 
+  //   route: 'discover' 
+  // },
   {
     id: 'settings',
     label: 'Settings',
@@ -152,6 +157,8 @@ export const COMPANY_NAV = [
       { id: 'brand', label: 'Brand', route: 'brand' },
       { id: 'integrations', label: 'Integrations', route: 'integrations' },
       { id: 'preferences', label: 'Preferences', route: 'preferences' },
+      { id: 'billing', label: 'Billing', icon: 'CreditCard', route: 'billing' }, // ✅ Moved here
+      { id: 'logout', label: 'Logout', icon: 'LogOut', route: 'logout' },
     ],
   },
 ]
@@ -191,6 +198,40 @@ export const STAFF_NAV = [
     children: [
       { id: 'staff-profile', label: 'My Profile', route: 'staff-profile' },
       { id: 'staff-preferences', label: 'Preferences', route: 'staff-preferences' },
+      { id: 'logout', label: 'Logout', icon: 'LogOut', route: 'logout' },
+    ],
+  },
+]
+
+/* ============================================================
+   INVESTOR NAVIGATION (For investor view)
+   ============================================================ */
+export const INVESTOR_NAV = [
+  { 
+    id: 'vault', 
+    label: 'Vault', 
+    icon: 'Lock', 
+    route: 'vault' 
+  },
+  { 
+    id: 'documents', 
+    label: 'Documents', 
+    icon: 'FileText', 
+    route: 'documents' 
+  },
+  { 
+    id: 'discover', 
+    label: 'Discover', 
+    icon: 'Compass', 
+    route: 'discover' 
+  },
+  {
+    id: 'settings',
+    label: 'Settings',
+    icon: 'Settings',
+    children: [
+      { id: 'investor-profile', label: 'Profile', route: 'investor-profile' },
+      { id: 'logout', label: 'Logout', icon: 'LogOut', route: 'logout' },
     ],
   },
 ]
@@ -217,19 +258,21 @@ export const AGENT_NAV = [
     icon: 'Upload', 
     route: 'agent-upload' 
   },
-  { 
-    id: 'agent-profile', 
-    label: 'Profile', 
-    icon: 'User', 
-    route: 'agent-profile' 
-  },
-
-  // Add to navigation
-  { 
-    id: 'agent-registration', 
-    label: 'Become an Agent', 
-    icon: 'Shield', 
-    route: 'agent-registration' 
+  // ✅ Removed Discover from agent sidebar
+  // { 
+  //   id: 'discover', 
+  //   label: 'Discover', 
+  //   icon: 'Compass', 
+  //   route: 'discover' 
+  // },
+  {
+    id: 'settings',
+    label: 'Settings',
+    icon: 'Settings',
+    children: [
+      { id: 'agent-profile', label: 'Profile', route: 'agent-profile' },
+      { id: 'logout', label: 'Logout', icon: 'LogOut', route: 'logout' },
+    ],
   },
 ]
 
@@ -251,4 +294,5 @@ export const sectionIcons = {
   reports: 'BarChart3',
   notifications: 'Bell',
   'staff-approvals': 'CheckSquare',
+  logout: 'LogOut',
 }

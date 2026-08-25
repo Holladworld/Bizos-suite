@@ -72,18 +72,7 @@ export default function ChatScreen({ onNavigate }) {
 
   return (
     <div className="flex flex-col h-full">
-      {/* ✅ Header */}
-      <Header
-        company={company?.name || null}
-        user={user}
-        profile={profile}
-        role={getRoleLabel()}
-        onMenu={() => {}}
-        onLogout={handleLogout}
-        onProfileClick={() => onNavigate?.('profile')}
-        onNavigate={onNavigate}
-        onBack={onNavigate ? () => onNavigate('dashboard') : null}
-      />
+      
 
       {/* Main Content */}
       <div className="flex-1 overflow-y-auto bg-neutral-50 p-4 sm:p-8 lg:p-10">

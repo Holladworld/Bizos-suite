@@ -177,8 +177,7 @@ function AppInner() {
       }
       setShowWizard(false)
     } else if (profile && !onboardingComplete) {
-      // Show onboarding wizard
-      setView('admin') // Default to founder view for onboarding
+      setView('admin')
       setShowWizard(true)
     } else if (user && !profile) {
       setView('admin')
@@ -226,6 +225,7 @@ function AppInner() {
     if (signupCountry) {
       setPrefs((p) => ({ ...p, country: signupCountry, currency: signupCurrency || p.currency }))
     }
+
     if (!obComplete) {
       setView('admin')
       setShowWizard(true)
@@ -260,7 +260,6 @@ function AppInner() {
       setShowWizard(false)
       await refreshProfile?.()
       
-      // ✅ Navigate to correct dashboard after onboarding
       const userRole = role || 'founder'
       if (userRole === 'admin') {
         setView('platform')
@@ -312,7 +311,7 @@ function AppInner() {
       setPublicPage(null);
       return
     }
-    // ✅ Public pages - just set publicPage state, NO URL change
+    // ✅ Public pages
     if (target === 'landing') { 
       setPublicPage('landing'); 
       setDevView(null); 
@@ -365,16 +364,38 @@ function AppInner() {
   const effectiveView = devView || view
 
   const handleLogout = () => { signOut(); setDevView(null); setPublicPage('landing') }
-  const handleProfileClick = () => {
-    const targetView = effectiveView === 'staff' ? 'staff' : effectiveView === 'platform' ? 'platform' : 'admin'
-    setDevView(targetView)
-    setProfileNav('profile')
+
+  // ✅ FIXED: Handle profile click - navigates to profile based on role
+  // ✅ FIXED: handleProfileClick - ONLY changes profileNav
+const handleProfileClick = () => {
+  const currentRole = role || profile?.role || 'founder'
+  
+  console.log('🔵 App - PROFILE CLICK - Role:', currentRole)
+  
+  // ✅ ONLY set profileNav - NEVER change devView
+  switch (currentRole) {
+    case 'admin':
+      setProfileNav('platform-settings')
+      break
+      
+    case 'staff':
+      setProfileNav('staff-profile')
+      break
+      
+    case 'agent':
+      setProfileNav('agent-profile')
+      break
+      
+    case 'founder':
+    default:
+      setProfileNav('profile')
+      break
   }
+}
 
   return (
     <ThemeProvider defaultTheme="light">
       <div className="min-h-full flex flex-col">
-        {/* ✅ Only show DevPreviewBar in development or staging - NEVER in production */}
         {shouldShowDevBar() && (
           <DevPreviewBar
             currentView={publicPage || (effectiveView === 'login' ? 'login' : devView || view)}
@@ -394,7 +415,6 @@ function AppInner() {
           <LedgerProvider demoMode={demoMode}>
             {effectiveView === 'login' && <Login onOnboarded={handleOnboarded} />}
 
-            {/* ✅ Email Verification Route */}
             {effectiveView === 'verify-email' && (
               <VerifyEmail 
                 onVerified={() => {
@@ -404,7 +424,6 @@ function AppInner() {
               />
             )}
 
-            {/* ✅ Password Recovery Route */}
             {effectiveView === 'password-recovery' && (
               <PasswordRecovery 
                 onBackToSignIn={() => { 
@@ -497,7 +516,6 @@ function AppInner() {
           </LedgerProvider>
         )}
 
-        {/* ✅ Onboarding Wizard - Now uses handleOnboardingClose for ALL roles */}
         <OnboardingWizard
           open={showWizard}
           onClose={handleOnboardingClose}

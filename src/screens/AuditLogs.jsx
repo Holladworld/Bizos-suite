@@ -77,11 +77,6 @@ export default function AuditLogs({ onNavigate }) {
     <div className="p-4 sm:p-8 lg:p-10 space-y-6 sm:space-y-8 animate-fade-in">
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div>
-          {onNavigate && (
-            <button onClick={() => onNavigate('dashboard')} className="btn-ghost text-xs flex items-center gap-1.5 mb-4">
-              <ArrowLeft size={14} /> Back to Dashboard
-            </button>
-          )}
           <h1 className="text-2xl font-bold text-ink">Audit Logs</h1>
           <p className="text-sm text-muted mt-1">Immutable chain of every governance-critical action.</p>
         </div>

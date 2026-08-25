@@ -1,5 +1,5 @@
 /**
- * Breadcrumbs Component - Navigation breadcrumb trail
+ * Breadcrumbs Component - Navigation breadcrumb trail with proper links
  */
 
 import React from 'react'
@@ -37,11 +37,13 @@ const Breadcrumbs = ({
           <React.Fragment key={index}>
             <span className="text-neutral-300">{separator}</span>
             {isLast ? (
+              // ✅ Current page - not clickable
               <span className="font-semibold text-ink">{item.label}</span>
             ) : (
+              // ✅ Clickable breadcrumb - navigates to that page
               <button
                 onClick={() => onNavigate?.(item.route)}
-                className="text-muted hover:text-brand transition-colors"
+                className="text-muted hover:text-brand transition-colors hover:underline underline-offset-2"
               >
                 {item.label}
               </button>

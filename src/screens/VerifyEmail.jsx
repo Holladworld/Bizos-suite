@@ -101,7 +101,7 @@ export default function VerifyEmail({ onVerified }) {
           <div className="w-16 h-16 bg-emerald-100 rounded-full flex items-center justify-center mx-auto mb-4">
             <CheckCircle size={32} className="text-emerald-600" />
           </div>
-          <h1 className="text-2xl font-bold text-ink">Email Verified! 🎉</h1>
+          <h1 className="text-2xl font-bold text-ink">Email Verified! </h1>
           <p className="text-muted mt-2">Your account has been confirmed. Redirecting to dashboard...</p>
           <div className="mt-6 w-full h-1.5 bg-neutral-100 rounded-full overflow-hidden">
             <div className="h-full bg-brand rounded-full animate-progress" style={{ width: '100%', animationDuration: '2000ms' }} />

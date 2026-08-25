@@ -37,13 +37,24 @@ export default function OnboardingWizard({ open, onClose, onSave, onSkip }) {
     }
   }
 
+  const handleSkip = () => {
+    setData(EMPTY)
+    setStep(1)
+    onSkip?.()
+    onClose?.()
+  }
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center px-4 py-8">
       <div className="absolute inset-0 bg-ink/40" onClick={onClose} aria-hidden />
-      <div className="relative bg-surface border border-neutral-200 w-full max-w-lg animate-fade-in">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-neutral-200">
+      
+      {/* ✅ Fixed: Proper responsive sizing */}
+      <div className="relative bg-surface border border-neutral-200 w-full max-w-sm sm:max-w-md md:max-w-lg max-h-[90vh] overflow-y-auto animate-fade-in">
+        
+        {/* Header - Sticky with Skip and Close */}
+        <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-neutral-200 sticky top-0 bg-surface z-10">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 bg-brand flex items-center justify-center">
+            <div className="w-8 h-8 bg-brand flex items-center justify-center rounded-lg shrink-0">
               <Building2 size={16} className="text-white" />
             </div>
             <div>
@@ -51,12 +62,25 @@ export default function OnboardingWizard({ open, onClose, onSave, onSkip }) {
               <p className="text-[11px] text-muted">Step {step} of 2</p>
             </div>
           </div>
-          <button onClick={onClose} className="text-neutral-400 hover:text-ink" aria-label="Close">
-            <X size={18} />
-          </button>
+          <div className="flex items-center gap-2">
+            <button 
+              onClick={handleSkip} 
+              className="text-xs text-muted hover:text-brand transition-colors hidden sm:inline-block"
+            >
+              Skip
+            </button>
+            <button 
+              onClick={onClose} 
+              className="text-neutral-400 hover:text-ink p-1"
+              aria-label="Close"
+            >
+              <X size={18} />
+            </button>
+          </div>
         </div>
 
-        <div className="px-6 py-5">
+        {/* Body */}
+        <div className="px-4 sm:px-6 py-5">
           {step === 1 ? (
             <Step1 data={data} set={set} />
           ) : (
@@ -64,9 +88,13 @@ export default function OnboardingWizard({ open, onClose, onSave, onSkip }) {
           )}
         </div>
 
-        <div className="flex items-center justify-between px-6 py-4 border-t border-neutral-200">
+        {/* Footer */}
+        <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-t border-neutral-200 sticky bottom-0 bg-surface">
           {step === 1 ? (
-            <button onClick={() => { onClose?.(); onSkip?.() }} className="text-xs text-muted hover:text-brand transition-colors">
+            <button 
+              onClick={handleSkip} 
+              className="text-xs text-muted hover:text-brand transition-colors sm:hidden"
+            >
               Skip for now
             </button>
           ) : (
@@ -75,11 +103,19 @@ export default function OnboardingWizard({ open, onClose, onSave, onSkip }) {
             </button>
           )}
           {step === 1 ? (
-            <button onClick={next} className="btn-primary flex items-center gap-1.5 text-xs" disabled={!step1Valid}>
+            <button 
+              onClick={next} 
+              className="btn-primary flex items-center gap-1.5 text-xs ml-auto" 
+              disabled={!step1Valid}
+            >
               Continue <ChevronRight size={14} />
             </button>
           ) : (
-            <button onClick={finish} className="btn-primary text-xs" disabled={!step2Valid}>
+            <button 
+              onClick={finish} 
+              className="btn-primary text-xs ml-auto" 
+              disabled={!step2Valid}
+            >
               Finish
             </button>
           )}
@@ -109,7 +145,7 @@ export function OnboardingBanner({ onResume }) {
 function Step1({ data, set }) {
   const idTypes = getCountryIdTypes(data.country)
   return (
-    <div className="space-y-5">
+    <div className="space-y-4 sm:space-y-5">
       <div>
         <label className="label-above">Full Legal Name</label>
         <input
@@ -164,7 +200,7 @@ function Step1({ data, set }) {
 
 function Step2({ data, set, onBack }) {
   return (
-    <div className="space-y-5">
+    <div className="space-y-4 sm:space-y-5">
       <div>
         <label className="label-above">Registered Business Name</label>
         <input

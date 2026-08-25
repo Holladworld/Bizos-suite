@@ -3,9 +3,9 @@
  */
 
 import { useState } from 'react'
-import { 
-  X, 
-  ChevronDown, 
+import {
+  X,
+  ChevronDown,
   ChevronRight,
   LayoutDashboard,
   Wallet,
@@ -23,6 +23,7 @@ import {
   Upload,
   ClipboardList,
   Briefcase,
+  LogOut,
 } from 'lucide-react'
 import { useIsMobile } from '../../hooks/useMediaQuery'
 
@@ -43,11 +44,11 @@ const iconMap = {
   Upload,
   ClipboardList,
   Briefcase,
+  LogOut,
 }
 
-function SidebarContent({ nav, activeTab, onSelect, isMobile }) {
+function SidebarContent({ nav, activeTab, onSelect, isMobile, onLogout }) {
   const [openSections, setOpenSections] = useState(() => {
-    // Auto-expand sections that contain the active tab
     const activeSection = nav.find((item) => {
       if (item.children) {
         return item.children.some((child) => child.route === activeTab)
@@ -65,6 +66,15 @@ function SidebarContent({ nav, activeTab, onSelect, isMobile }) {
 
   const isRouteActive = (route) => activeTab === route
 
+  // ✅ Handle item click - check if it's logout
+  const handleItemClick = (item) => {
+    if (item.route === 'logout') {
+      onLogout?.()
+      return
+    }
+    onSelect(item.route)
+  }
+
   return (
     <nav className="flex-1 py-4 overflow-y-auto">
       {nav.map((item) => {
@@ -73,25 +83,31 @@ function SidebarContent({ nav, activeTab, onSelect, isMobile }) {
         const Icon = iconMap[item.icon] || LayoutDashboard
         const isOpen = openSections.includes(item.id)
 
+        // ✅ Check if this is the logout item
+        const isLogout = item.route === 'logout' || item.id === 'logout'
+
         return (
           <div key={item.id} className="mb-0.5">
             {!hasChildren ? (
-              // Leaf item
               <button
-                onClick={() => onSelect(item.route)}
+                onClick={() => handleItemClick(item)}
                 className={`
                   w-full flex items-center gap-3
                   px-5 py-2.5 text-sm
                   transition-all duration-200
-                  ${isActive 
-                    ? 'text-brand font-semibold bg-brand-soft/50' 
-                    : 'text-ink hover:bg-neutral-100'
+                  ${isLogout ? 'text-rose-600 hover:bg-rose-50' : ''}
+                  ${isActive && !isLogout
+                    ? 'text-brand font-semibold bg-brand-soft/50'
+                    : !isLogout ? 'text-ink hover:bg-neutral-100' : ''
                   }
                 `}
               >
-                <Icon 
-                  size={18} 
-                  className={isActive ? 'text-brand' : 'text-neutral-400'} 
+                <Icon
+                  size={18}
+                  className={
+                    isLogout ? 'text-rose-600' :
+                    isActive ? 'text-brand' : 'text-neutral-400'
+                  }
                 />
                 <span className="flex-1 text-left">{item.label}</span>
                 {item.badge && (
@@ -101,7 +117,6 @@ function SidebarContent({ nav, activeTab, onSelect, isMobile }) {
                 )}
               </button>
             ) : (
-              // Section with children
               <div>
                 <button
                   onClick={() => toggleSection(item.id)}
@@ -126,25 +141,30 @@ function SidebarContent({ nav, activeTab, onSelect, isMobile }) {
                     {item.children.map((child) => {
                       const isChildActive = isRouteActive(child.route)
                       const ChildIcon = child.icon ? iconMap[child.icon] : null
+                      const isChildLogout = child.route === 'logout'
 
                       return (
                         <button
                           key={child.id}
-                          onClick={() => onSelect(child.route)}
+                          onClick={() => handleItemClick(child)}
                           className={`
                             block w-full text-left
                             py-2 px-3 text-sm
                             rounded-lg
                             transition-all duration-200
-                            ${isChildActive 
-                              ? 'text-brand font-semibold bg-brand-soft/30' 
-                              : 'text-neutral-500 hover:text-ink hover:bg-neutral-100'
+                            ${isChildLogout ? 'text-rose-600 hover:bg-rose-50' : ''}
+                            ${isChildActive && !isChildLogout
+                              ? 'text-brand font-semibold bg-brand-soft/30'
+                              : !isChildLogout ? 'text-neutral-500 hover:text-ink hover:bg-neutral-100' : ''
                             }
                           `}
                         >
                           <span className="flex items-center gap-2.5">
                             {ChildIcon && (
-                              <ChildIcon size={14} className={isChildActive ? 'text-brand' : 'text-neutral-400'} />
+                              <ChildIcon size={14} className={
+                                isChildLogout ? 'text-rose-600' :
+                                isChildActive ? 'text-brand' : 'text-neutral-400'
+                              } />
                             )}
                             {child.label}
                           </span>
@@ -162,12 +182,13 @@ function SidebarContent({ nav, activeTab, onSelect, isMobile }) {
   )
 }
 
-export default function Sidebar({ 
-  nav, 
-  activeTab, 
-  onSelect, 
-  mobileOpen, 
-  onCloseMobile 
+export default function Sidebar({
+  nav,
+  activeTab,
+  onSelect,
+  mobileOpen,
+  onCloseMobile,
+  onLogout,  // ✅ New prop
 }) {
   const isMobile = useIsMobile()
 
@@ -177,6 +198,16 @@ export default function Sidebar({
       onCloseMobile?.()
     }
   }
+
+  const sidebarContent = (
+    <SidebarContent
+      nav={nav}
+      activeTab={activeTab}
+      onSelect={handleSelect}
+      isMobile={isMobile}
+      onLogout={onLogout}
+    />
+  )
 
   // Desktop sidebar
   if (!isMobile) {
@@ -194,12 +225,7 @@ export default function Sidebar({
           </div>
         </div>
 
-        <SidebarContent 
-          nav={nav} 
-          activeTab={activeTab} 
-          onSelect={handleSelect}
-          isMobile={false}
-        />
+        {sidebarContent}
       </aside>
     )
   }
@@ -218,8 +244,8 @@ export default function Sidebar({
             </div>
             <span className="font-bold text-ink tracking-tight">Bizos Suite</span>
           </div>
-          <button 
-            onClick={onCloseMobile} 
+          <button
+            onClick={onCloseMobile}
             className="text-neutral-500 hover:text-ink p-1"
             aria-label="Close menu"
           >
@@ -227,103 +253,8 @@ export default function Sidebar({
           </button>
         </div>
 
-        <SidebarContent 
-          nav={nav} 
-          activeTab={activeTab} 
-          onSelect={handleSelect}
-          isMobile={true}
-        />
+        {sidebarContent}
       </aside>
     </div>
   )
 }
-
-
-// import { useState } from 'react'
-// import { X } from 'lucide-react'
-
-// function SidebarContent({ nav, activeTab, onSelect }) {
-//   const [openSections, setOpenSections] = useState(() =>
-//     nav.filter((n) => n.children).map((n) => n.id),
-//   )
-
-//   const toggleSection = (id) =>
-//     setOpenSections((prev) => (prev.includes(id) ? prev.filter((p) => p !== id) : [...prev, id]))
-
-//   const isRouteActive = (route) => activeTab === route
-
-//   return (
-//     <nav className="flex-1 py-4 overflow-y-auto">
-//       {nav.map((item) => {
-//         const leafActive = !item.children && isRouteActive(item.route)
-//         return (
-//           <div key={item.id} className="mb-1">
-//             <button
-//               onClick={() => (item.children ? toggleSection(item.id) : onSelect(item.route))}
-//               className={`w-full flex items-center justify-between px-5 py-2.5 text-sm transition-colors ${
-//                 leafActive ? 'relative text-brand font-semibold' : 'text-ink hover:bg-neutral-100'
-//               }`}
-//             >
-//               {leafActive && (
-//                 <span className="absolute left-0 top-0 bottom-0 w-[3px] bg-brand" aria-hidden />
-//               )}
-//               <span className="flex items-center gap-3">
-//                 {item.icon && (
-//                   <item.icon size={16} className={leafActive ? 'text-brand' : 'text-neutral-400'} />
-//                 )}
-//                 {item.label}
-//               </span>
-//             </button>
-//             {item.children && openSections.includes(item.id) && (
-//               <div className="pl-14 pr-5 pt-1">
-//                 {item.children.map((c) => (
-//                   <button
-//                     key={c.id}
-//                     onClick={() => onSelect(c.route)}
-//                     className={`block w-full text-left py-1.5 text-sm transition-colors ${
-//                       isRouteActive(c.route) ? 'text-brand font-semibold' : 'text-neutral-500 hover:text-ink'
-//                     }`}
-//                   >
-//                     {c.label}
-//                   </button>
-//                 ))}
-//               </div>
-//             )}
-//           </div>
-//         )
-//       })}
-//     </nav>
-//   )
-// }
-
-// export default function Sidebar({ nav, activeTab, onSelect, mobileOpen, onCloseMobile }) {
-//   const handleSelect = (route) => {
-//     onSelect(route)
-//     onCloseMobile?.()
-//   }
-
-//   return (
-//     <>
-//       {/* Desktop */}
-//       <aside className="hidden md:flex w-[240px] shrink-0 h-full bg-sidebar border-r border-neutral-200 flex-col">
-//         <SidebarContent nav={nav} activeTab={activeTab} onSelect={onSelect} />
-//       </aside>
-
-//       {/* Mobile overlay + drawer */}
-//       {mobileOpen && (
-//         <div className="md:hidden fixed inset-0 z-50">
-//           <div className="absolute inset-0 bg-ink/40" onClick={onCloseMobile} aria-hidden />
-//           <aside className="absolute left-0 top-0 bottom-0 w-[280px] bg-sidebar border-r border-neutral-200 flex flex-col animate-fade-in">
-//             <div className="h-14 flex items-center justify-between px-5 border-b border-neutral-200">
-//               <span className="font-bold text-ink tracking-tight">Menu</span>
-//               <button onClick={onCloseMobile} className="text-neutral-500 hover:text-ink" aria-label="Close menu">
-//                 <X size={18} />
-//               </button>
-//             </div>
-//             <SidebarContent nav={nav} activeTab={activeTab} onSelect={handleSelect} />
-//           </aside>
-//         </div>
-//       )}
-//     </>
-//   )
-// }

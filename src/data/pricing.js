@@ -1,27 +1,56 @@
 // src/data/pricing.js
-// Updated with dual pricing for Nigeria and International
+// Updated with Document Limits, Agent Access for ALL, Video Upload, Discover Listing
 
 // ============================================================
-// NIGERIA MODE - ₦ Pricing (Internal + Nigerian Clients)
+// NIGERIA MODE - ₦ Pricing
 // ============================================================
 
 export const NIGERIA_PLANS = [
+  {
+    id: 'free',
+    name: 'Free',
+    price: 0,
+    period: 'forever',
+    icon: 'Zap',
+    tagline: 'Test the platform with basic documents',
+    features: [
+      '3 Nigerian compliance documents',
+      'Basic governance scoring',
+      'Document vault',
+      'Email support',
+      'Request agent assistance',
+    ],
+    documentLimit: 3,
+    unlockedCategories: [1],
+    staffSeats: 0,
+    agentAccess: true,           // ✅ ALL plans have agent access
+    videoUpload: false,          // ❌ No video upload
+    discoverListing: false,      // ❌ Not listed on Discover
+    sectorAccess: false,
+    highlighted: false,
+  },
   {
     id: 'seed',
     name: 'Seed',
     price: 15000,
     period: 'month',
     icon: 'Zap',
-    tagline: 'For early-stage startups getting their documents in order',
+    tagline: 'For early-stage startups getting investor ready',
     features: [
-      '24 Nigerian compliance documents',
+      'All 24 Nigerian compliance documents',
+      'Full governance scoring',
       'Document vault',
-      'Governance scoring',
       '1 staff member',
+      'Request agent assistance',
       'Email support',
     ],
+    documentLimit: 24,
     unlockedCategories: [1, 2],
     staffSeats: 1,
+    agentAccess: true,           // ✅ ALL plans have agent access
+    videoUpload: false,          // ❌ No video upload
+    discoverListing: false,      // ❌ Not listed on Discover
+    sectorAccess: false,
     highlighted: false,
   },
   {
@@ -33,13 +62,21 @@ export const NIGERIA_PLANS = [
     tagline: 'For companies preparing for due diligence and raising capital',
     features: [
       'Everything in Seed, plus:',
-      'Investor portal',
+      'Unlimited documents',
+      'Sector-specific documents',
       '5 staff members',
-      'Agent access',
+      'Video pitch upload',
+      'Discover page listing',
+      'Agent marketplace access',
       'Priority support',
     ],
+    documentLimit: Infinity,
     unlockedCategories: [1, 2, 3],
     staffSeats: 5,
+    agentAccess: true,           // ✅ ALL plans have agent access
+    videoUpload: true,           // ✅ Can upload video pitch
+    discoverListing: true,       // ✅ Listed on Discover
+    sectorAccess: true,
     highlighted: true,
   },
   {
@@ -52,37 +89,49 @@ export const NIGERIA_PLANS = [
     features: [
       'Everything in Growth, plus:',
       'Unlimited staff',
-      'Dedicated agent',
+      'White-glove agent service (WE do everything)',
+      'Monthly compliance reminders',
+      'Tax filing & annual returns',
       'Dedicated account manager',
       'SLA guarantee',
     ],
+    documentLimit: Infinity,
     unlockedCategories: [1, 2, 3, 4, 5],
     staffSeats: Infinity,
+    agentAccess: 'white-glove',  // ✅ YOU do everything for them
+    videoUpload: true,           // ✅ Can upload video pitch
+    discoverListing: true,       // ✅ Featured on Discover
+    sectorAccess: true,
     highlighted: false,
   },
 ]
 
 // ============================================================
-// INTERNATIONAL MODE - USD Pricing (Global Clients)
+// INTERNATIONAL MODE - USD Pricing
 // ============================================================
 
 export const INTERNATIONAL_PLANS = [
   {
     id: 'starter',
     name: 'Starter',
-    price: 19,
-    period: 'month',
+    price: 0,
+    period: 'forever',
     icon: 'Zap',
-    tagline: 'For solo founders and freelancers',
+    tagline: 'Test the platform with basic documents',
     features: [
-      'Country-specific documents',
+      '3 compliance documents',
+      'Basic governance scoring',
       'Document vault',
-      'Governance scoring',
-      '1 staff member',
       'Email support',
+      'Request agent assistance',
     ],
-    unlockedCategories: [1, 2],
-    staffSeats: 1,
+    documentLimit: 3,
+    unlockedCategories: [1],
+    staffSeats: 0,
+    agentAccess: true,
+    videoUpload: false,
+    discoverListing: false,
+    sectorAccess: false,
     highlighted: false,
   },
   {
@@ -94,13 +143,20 @@ export const INTERNATIONAL_PLANS = [
     tagline: 'For SMEs and growing startups',
     features: [
       'Everything in Starter, plus:',
-      'Investor portal',
+      'Unlimited documents',
+      'Sector-specific documents',
       '5 staff members',
-      'Agent marketplace access',
+      'Video pitch upload',
+      'Discover page listing',
       'Priority support',
     ],
+    documentLimit: Infinity,
     unlockedCategories: [1, 2, 3],
     staffSeats: 5,
+    agentAccess: true,
+    videoUpload: true,
+    discoverListing: true,
+    sectorAccess: true,
     highlighted: true,
   },
   {
@@ -113,12 +169,17 @@ export const INTERNATIONAL_PLANS = [
     features: [
       'Everything in Professional, plus:',
       'Unlimited staff',
+      'White-glove agent service',
       'Dedicated account manager',
-      'Custom compliance frameworks',
       'SLA guarantee',
     ],
+    documentLimit: Infinity,
     unlockedCategories: [1, 2, 3, 4, 5],
     staffSeats: Infinity,
+    agentAccess: 'white-glove',
+    videoUpload: true,
+    discoverListing: true,
+    sectorAccess: true,
     highlighted: false,
   },
 ]
@@ -128,17 +189,13 @@ export const INTERNATIONAL_PLANS = [
 // ============================================================
 
 export function getPlans(country = 'Nigeria') {
-  // If Nigeria, return Nigerian pricing
-  if (country === 'Nigeria') {
-    return NIGERIA_PLANS
-  }
-  // All other countries get international pricing
-  return INTERNATIONAL_PLANS
+  const plans = country === 'Nigeria' ? NIGERIA_PLANS : INTERNATIONAL_PLANS
+  return plans || []
 }
 
 export function getPlan(planId, country = 'Nigeria') {
   const plans = getPlans(country)
-  return plans.find((p) => p.id === planId) || plans[0]
+  return plans.find((p) => p.id === planId) || plans[0] || null
 }
 
 export function getPlanPrice(planId, country = 'Nigeria') {
@@ -154,14 +211,53 @@ export function getCurrencySymbol(country = 'Nigeria') {
   return country === 'Nigeria' ? '₦' : '$'
 }
 
+// ✅ Document limit helpers
+export function getDocumentLimit(planId, country = 'Nigeria') {
+  const plan = getPlan(planId, country)
+  return plan?.documentLimit || 3
+}
+
+export function getMaxDocuments(planId, country = 'Nigeria') {
+  const limit = getDocumentLimit(planId, country)
+  return limit === Infinity ? 'Unlimited' : limit
+}
+
+// ✅ Feature access helpers
+export function hasAgentAccess(planId, country = 'Nigeria') {
+  const plan = getPlan(planId, country)
+  return plan?.agentAccess || false
+}
+
+export function hasVideoUpload(planId, country = 'Nigeria') {
+  const plan = getPlan(planId, country)
+  return plan?.videoUpload || false
+}
+
+export function hasDiscoverListing(planId, country = 'Nigeria') {
+  const plan = getPlan(planId, country)
+  return plan?.discoverListing || false
+}
+
+export function hasSectorAccess(planId, country = 'Nigeria') {
+  const plan = getPlan(planId, country)
+  return plan?.sectorAccess || false
+}
+
+export function isWhiteGlove(planId, country = 'Nigeria') {
+  const plan = getPlan(planId, country)
+  return plan?.agentAccess === 'white-glove'
+}
+
+// ✅ Category access
 export const CATEGORY_ACCESS = {
   nigeria: {
+    free: [1],
     seed: [1, 2],
     growth: [1, 2, 3],
     enterprise: [1, 2, 3, 4, 5],
   },
   international: {
-    starter: [1, 2],
+    starter: [1],
     professional: [1, 2, 3],
     enterprise: [1, 2, 3, 4, 5],
   }
@@ -170,7 +266,7 @@ export const CATEGORY_ACCESS = {
 export function getCategoryAccess(planId, country = 'Nigeria') {
   const mode = country === 'Nigeria' ? 'nigeria' : 'international'
   const access = CATEGORY_ACCESS[mode]
-  return access[planId] || [1, 2]
+  return access[planId] || [1]
 }
 
 export const DOC_CATEGORIES = [

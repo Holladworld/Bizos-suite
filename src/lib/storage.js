@@ -1,4 +1,4 @@
-// src/lib/storage.js - CLEANED UP VERSION
+// src/lib/storage.js - SUPABASE STORAGE (WORKING VERSION)
 
 import { supabase } from './supabase'
 
@@ -9,7 +9,7 @@ const BUCKET = 'company_documents'
 // ============================================================
 
 export const STORAGE_LIMITS = {
-  MAX_FILE_SIZE: 10 * 1024 * 1024, // 10MB
+  MAX_FILE_SIZE: 10 * 1024 * 1024,
   MAX_FILE_SIZE_MB: 10,
   ALLOWED_TYPES: [
     'application/pdf',
@@ -38,37 +38,23 @@ const MAGIC_BYTES = {
   gif: [0x47, 0x49, 0x46, 0x38],
 }
 
-// ✅ Validate file using magic bytes
 function validateMagicBytes(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
     reader.onload = (e) => {
       const bytes = new Uint8Array(e.target.result)
-      
-      // Check against known magic bytes
       let isValid = false
       for (const [type, signature] of Object.entries(MAGIC_BYTES)) {
         let match = true
         for (let i = 0; i < signature.length; i++) {
-          if (bytes[i] !== signature[i]) {
-            match = false
-            break
-          }
+          if (bytes[i] !== signature[i]) { match = false; break }
         }
-        if (match) {
-          isValid = true
-          break
-        }
+        if (match) { isValid = true; break }
       }
-      
-      // If no match, check if it's plain text
       if (!isValid) {
         const isText = bytes.every(b => b >= 32 && b <= 126 || b === 10 || b === 13)
-        if (isText) {
-          isValid = true
-        }
+        if (isText) isValid = true
       }
-      
       resolve(isValid)
     }
     reader.onerror = () => reject(new Error('Failed to read file'))
@@ -77,26 +63,16 @@ function validateMagicBytes(file) {
 }
 
 // ============================================================
-// FILE VALIDATION (UNIFIED)
+// FILE VALIDATION
 // ============================================================
 
 async function validateFile(file) {
-  // Check file exists
-  if (!file) {
-    throw new Error('No file provided')
-  }
-
-  // Check file size
+  if (!file) throw new Error('No file provided')
   if (file.size > STORAGE_LIMITS.MAX_FILE_SIZE) {
     throw new Error(`File size exceeds ${STORAGE_LIMITS.MAX_FILE_SIZE_MB}MB limit`)
   }
+  if (file.size === 0) throw new Error('File is empty')
 
-  // Check file is not empty
-  if (file.size === 0) {
-    throw new Error('File is empty')
-  }
-
-  // Check file extension
   const fileExt = '.' + file.name.split('.').pop().toLowerCase()
   if (!STORAGE_LIMITS.ALLOWED_EXTENSIONS.includes(fileExt)) {
     throw new Error(`File type ${fileExt} is not allowed. Allowed: ${STORAGE_LIMITS.ALLOWED_EXTENSIONS.join(', ')}`)
@@ -107,19 +83,14 @@ async function validateFile(file) {
     throw new Error(`File type ${file.type} is not allowed`)
   }
 
-  // Check for dangerous file names
   const dangerousPatterns = ['..', '/', '\\', '%00', ';', '|', '&', '$', '(', ')', '`']
   for (const pattern of dangerousPatterns) {
-    if (file.name.includes(pattern)) {
-      throw new Error('File name contains invalid characters')
-    }
+    if (file.name.includes(pattern)) throw new Error('File name contains invalid characters')
   }
 
   // ✅ Validate magic bytes
   const isValidMagic = await validateMagicBytes(file)
-  if (!isValidMagic) {
-    throw new Error('Invalid file format or corrupted file')
-  }
+  if (!isValidMagic) throw new Error('Invalid file format or corrupted file')
 
   // ✅ Validate file extension matches content type
   const ext = file.name.split('.').pop().toLowerCase()
@@ -148,10 +119,8 @@ async function validateFile(file) {
 // ============================================================
 
 export async function uploadFile(file, companyId, category, fileName) {
-  // ✅ Validate file before upload
   await validateFile(file)
 
-  // Sanitize file name
   const sanitizedName = (fileName || file.name)
     .replace(/[^a-zA-Z0-9.\s-]/g, '')
     .replace(/\s+/g, '-')
@@ -200,7 +169,6 @@ export async function getSignedUrl(companyId, category, fileName, expirySeconds 
 }
 
 export async function getSignedUrlByPath(path, expirySeconds = 60) {
-  // Validate path to prevent directory traversal
   if (path.includes('..') || path.includes('//')) {
     throw new Error('Invalid file path')
   }
@@ -262,7 +230,7 @@ export async function listFiles(companyId, options = {}) {
 }
 
 // ============================================================
-// FILE INFO
+// FILE INFO & EXISTS
 // ============================================================
 
 export async function getFileInfo(path) {
@@ -282,6 +250,10 @@ export async function fileExists(path) {
     return false
   }
 }
+
+// ============================================================
+// EXPORT
+// ============================================================
 
 export default {
   STORAGE_LIMITS,

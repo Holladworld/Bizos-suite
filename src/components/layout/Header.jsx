@@ -1,11 +1,10 @@
 /**
- * Header Component - Enhanced with breadcrumbs, company switcher, search
+ * Header Component - Clean dashboard header with profile dropdown
  */
 
-import { Menu, User, LogOut, Search } from 'lucide-react'
+import { Menu, Search, ArrowLeft, User, Settings, LogOut, ChevronDown } from 'lucide-react'
 import NotificationsCenter from '../NotificationsCenter'
-import Breadcrumbs from './Breadcrumbs'
-import { useState } from 'react'
+import { useState, useRef, useEffect } from 'react'
 
 export default function Header({
   company,
@@ -17,14 +16,17 @@ export default function Header({
   onLogout,
   onProfileClick,
   onNavigate,
-  breadcrumbs = [],
   showSearch = false,
+  pageTitle,
 }) {
   const [searchOpen, setSearchOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
+  const [dropdownOpen, setDropdownOpen] = useState(false)
+  const dropdownRef = useRef(null)
 
+  // ✅ Clean role label
   const roleLabel = role === 'admin'
-    ? 'Platform Admin'
+    ? 'Admin'
     : role === 'investor'
     ? 'Investor'
     : role === 'staff'
@@ -33,6 +35,17 @@ export default function Header({
 
   const displayName = profile?.full_name || user?.name || user?.email?.split('@')[0] || 'User'
   const initial = (profile?.full_name || user?.name || user?.email || 'U').charAt(0).toUpperCase()
+
+  // ✅ Close dropdown when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
+        setDropdownOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [])
 
   const handleSearch = (e) => {
     e.preventDefault()
@@ -43,55 +56,69 @@ export default function Header({
     }
   }
 
+  const handleBack = () => {
+    if (onBack) {
+      onBack()
+    } else {
+      onNavigate?.('dashboard')
+    }
+  }
+
+  const handleProfileClick = () => {
+    setDropdownOpen(false)
+    onProfileClick?.()
+  }
+
+  const handleLogout = () => {
+    setDropdownOpen(false)
+    onLogout?.()
+  }
+
   return (
-    <header className="h-14 shrink-0 bg-surface border-b border-neutral-200 flex items-center justify-between px-4 md:px-6">
-      <div className="flex items-center gap-3 min-w-0">
+    <header className="h-14 shrink-0 bg-surface border-b border-neutral-200 flex items-center justify-between px-3 sm:px-4 md:px-6">
+      {/* ============================================================
+          LEFT SIDE
+          ============================================================ */}
+      <div className="flex items-center gap-2 min-w-0">
         {/* Menu button - mobile */}
         <button
           onClick={onMenu}
-          className="md:hidden text-brand p-1 -ml-1 focus:outline-none focus:ring-2 focus:ring-brand"
+          className="md:hidden text-brand p-1 -ml-1 focus:outline-none focus:ring-2 focus:ring-brand shrink-0"
           aria-label="Open navigation"
         >
           <Menu size={20} />
         </button>
 
-        {/* Logo - mobile only */}
-        <span className="font-bold text-ink tracking-tight md:hidden">
-          Bizos Suite
-        </span>
-
         {/* Back button */}
-        {onBack && (
-          <button
-            onClick={onBack}
-            className="flex items-center gap-1 text-sm text-muted hover:text-ink transition-colors"
-            aria-label="Back"
-          >
-            <span className="text-lg">←</span>
-            <span className="hidden sm:inline">Back</span>
-          </button>
-        )}
+        <button
+          onClick={handleBack}
+          className="flex items-center gap-1 text-sm text-muted hover:text-ink transition-colors shrink-0"
+          aria-label="Go back"
+        >
+          <ArrowLeft size={18} />
+          <span className="hidden sm:inline">Back</span>
+        </button>
 
-        {/* ✅ FIXED: Breadcrumbs - desktop */}
-        {breadcrumbs && breadcrumbs.length > 0 && (
-          <div className="hidden md:block">
-            <Breadcrumbs
-              items={breadcrumbs}
-              onNavigate={onNavigate}
-            />
-          </div>
+        {/* Page title - mobile only */}
+        {pageTitle && (
+          <span className="font-semibold text-sm text-ink truncate max-w-[120px] sm:hidden">
+            {pageTitle}
+          </span>
         )}
       </div>
 
-      <div className="flex items-center gap-2 sm:gap-4">
-        {/* Company name - desktop */}
+      {/* ============================================================
+          RIGHT SIDE
+          ============================================================ */}
+      <div className="flex items-center gap-2 sm:gap-4 min-w-0">
+        {/* Company name - desktop only */}
         {company && (
-          <span className="text-sm font-medium text-ink hidden md:inline-block truncate max-w-[120px] lg:max-w-[200px]">
+          <span className="text-sm font-medium text-ink hidden lg:inline-block truncate max-w-[120px] xl:max-w-[200px]">
             {company}
           </span>
         )}
 
-        {/* Search */}
+        {/* Search - desktop */}
         {showSearch && (
           <div className="relative hidden lg:block">
             <form onSubmit={handleSearch}>
@@ -111,7 +138,7 @@ export default function Header({
         {showSearch && (
           <button
             onClick={() => setSearchOpen(!searchOpen)}
-            className="lg:hidden p-1.5 text-neutral-400 hover:text-ink"
+            className="lg:hidden p-1.5 text-neutral-400 hover:text-ink shrink-0"
             aria-label="Search"
           >
             <Search size={18} />
@@ -121,46 +148,92 @@ export default function Header({
         {/* Notifications */}
         <NotificationsCenter onNavigate={onNavigate} />
 
-        {/* User profile */}
-        <div className="flex items-center gap-2">
+        {/* ============================================================
+            PROFILE DROPDOWN - Professional & Collapsible
+            ============================================================ */}
+        <div className="relative" ref={dropdownRef}>
           <button
-            onClick={onProfileClick}
-            className="flex items-center gap-2 px-2.5 py-1.5 border border-neutral-200 bg-neutral-50 hover:bg-neutral-100 transition-colors rounded-lg"
-            aria-label="Go to profile"
+            onClick={() => setDropdownOpen(!dropdownOpen)}
+            className="flex items-center gap-1.5 px-2 py-1.5 border border-neutral-200 bg-neutral-50 hover:bg-neutral-100 hover:border-brand transition-all rounded-lg cursor-pointer"
+            aria-label="Profile menu"
           >
-            <span className="w-7 h-7 bg-brand rounded-full flex items-center justify-center text-white text-xs font-bold">
+            {/* Avatar */}
+            <span className="w-7 h-7 bg-brand rounded-full flex items-center justify-center text-white text-xs font-bold shrink-0">
               {initial}
             </span>
-            <span className="hidden sm:inline text-sm text-ink font-medium">
-              {displayName}
-            </span>
-            <span className="text-[10px] font-semibold uppercase tracking-wide text-brand border border-brand-soft bg-brand-soft px-1.5 py-0.5 rounded">
+
+            {/* Role badge */}
+            <span className="text-[10px] font-medium uppercase tracking-wide text-brand border border-brand-soft bg-brand-soft px-2 py-0.5 rounded shrink-0">
               {roleLabel}
             </span>
+
+            {/* Chevron */}
+            <ChevronDown
+              size={14}
+              className={`text-neutral-400 transition-transform duration-200 ${dropdownOpen ? 'rotate-180' : ''}`}
+            />
           </button>
 
-          {onLogout && (
-            <button
-              onClick={onLogout}
-              className="flex items-center gap-1 text-sm text-muted hover:text-error transition-colors px-2 py-1.5"
-              aria-label="Logout"
-            >
-              <LogOut size={16} />
-              <span className="hidden sm:inline">Logout</span>
-            </button>
+          {/* Dropdown Menu */}
+          {dropdownOpen && (
+            <div className="absolute right-0 top-full mt-2 w-56 bg-surface border border-neutral-200 rounded-xl shadow-lg z-50 animate-fade-in overflow-hidden">
+              {/* User info */}
+              <div className="px-4 py-3 border-b border-neutral-200 bg-neutral-50">
+                <p className="text-sm font-semibold text-ink">{displayName}</p>
+                <p className="text-xs text-muted truncate">{user?.email}</p>
+              </div>
+
+              {/* Menu items */}
+              <div className="py-1">
+                {/* Profile */}
+                <button
+                  onClick={handleProfileClick}
+                  className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-ink hover:bg-neutral-50 transition-colors"
+                >
+                  <User size={16} className="text-neutral-400" />
+                  <span>Profile</span>
+                </button>
+
+                {/* Settings - Only for Admin/Founder */}
+                {(role === 'admin' || role === 'founder') && (
+                  <button
+                    onClick={() => {
+                      setDropdownOpen(false)
+                      onNavigate?.('preferences')
+                    }}
+                    className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-ink hover:bg-neutral-50 transition-colors"
+                  >
+                    <Settings size={16} className="text-neutral-400" />
+                    <span>Settings</span>
+                  </button>
+                )}
+
+                {/* Divider */}
+                <div className="border-t border-neutral-100 my-1" />
+
+                {/* Logout */}
+                <button
+                  onClick={handleLogout}
+                  className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-rose-600 hover:bg-rose-50 transition-colors"
+                >
+                  <LogOut size={16} />
+                  <span>Logout</span>
+                </button>
+              </div>
+            </div>
           )}
         </div>
       </div>
 
       {/* Mobile search overlay */}
       {searchOpen && showSearch && (
-        <div className="absolute top-14 left-0 right-0 bg-surface border-b border-neutral-200 p-4 animate-fade-in lg:hidden">
+        <div className="absolute top-14 left-0 right-0 bg-surface border-b border-neutral-200 p-4 animate-fade-in lg:hidden z-50">
           <form onSubmit={handleSearch} className="flex gap-2">
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search for documents, companies..."
+              placeholder="Search..."
               className="flex-1 px-4 py-2.5 border border-neutral-200 rounded-lg focus:outline-none focus:border-brand"
               autoFocus
             />
@@ -180,79 +253,3 @@ export default function Header({
     </header>
   )
 }
-
-// import { Menu, User, LogOut } from 'lucide-react'
-// import NotificationsCenter from './NotificationsCenter'
-
-// export default function Header({
-//   company,
-//   user,
-//   profile,
-//   role,
-//   onMenu,
-//   onBack,
-//   onLogout,
-//   onProfileClick,
-//   onNavigate,
-// }) {
-//   const roleLabel =
-//     role === 'admin'
-//       ? 'Platform Admin'
-//       : role === 'investor'
-//       ? 'Investor'
-//       : role === 'staff'
-//       ? 'Staff'
-//       : 'Founder'
-
-//   return (
-//     <header className="h-14 shrink-0 bg-surface border-b border-neutral-200 flex items-center justify-between px-5">
-//       <div className="flex items-center gap-3">
-//         <button
-//           onClick={onMenu}
-//           className="md:hidden text-brand p-1 -ml-1 focus:outline-none focus:ring-2 focus:ring-brand"
-//           aria-label="Open navigation"
-//         >
-//           <Menu size={20} />
-//         </button>
-//         <span className="font-bold text-ink tracking-tight hidden sm:inline">
-//           Bizos Suite
-//         </span>
-//       </div>
-
-//       <div className="flex items-center gap-3 sm:gap-5">
-//         {company && (
-//           <span className="text-sm font-medium text-ink hidden sm:inline">
-//             {company}
-//           </span>
-//         )}
-
-//         <NotificationsCenter onNavigate={onNavigate} />
-
-//         <div className="flex items-center gap-2">
-//           {/* Profile Trigger: Icon + Role Badge only */}
-//           <button
-//             onClick={onProfileClick}
-//             className="flex items-center gap-2 px-3 py-1.5 border border-neutral-200 bg-neutral-50 hover:bg-neutral-100 transition-colors cursor-pointer"
-//             aria-label="Go to profile"
-//           >
-//             <User size={16} className="text-neutral-700" />
-//             <span className="text-[10px] font-semibold uppercase tracking-wide text-brand border border-brand-soft bg-brand-soft px-2 py-0.5">
-//               {roleLabel}
-//             </span>
-//           </button>
-
-//           {onLogout && (
-//             <button
-//               onClick={onLogout}
-//               className="flex items-center gap-1 text-sm text-neutral-500 hover:text-rose-600 transition-colors px-2 py-1.5"
-//               aria-label="Logout"
-//             >
-//               <LogOut size={16} />
-//               <span className="hidden sm:inline">Logout</span>
-//             </button>
-//           )}
-//         </div>
-//       </div>
-//     </header>
-//   )
-// }

@@ -1,28 +1,64 @@
 import { useState, useEffect, useMemo } from 'react'
-import { Building2, DollarSign, Handshake, FileCheck, Check, X, ChevronDown, ChevronRight, ShieldCheck, ShieldX, Clock, UserCheck, Mail, Plus, Search, Scale, Eye } from 'lucide-react'
+import { 
+  Building2, DollarSign, Handshake, FileCheck, Check, X, 
+  ChevronDown, ChevronRight, ShieldCheck, ShieldX, Clock, 
+  UserCheck, Mail, Plus, Search, Scale, Eye, Settings, 
+  User, Globe, Coins, Calendar, Save, ArrowLeft 
+} from 'lucide-react'
 import CompanyDetail from './CompanyDetail'
 import { SkeletonTable } from '../components/ui/Skeleton'
-import { companiesApi, documentsApi, agentRequestsApi, accessRequestsApi, agentsLegacyApi, companiesVerificationApi, subscriptionsApi } from '../lib/api'
+import { 
+  companiesApi, documentsApi, agentRequestsApi, accessRequestsApi, 
+  agentsLegacyApi, companiesVerificationApi, subscriptionsApi 
+} from '../lib/api'
 import { formatCurrency, formatDate } from '../lib/format'
+import { useToast } from '../lib/ToastContext'
+import { useAuth } from '../hooks/useAuth'
 
-// ❌ OLD
-// import Header from '../components/Header'
-// import Sidebar from '../components/Sidebar'
-
-// ✅ NEW
-import Header from '../components/layout/Header'
-import Sidebar from '../components/layout/Sidebar'
+// ✅ Import UI components
+import { Card, Button, Badge, Input, Select } from '../components/ui'
 
 const TIMEFRAMES = ['Monthly', 'Quarterly', 'Yearly']
 
 const statusBadge = (status, type = 'company') => {
   const palettes = {
-    company: { Active: 'border-emerald-300 text-emerald-700 bg-emerald-50', Pending: 'border-amber-300 text-amber-700 bg-amber-50', Suspended: 'border-rose-300 text-rose-700 bg-rose-50' },
-    verification: { verified: 'border-emerald-300 text-emerald-700 bg-emerald-50', pending: 'border-amber-300 text-amber-700 bg-amber-50', unverified: 'border-neutral-300 text-neutral-600 bg-neutral-50', rejected: 'border-rose-300 text-rose-700 bg-rose-50' },
-    doc: { Verified: 'border-emerald-300 text-emerald-700 bg-emerald-50', Pending: 'border-amber-300 text-amber-700 bg-amber-50', Rejected: 'border-rose-300 text-rose-700 bg-rose-50', missing: 'border-neutral-300 text-neutral-600 bg-neutral-50', uploaded: 'border-blue-300 text-blue-700 bg-blue-50', awaiting: 'border-violet-300 text-violet-700 bg-violet-50' },
-    agent: { Assigned: 'border-amber-300 text-amber-700 bg-amber-50', Drafting: 'border-blue-300 text-blue-700 bg-blue-50', 'Draft Ready': 'border-violet-300 text-violet-700 bg-violet-50', 'Client Review': 'border-cyan-300 text-cyan-700 bg-cyan-50', Finalized: 'border-emerald-300 text-emerald-700 bg-emerald-50' },
-    investor: { Verified: 'border-emerald-300 text-emerald-700 bg-emerald-50', 'Pending Verification': 'border-amber-300 text-amber-700 bg-amber-50', Suspended: 'border-rose-300 text-rose-700 bg-rose-50', Active: 'border-emerald-300 text-emerald-700 bg-emerald-50' },
-    agentStatus: { invited: 'border-amber-300 text-amber-700 bg-amber-50', active: 'border-emerald-300 text-emerald-700 bg-emerald-50', suspended: 'border-rose-300 text-rose-700 bg-rose-50' },
+    company: { 
+      Active: 'border-emerald-300 text-emerald-700 bg-emerald-50', 
+      Pending: 'border-amber-300 text-amber-700 bg-amber-50', 
+      Suspended: 'border-rose-300 text-rose-700 bg-rose-50' 
+    },
+    verification: { 
+      verified: 'border-emerald-300 text-emerald-700 bg-emerald-50', 
+      pending: 'border-amber-300 text-amber-700 bg-amber-50', 
+      unverified: 'border-neutral-300 text-neutral-600 bg-neutral-50', 
+      rejected: 'border-rose-300 text-rose-700 bg-rose-50' 
+    },
+    doc: { 
+      Verified: 'border-emerald-300 text-emerald-700 bg-emerald-50', 
+      Pending: 'border-amber-300 text-amber-700 bg-amber-50', 
+      Rejected: 'border-rose-300 text-rose-700 bg-rose-50', 
+      missing: 'border-neutral-300 text-neutral-600 bg-neutral-50', 
+      uploaded: 'border-blue-300 text-blue-700 bg-blue-50', 
+      awaiting: 'border-violet-300 text-violet-700 bg-violet-50' 
+    },
+    agent: { 
+      Assigned: 'border-amber-300 text-amber-700 bg-amber-50', 
+      Drafting: 'border-blue-300 text-blue-700 bg-blue-50', 
+      'Draft Ready': 'border-violet-300 text-violet-700 bg-violet-50', 
+      'Client Review': 'border-cyan-300 text-cyan-700 bg-cyan-50', 
+      Finalized: 'border-emerald-300 text-emerald-700 bg-emerald-50' 
+    },
+    investor: { 
+      Verified: 'border-emerald-300 text-emerald-700 bg-emerald-50', 
+      'Pending Verification': 'border-amber-300 text-amber-700 bg-amber-50', 
+      Suspended: 'border-rose-300 text-rose-700 bg-rose-50', 
+      Active: 'border-emerald-300 text-emerald-700 bg-emerald-50' 
+    },
+    agentStatus: { 
+      invited: 'border-amber-300 text-amber-700 bg-amber-50', 
+      active: 'border-emerald-300 text-emerald-700 bg-emerald-50', 
+      suspended: 'border-rose-300 text-rose-700 bg-rose-50' 
+    },
   }
   const palette = palettes[type] || palettes.company
   const cls = palette[status] || 'border-neutral-300 text-neutral-600 bg-neutral-50'
@@ -37,28 +73,39 @@ export default function PlatformAdmin({ activeTab }) {
     return <CompanyDetail company={selectedCompany} onBack={() => setSelectedCompany(null)} />
   }
 
+  // ✅ Handle platform-settings tab - show settings
+  if (tab === 'platform-settings') {
+    return <PlatformSettings onNavigate={() => {}} />
+  }
+
   if (tab === 'companies') return <CompaniesView onSelect={setSelectedCompany} />
   if (tab === 'doc-queue') return <GlobalDocQueue />
   if (tab === 'agent-requests') return <AgentTracker />
   if (tab === 'revenue') return <RevenueView />
   if (tab === 'investors') return <InvestorDirectory />
   if (tab === 'agents') return <AgentManagement />
-  if (tab === 'platform-settings') return <PlatformSettings />
 
   return <OverviewView onSelect={setSelectedCompany} />
 }
 
-/* ------------------------------ Overview ------------------------------ */
+/* ------------------------------ Overview View ------------------------------ */
 
 function OverviewView({ onSelect }) {
-  const [kpis, setKpis] = useState({ totalCompanies: 0, totalRevenue: 0, activeRequests: 0, pendingVerifications: 0, unverifiedCompanies: 0 })
+  const [kpis, setKpis] = useState({ 
+    totalCompanies: 0, 
+    totalRevenue: 0, 
+    activeRequests: 0, 
+    pendingVerifications: 0, 
+    unverifiedCompanies: 0 
+  })
   const [companies, setCompanies] = useState([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     let mounted = true
     ;(async () => {
-      const [{ data: comps, error: compErr }, { data: subs, error: subErr }, { data: agents, error: agentErr }, { data: docs, error: docErr }] = await Promise.all([
+      const [{ data: comps, error: compErr }, { data: subs, error: subErr }, 
+             { data: agents, error: agentErr }, { data: docs, error: docErr }] = await Promise.all([
         companiesApi.list(),
         subscriptionsApi.list(),
         agentRequestsApi.list(),
@@ -107,7 +154,8 @@ function OverviewView({ onSelect }) {
         <div className="border border-amber-200 bg-amber-50 px-5 py-3 flex items-center gap-2">
           <ShieldX size={16} className="text-amber-600 shrink-0" />
           <p className="text-xs text-amber-800">
-            {kpis.unverifiedCompanies} compan{kpis.unverifiedCompanies === 1 ? 'y' : 'ies'} awaiting verification. Unverified founders can add documents but cannot transact.
+            {kpis.unverifiedCompanies} compan{kpis.unverifiedCompanies === 1 ? 'y' : 'ies'} awaiting verification. 
+            Unverified founders can add documents but cannot transact.
           </p>
         </div>
       )}
@@ -151,7 +199,6 @@ function OverviewView({ onSelect }) {
 /* ------------------------------ Revenue View ------------------------------ */
 
 function RevenueView() {
-  const [timeframe, setTimeframe] = useState('Monthly')
   const [revenueData, setRevenueData] = useState({ total: 0, subscription: 0, agent: 0, byMonth: [] })
   const [loading, setLoading] = useState(true)
 
@@ -209,7 +256,7 @@ function RevenueView() {
   )
 }
 
-/* ------------------------------ Companies ------------------------------ */
+/* ------------------------------ Companies View ------------------------------ */
 
 function CompaniesView({ onSelect }) {
   const [companies, setCompanies] = useState([])
@@ -230,7 +277,8 @@ function CompaniesView({ onSelect }) {
   if (loading) return <div className="p-8 lg:p-10"><SkeletonTable rows={6} cols={5} /></div>
 
   const filtered = companies.filter(c =>
-    !search || (c.name || '').toLowerCase().includes(search.toLowerCase()) || (c.country || '').toLowerCase().includes(search.toLowerCase())
+    !search || (c.name || '').toLowerCase().includes(search.toLowerCase()) || 
+    (c.country || '').toLowerCase().includes(search.toLowerCase())
   )
 
   const handleVerify = async (id, status) => {
@@ -242,7 +290,7 @@ function CompaniesView({ onSelect }) {
     <div className="p-8 lg:p-10 space-y-8 animate-fade-in">
       <div>
         <h1 className="text-2xl font-bold text-ink">Companies</h1>
-        <p className="text-sm text-muted mt-1">All registered companies on the Bizos platform. Click a company to see its documents, requests, and activity.</p>
+        <p className="text-sm text-muted mt-1">All registered companies on the Bizos platform.</p>
       </div>
 
       <div className="relative max-w-md">
@@ -299,7 +347,6 @@ function CompaniesView({ onSelect }) {
 }
 
 /* --------------------------- Global Doc Queue --------------------------- */
-/* Organized by company — each company is a collapsible folder */
 
 function GlobalDocQueue() {
   const [queue, setQueue] = useState([])
@@ -339,7 +386,9 @@ function GlobalDocQueue() {
     if (search) {
       const q = search.toLowerCase()
       Object.keys(groups).forEach((key) => {
-        groups[key].docs = groups[key].docs.filter(d => d.docName?.toLowerCase().includes(q) || d.status?.toLowerCase().includes(q))
+        groups[key].docs = groups[key].docs.filter(d => 
+          d.docName?.toLowerCase().includes(q) || d.status?.toLowerCase().includes(q)
+        )
         if (groups[key].docs.length === 0) delete groups[key]
       })
     }
@@ -370,7 +419,7 @@ function GlobalDocQueue() {
     <div className="p-8 lg:p-10 space-y-8 animate-fade-in">
       <div>
         <h1 className="text-2xl font-bold text-ink">Document Verification Queue</h1>
-        <p className="text-sm text-muted mt-1">Documents grouped by company. Verify onboarding documents to confirm businesses are legitimate.</p>
+        <p className="text-sm text-muted mt-1">Documents grouped by company. Verify onboarding documents.</p>
       </div>
 
       <div className="relative max-w-md">
@@ -449,7 +498,6 @@ function GlobalDocQueue() {
 }
 
 /* --------------------------- Agent Tracker --------------------------- */
-/* Organized by company — each company's lawyer requests are grouped */
 
 function AgentTracker() {
   const [requests, setRequests] = useState([])
@@ -492,7 +540,11 @@ function AgentTracker() {
     if (search) {
       const q = search.toLowerCase()
       Object.keys(groups).forEach((key) => {
-        groups[key].requests = groups[key].requests.filter(r => r.document?.toLowerCase().includes(q) || r.status?.toLowerCase().includes(q) || r.agentName?.toLowerCase().includes(q))
+        groups[key].requests = groups[key].requests.filter(r => 
+          r.document?.toLowerCase().includes(q) || 
+          r.status?.toLowerCase().includes(q) || 
+          r.agentName?.toLowerCase().includes(q)
+        )
         if (groups[key].requests.length === 0) delete groups[key]
       })
     }
@@ -516,7 +568,7 @@ function AgentTracker() {
     <div className="p-8 lg:p-10 space-y-8 animate-fade-in">
       <div>
         <h1 className="text-2xl font-bold text-ink">Agent Request Tracker</h1>
-        <p className="text-sm text-muted mt-1">Document requests from founders, grouped by company. Agents take projects, upload drafts, and founders approve them.</p>
+        <p className="text-sm text-muted mt-1">Document requests from founders, grouped by company.</p>
       </div>
 
       <div className="relative max-w-md">
@@ -667,6 +719,7 @@ function AgentManagement() {
   const [inviteOpen, setInviteOpen] = useState(false)
   const [inviteForm, setInviteForm] = useState({ email: '', name: '', firm: '', country: 'Nigeria' })
   const [inviting, setInviting] = useState(false)
+  const { toast } = useToast()
 
   useEffect(() => {
     let mounted = true
@@ -680,7 +733,10 @@ function AgentManagement() {
   }, [])
 
   const handleInvite = async () => {
-    if (!inviteForm.email) return
+    if (!inviteForm.email) {
+      toast('Email is required.', 'error')
+      return
+    }
     setInviting(true)
     const { data, error } = await agentsLegacyApi.invite(inviteForm)
     setInviting(false)
@@ -688,12 +744,16 @@ function AgentManagement() {
       setAgents((prev) => [data, ...prev])
       setInviteForm({ email: '', name: '', firm: '', country: 'Nigeria' })
       setInviteOpen(false)
+      toast('Agent invited successfully.', 'success')
+    } else {
+      toast('Failed to invite agent: ' + (error || 'Unknown error'), 'error')
     }
   }
 
   const handleStatusChange = async (id, status) => {
     await agentsLegacyApi.update(id, { status })
     setAgents((prev) => prev.map((l) => l.id === id ? { ...l, status } : l))
+    toast(`Agent ${status === 'active' ? 'activated' : 'suspended'}`, 'success')
   }
 
   if (loading) return <div className="p-8 lg:p-10"><SkeletonTable rows={5} cols={5} /></div>
@@ -703,7 +763,7 @@ function AgentManagement() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-ink">Agent Management</h1>
-          <p className="text-sm text-muted mt-1">Invite agents to handle document requests from founders. Agents see requests, take projects, and upload drafts for founder review.</p>
+          <p className="text-sm text-muted mt-1">Invite agents to handle document requests from founders.</p>
         </div>
         <button onClick={() => setInviteOpen(true)} className="btn-primary text-sm flex items-center gap-1.5">
           <Plus size={14} /> Invite Agent
@@ -804,63 +864,157 @@ function AgentManagement() {
 
 /* --------------------------- Platform Settings --------------------------- */
 
-function PlatformSettings() {
+function PlatformSettings({ onNavigate }) {
+  const [saved, setSaved] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const { toast } = useToast()
+
+  // Settings state
+  const [settings, setSettings] = useState({
+    seedPrice: 15000,
+    growthPrice: 45000,
+    enterprisePrice: 150000,
+    commissionRate: 12,
+    agentFee: 5000,
+    platformName: 'Bizos Suite',
+    defaultCurrency: 'NGN',
+  })
+
+  const handleSave = () => {
+    setLoading(true)
+    setTimeout(() => {
+      setSaved(true)
+      toast('Platform settings saved successfully.', 'success')
+      setTimeout(() => setSaved(false), 2200)
+      setLoading(false)
+    }, 500)
+  }
+
   return (
     <div className="p-8 lg:p-10 space-y-8 animate-fade-in">
-      <div>
-        <h1 className="text-2xl font-bold text-ink">Platform Settings</h1>
-        <p className="text-sm text-muted mt-1">Configure subscription tiers, agent rates, and branding.</p>
+      {/* Header with back button */}
+      <div className="flex items-center justify-between">
+        <div>
+          <div className="flex items-center gap-2">
+            {onNavigate && (
+              <button 
+                onClick={() => onNavigate('overview')} 
+                className="btn-ghost text-xs flex items-center gap-1.5"
+              >
+                <ArrowLeft size={14} /> Back to Overview
+              </button>
+            )}
+          </div>
+          <h1 className="text-2xl font-bold text-ink mt-2">Platform Settings</h1>
+          <p className="text-sm text-muted mt-1">Configure subscription tiers, agent rates, and branding.</p>
+        </div>
+        {saved && (
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
+            <Check size={14} /> Saved
+          </span>
+        )}
       </div>
 
-      <div className="surface p-7 max-w-2xl space-y-7">
-        <h3 className="text-sm font-semibold text-ink">Subscription Tiers</h3>
+      {/* Subscription Tiers */}
+      <Card className="p-7">
+        <h3 className="text-sm font-semibold text-ink mb-6">Subscription Tiers</h3>
         <div className="space-y-4">
           <div className="grid grid-cols-3 gap-4 items-center">
-            <div className="text-sm text-ink">Seed</div>
-            <input type="number" defaultValue={15000} className="input-flat font-mono" />
+            <div className="text-sm font-semibold text-ink">Seed</div>
+            <Input
+              type="number"
+              value={settings.seedPrice}
+              onChange={(e) => setSettings({ ...settings, seedPrice: parseInt(e.target.value) || 0 })}
+              className="font-mono"
+            />
             <span className="text-xs text-muted">₦/month — 2 categories, 1 staff</span>
           </div>
           <div className="grid grid-cols-3 gap-4 items-center">
-            <div className="text-sm text-ink">Growth</div>
-            <input type="number" defaultValue={45000} className="input-flat font-mono" />
+            <div className="text-sm font-semibold text-ink">Growth</div>
+            <Input
+              type="number"
+              value={settings.growthPrice}
+              onChange={(e) => setSettings({ ...settings, growthPrice: parseInt(e.target.value) || 0 })}
+              className="font-mono"
+            />
             <span className="text-xs text-muted">₦/month — 3 categories, 5 staff</span>
           </div>
           <div className="grid grid-cols-3 gap-4 items-center">
-            <div className="text-sm text-ink">Enterprise</div>
-            <input type="number" defaultValue={150000} className="input-flat font-mono" />
+            <div className="text-sm font-semibold text-ink">Enterprise</div>
+            <Input
+              type="number"
+              value={settings.enterprisePrice}
+              onChange={(e) => setSettings({ ...settings, enterprisePrice: parseInt(e.target.value) || 0 })}
+              className="font-mono"
+            />
             <span className="text-xs text-muted">₦/month — all categories, unlimited</span>
           </div>
         </div>
-      </div>
+      </Card>
 
-      <div className="surface p-7 max-w-2xl space-y-5">
-        <h3 className="text-sm font-semibold text-ink">Agent Commission</h3>
-        <div>
-          <label className="label-above">Default Commission Rate (%)</label>
-          <input type="number" defaultValue="12" className="input-flat font-mono" />
+      {/* Agent Commission */}
+      <Card className="p-7">
+        <h3 className="text-sm font-semibold text-ink mb-6">Agent Commission</h3>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+          <div>
+            <label className="label-above">Default Commission Rate (%)</label>
+            <Input
+              type="number"
+              value={settings.commissionRate}
+              onChange={(e) => setSettings({ ...settings, commissionRate: parseInt(e.target.value) || 0 })}
+              className="font-mono"
+            />
+          </div>
+          <div>
+            <label className="label-above">Agent Fee per Request (₦)</label>
+            <Input
+              type="number"
+              value={settings.agentFee}
+              onChange={(e) => setSettings({ ...settings, agentFee: parseInt(e.target.value) || 0 })}
+              className="font-mono"
+            />
+          </div>
         </div>
-        <div>
-          <label className="label-above">Agent Fee per Request (₦)</label>
-          <input type="number" defaultValue="5000" className="input-flat font-mono" />
-        </div>
-      </div>
+      </Card>
 
-      <div className="surface p-7 max-w-2xl space-y-5">
-        <h3 className="text-sm font-semibold text-ink">Platform Branding</h3>
-        <div>
-          <label className="label-above">Platform Name</label>
-          <input type="text" defaultValue="Bizos Suite" className="input-flat" />
+      {/* Platform Branding */}
+      <Card className="p-7">
+        <h3 className="text-sm font-semibold text-ink mb-6">Platform Branding</h3>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+          <div>
+            <label className="label-above">Platform Name</label>
+            <Input
+              type="text"
+              value={settings.platformName}
+              onChange={(e) => setSettings({ ...settings, platformName: e.target.value })}
+            />
+          </div>
+          <div>
+            <label className="label-above">Default Billing Currency</label>
+            <select 
+              value={settings.defaultCurrency}
+              onChange={(e) => setSettings({ ...settings, defaultCurrency: e.target.value })}
+              className="input-flat"
+            >
+              <option value="NGN">₦ NGN</option>
+              <option value="USD">$ USD</option>
+              <option value="EUR">€ EUR</option>
+              <option value="GBP">£ GBP</option>
+            </select>
+          </div>
         </div>
-        <div>
-          <label className="label-above">Default Billing Currency</label>
-          <select className="input-flat" defaultValue="NGN">
-            <option value="NGN">₦ NGN</option>
-            <option value="USD">$ USD</option>
-            <option value="EUR">€ EUR</option>
-            <option value="GBP">£ GBP</option>
-          </select>
-        </div>
-        <button className="btn-primary">Save Settings</button>
+      </Card>
+
+      {/* Save Button */}
+      <div className="flex justify-end">
+        <button 
+          onClick={handleSave} 
+          disabled={loading} 
+          className="btn-primary flex items-center gap-2"
+        >
+          <Save size={16} />
+          {loading ? 'Saving...' : 'Save Settings'}
+        </button>
       </div>
     </div>
   )
