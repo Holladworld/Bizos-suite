@@ -11,6 +11,8 @@ import { vaultApi } from '../lib/api'
 import { COMPANY_NAV, STAFF_NAV, PLATFORM_NAV, INVESTOR_NAV, AGENT_NAV } from '../data/nav'
 import { pathForTarget, resolveLocation, workspaceHomePath } from '../lib/navigationRoutes'
 
+vi.mock('../lib/storage', () => ({ getSignedUrlByPath: vi.fn() }))
+
 vi.mock('../lib/api', () => ({
   vaultApi: {
     validateToken: vi.fn().mockResolvedValue({ data: { companies: { id: 'company-1', name: 'Test Company', country: 'Nigeria', currency: 'NGN' }, investor_email: 'investor@example.com', expires_at: '2027-01-01T00:00:00Z' }, error: null }),
