@@ -82,7 +82,7 @@ export default function OnboardingWizard({ open, onClose, onSave, onSkip, role =
             <StepIcon size={17} className="text-brand" />
             <div>
               <p className="text-sm font-semibold text-ink">{stepInfo.title}</p>
-              <p className="text-xs text-neutral-500">{STEPS[step - 1].description}</p>
+              <p className="text-xs text-neutral-500">{stepInfo.description}</p>
             </div>
           </div>
         </div>
