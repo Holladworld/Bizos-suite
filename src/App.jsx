@@ -138,11 +138,11 @@ function AppInner() {
         setPublicPage(null); setDevView('login'); setView('login'); return
       }
 
-      const vaultMatch = path.match(/^\\/investor\\/vault\\/([\\w-]+)/i)
+      const vaultMatch = path.match(/^\/investor\/vault\/([\w-]+)/i)
       if (vaultMatch) {
         setInvestorToken(vaultMatch[1]); setView('investor'); setPublicPage(null); return
       }
-      const companyMatch = path.match(/^\\/company\\/([a-z0-9-]+)/i)
+      const companyMatch = path.match(/^\/company\/([a-z0-9-]+)/i)
       if (companyMatch) {
         setPublicSlug(companyMatch[1]); setPublicPage(null); return
       }
@@ -150,7 +150,7 @@ function AppInner() {
         setPublicPage(null); setDevView('agent-registration'); return
       }
 
-      const appMatch = path.match(/^\\/app\\/([a-z0-9-]+)/i)
+      const appMatch = path.match(/^\/app\/([a-z0-9-]+)/i)
       if (appMatch) {
         const route = appMatch[1]
         setPublicPage(null)
