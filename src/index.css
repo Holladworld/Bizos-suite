@@ -47,7 +47,7 @@
   
   /* Override for muted text */
   .text-muted {
-    @apply font-semibold;
+    @apply font-medium;
   }
   
   /* Make links bold */
