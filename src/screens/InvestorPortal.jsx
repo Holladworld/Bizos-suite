@@ -95,8 +95,8 @@ export default function InvestorPortal({ compliance, profileComplete, isPremium,
       if (!email) return
       const verifiedDocs = docs.filter((doc) => doc.status === 'verified' && doc.uploaded)
       if (!verifiedDocs.length) { toast('There are no verified documents available to share yet.', 'error'); return }
-      const choices = verifiedDocs.map((doc, index) => `${index + 1}. ${doc.label}`).join('\\n')
-      const selected = prompt(`Choose documents to share by entering their numbers separated by commas.\\n\\n${choices}`)
+      const choices = verifiedDocs.map((doc, index) => `${index + 1}. ${doc.label}`).join('\n')
+      const selected = prompt(`Choose documents to share by entering their numbers separated by commas.\n\n${choices}`)
       if (!selected) return
       const selectedIndexes = [...new Set(selected.split(',').map((value) => Number(value.trim()) - 1).filter((index) => Number.isInteger(index) && index >= 0 && index < verifiedDocs.length))]
       const selectedDocs = selectedIndexes.map((index) => verifiedDocs[index])
