@@ -31,7 +31,7 @@ export function workspaceHomePath(role) {
 }
 
 export function resolveLocation(pathname) {
-  const normalizedPath = pathname.length > 1 ? pathname.replace(/\\/+$/, '') : pathname
+  const normalizedPath = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname
   if (Object.prototype.hasOwnProperty.call(PUBLIC_PATHS, normalizedPath)) {
     return { type: 'public', page: PUBLIC_PATHS[normalizedPath] }
   }
