@@ -52,7 +52,7 @@ export default function About({ onNavigate, onGetStarted }) {
       <PublicNavigation onNavigate={onNavigate} onGetStarted={onGetStarted} activePage="about" />
 
       {/* Hero */}
-      <section className="pt-32 pb-20 px-6 bg-gradient-to-br from-neutral-50 to-white">
+      <section className="pt-24 pb-14 sm:pt-28 sm:pb-20 px-4 sm:px-6 bg-gradient-to-br from-neutral-50 to-white">
         <div className="max-w-4xl mx-auto text-center">
           <FadeIn>
             <span className="inline-flex items-center gap-2 px-3 py-1 bg-brand-soft text-brand text-xs font-semibold rounded-full mb-6">
@@ -76,14 +76,14 @@ export default function About({ onNavigate, onGetStarted }) {
       <section className="px-6 pb-20">
         <FadeIn className="max-w-5xl mx-auto">
           <div className="relative">
-            <div className="absolute -inset-4 bg-gradient-to-tr from-brand-soft to-emerald-50 rounded-2xl blur-2xl opacity-50" />
+            <div className="absolute -inset-4 bg-gradient-to-tr from-brand/10 to-white rounded-2xl blur-2xl opacity-50" />
             <img src={MEETING_IMG} alt="Business professionals in strategic meeting" className="relative rounded-2xl shadow-2xl w-full object-cover aspect-[16/9]" loading="lazy" />
           </div>
         </FadeIn>
       </section>
 
       {/* Mission */}
-      <section className="py-24 px-6 bg-neutral-50">
+      <section className="py-14 sm:py-20 px-6 bg-neutral-50">
         <div className="max-w-4xl mx-auto">
           <FadeIn>
             <h2 className="text-3xl md:text-4xl font-bold text-ink tracking-tight text-center">Our Mission</h2>
