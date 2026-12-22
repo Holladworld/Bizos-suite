@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import '@testing-library/jest-dom/vitest'
 import MobileNav from '../components/layout/MobileNav'
 import PublicNavigation from '../components/PublicNavigation'
+import OnboardingWizard from '../components/OnboardingWizard'
 import { COMPANY_NAV, STAFF_NAV, PLATFORM_NAV, INVESTOR_NAV, AGENT_NAV } from '../data/nav'
 import { pathForTarget, resolveLocation, workspaceHomePath } from '../lib/navigationRoutes'
 
@@ -93,5 +94,39 @@ describe('browser route helpers', () => {
     expect(workspaceHomePath('staff')).toBe('/app/ledger')
     expect(workspaceHomePath('admin')).toBe('/app/overview')
     expect(workspaceHomePath('agent')).toBe('/app/agent-projects')
+  })
+})
+
+describe('progressive onboarding', () => {
+  it('asks founders for profile and business basics before optional verification', async () => {
+    const onSave = vi.fn().mockResolvedValue(true)
+    const onClose = vi.fn()
+    render(<OnboardingWizard open role="founder" onSave={onSave} onClose={onClose} />)
+
+    fireEvent.change(screen.getByPlaceholderText('Full name'), { target: { value: 'Ada Founder' } })
+    fireEvent.click(screen.getByRole('button', { name: /continue/i }))
+    expect(screen.getByText('Your business')).toBeInTheDocument()
+
+    fireEvent.change(screen.getByPlaceholderText('Your registered or trading name'), { target: { value: 'Ada Ventures Ltd' } })
+    fireEvent.click(screen.getByRole('button', { name: /continue/i }))
+    expect(screen.getByText(/these details are optional/i)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /do this later/i }))
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
+    expect(onSave.mock.calls[0][0].businessName).toBe('Ada Ventures Ltd')
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not require company details from staff accounts', async () => {
+    const onSave = vi.fn().mockResolvedValue(true)
+    render(<OnboardingWizard open role="staff" onSave={onSave} onClose={vi.fn()} />)
+
+    expect(screen.getByText('Step 1 of 2')).toBeInTheDocument()
+    fireEvent.change(screen.getByPlaceholderText('Full name'), { target: { value: 'Staff Member' } })
+    fireEvent.click(screen.getByRole('button', { name: /continue/i }))
+    expect(screen.getByText(/these details are optional/i)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /do this later/i }))
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
+    expect(onSave.mock.calls[0][0].businessName).toBe('')
   })
 })
