@@ -83,7 +83,8 @@ export const colors = {
 
 export const typography = {
   fontFamily: {
-    sans: ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'sans-serif'],
+    sans: ['DM Sans', 'ui-sans-serif', 'system-ui', '-apple-system', 'sans-serif'],
+    display: ['Syne', 'ui-sans-serif', 'system-ui', 'sans-serif'],
     mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
   },
   weights: {
