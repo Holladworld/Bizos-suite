@@ -961,9 +961,6 @@ export const vaultApi = {
     }
   },
 
-  async getVerifiedDocs() {
-    return { data: [], error: null }
-  },
 }
 
 // ============================================================
@@ -1109,6 +1106,7 @@ export const profilesApi = {
       p_company_id: payload.company_id ?? null,
     })
     if (error) return handleError(error)
+    if (data?.error) return handleError({ message: data.error })
     const { data: fresh, error: fetchErr } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle()
     return fetchErr ? handleError(fetchErr) : { data: fresh, error: null }
   },
