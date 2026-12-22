@@ -226,13 +226,15 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    // 6. STORE PAYMENT
-    await fetch(`${supabaseUrl}/rest/v1/payments`, {
+    // 6. STORE PAYMENT BEFORE RETURNING THE CHECKOUT URL.
+    // The webhook only activates a subscription for a matching pending row.
+    const storePayment = await fetch(`${supabaseUrl}/rest/v1/payments`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         apikey: serviceKey,
         Authorization: `Bearer ${serviceKey}`,
+        Prefer: "return=minimal",
       },
       body: JSON.stringify({
         company_id,
@@ -245,7 +247,15 @@ Deno.serve(async (req: Request) => {
         paystack_access_code: paystackData?.data?.access_code || null,
         created_at: new Date().toISOString(),
       }),
-    }).catch(() => {});
+    });
+
+    if (!storePayment.ok) {
+      console.error("Could not persist pending payment record", storePayment.status);
+      return new Response(
+        JSON.stringify({ error: "Could not prepare the payment. Please try again." }),
+        { status: 502, headers: corsHeaders }
+      );
+    }
 
     // ✅ Log audit event
     await fetch(`${supabaseUrl}/rest/v1/audit_logs`, {
