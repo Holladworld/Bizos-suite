@@ -49,23 +49,7 @@ export default function About({ onNavigate, onGetStarted }) {
   return (
     <div className="min-h-screen bg-white">
       {/* Nav */}
-      <nav className="fixed top-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-md shadow-sm">
-        <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 bg-ink rounded-lg flex items-center justify-center">
-              <Shield size={18} className="text-white" />
-            </div>
-            <span className="font-bold text-lg text-ink">Bizos Suite</span>
-          </div>
-          <div className="hidden md:flex items-center gap-8">
-            <button onClick={() => onNavigate('landing')} className="text-sm font-medium text-neutral-700 hover:text-brand">Home</button>
-            <button onClick={() => onNavigate('pricing')} className="text-sm font-medium text-neutral-700 hover:text-brand">Pricing</button>
-            <button onClick={() => onNavigate('contact')} className="text-sm font-medium text-neutral-700 hover:text-brand">Contact</button>
-            <button onClick={onGetStarted} className="text-sm font-semibold text-brand">Sign In</button>
-            <button onClick={() => onNavigate('pricing')} className="btn-primary text-sm">Get Started</button>
-          </div>
-        </div>
-      </nav>
+      <PublicNavigation onNavigate={onNavigate} onGetStarted={onGetStarted} activePage="about" />
 
       {/* Hero */}
       <section className="pt-32 pb-20 px-6 bg-gradient-to-br from-neutral-50 to-white">
