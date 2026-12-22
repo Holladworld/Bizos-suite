@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { X, ChevronRight, ChevronLeft, Building2, UserRound, BriefcaseBusiness, ShieldCheck } from 'lucide-react'
+import { X, ChevronRight, ChevronLeft, Building2, UserRound, Briefcase, ShieldCheck } from 'lucide-react'
 import { COUNTRIES, INDUSTRIES } from '../lib/localization'
 import { getCountryIdTypes } from '../lib/idTypes'
 
