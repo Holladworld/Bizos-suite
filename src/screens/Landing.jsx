@@ -87,6 +87,9 @@ function HeroPreview() {
 }
 
 export default function Landing({ onNavigate, onGetStarted }) {
+  const navigate = (target) => onNavigate?.(target)
+  const signIn = () => onGetStarted?.()
+
   return (
     <div className="min-h-screen bg-white text-ink">
       <PublicNavigation onNavigate={onNavigate} onGetStarted={onGetStarted} activePage="landing" />
