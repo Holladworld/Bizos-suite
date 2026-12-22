@@ -1,85 +1,78 @@
-# .github/workflows/deploy.yml
-name: Deploy Bizos Suite
+name: Deploy BizOS Suite
 
 on:
   push:
-    branches: [main, staging]
+    branches: [main]
   pull_request:
-    branches: [main, staging]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bizos-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 env:
-  NODE_VERSION: '18'
+  NODE_VERSION: '20'
 
 jobs:
   test:
-    name: 🧪 Test
+    name: Frontend tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
-      
+      - uses: actions/checkout@v4
       - name: Setup Node.js
-        uses: actions/setup-node@v3
+        uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
-      
+          cache: npm
       - name: Install dependencies
         run: npm ci
-      
-      - name: Run tests (skip failing integration tests)
-        run: npm run test:ci || true
-        continue-on-error: true
+      - name: Run frontend tests
+        run: npm run test:ci
 
   build:
-    name: 📦 Build
+    name: Production build
     runs-on: ubuntu-latest
     needs: test
-    # ✅ Always build, even if tests fail
-    if: always()
     steps:
-      - uses: actions/checkout@v3
-      
+      - uses: actions/checkout@v4
       - name: Setup Node.js
-        uses: actions/setup-node@v3
+        uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
-      
+          cache: npm
       - name: Install dependencies
         run: npm ci
-      
-      - name: Create .env for build
+      - name: Create build environment
         run: |
           echo "VITE_SUPABASE_URL=${{ secrets.VITE_SUPABASE_URL }}" >> .env
           echo "VITE_SUPABASE_ANON_KEY=${{ secrets.VITE_SUPABASE_ANON_KEY }}" >> .env
-          echo "VITE_DEPLOY_ENV=${{ github.ref_name == 'main' && 'production' || 'staging' }}" >> .env
-      
-      - name: Build for ${{ github.ref_name }}
+          echo "VITE_DEPLOY_ENV=preview" >> .env
+      - name: Build
         run: npm run build
         env:
-          VITE_APP_ENV: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
+          VITE_APP_ENV: preview
           VITE_APP_VERSION: ${{ github.sha }}
-      
       - name: Upload build artifacts
-        uses: actions/upload-artifact@v3
+        uses: actions/upload-artifact@v4
         with:
-          name: dist-${{ github.ref_name }}
+          name: dist
           path: dist/
 
   deploy:
-    name: 🚀 Deploy to Cloudflare Pages
+    name: Deploy to Cloudflare Pages
     runs-on: ubuntu-latest
     needs: build
-    if: github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     steps:
-      - uses: actions/checkout@v3
-      
+      - uses: actions/checkout@v4
       - name: Download build artifacts
-        uses: actions/download-artifact@v3
+        uses: actions/download-artifact@v4
         with:
-          name: dist-main
+          name: dist
           path: dist/
-      
       - name: Deploy to Cloudflare Pages
         uses: cloudflare/pages-action@v1
         with:
