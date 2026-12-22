@@ -7,6 +7,9 @@ DROP POLICY IF EXISTS "public_select_active_token" ON public.investor_tokens;
 DROP POLICY IF EXISTS "public_select_by_token" ON public.investor_tokens;
 REVOKE SELECT ON TABLE public.investor_tokens FROM PUBLIC, anon;
 
+-- Prevent direct profile updates from bypassing the membership-checked RPC.
+REVOKE UPDATE (company_id) ON TABLE public.profiles FROM authenticated;
+
 -- Replace the previous SECURITY DEFINER RPC, which accepted any company_id.
 CREATE OR REPLACE FUNCTION public.update_profile_safe(
   p_full_name text DEFAULT NULL,
