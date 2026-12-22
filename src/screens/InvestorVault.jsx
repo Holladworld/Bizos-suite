@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react'
 import { ArrowLeft, ShieldCheck, FileText, Download, Lock, CheckCircle2, AlertTriangle, Eye, Loader2, Building2 } from 'lucide-react'
 import { formatCurrency } from '../lib/format'
 import { vaultApi } from '../lib/api'
-import { getSignedUrlByPath } from '../lib/storage'
 
 export default function InvestorVault({ token, onExit }) {
   const [loading, setLoading] = useState(true)
@@ -35,9 +34,8 @@ export default function InvestorVault({ token, onExit }) {
       }
       setCompany(comp)
       setTokenInfo({ investor_email: data.investor_email, expires_at: data.expires_at })
-      const { data: vDocs } = await vaultApi.getVerifiedDocs(comp.id)
       if (!mounted) return
-      setDocs(vDocs || [])
+      setDocs(data.documents || [])
       setLoading(false)
     })()
     return () => { mounted = false }
@@ -48,12 +46,9 @@ export default function InvestorVault({ token, onExit }) {
     setTimeout(() => setChainCheck({ checking: false, passed: true }), 1200)
   }
 
-  const handleDownload = async (doc) => {
-    if (!doc.file_url) return
-    try {
-      const url = await getSignedUrlByPath(doc.file_url, 60)
-      if (url) window.open(url, '_blank', 'noopener,noreferrer')
-    } catch {}
+  const handleDownload = (doc) => {
+    if (!doc.signed_url) return
+    window.open(doc.signed_url, '_blank', 'noopener,noreferrer')
   }
 
   if (loading) {
