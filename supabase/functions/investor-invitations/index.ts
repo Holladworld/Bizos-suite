@@ -1,6 +1,8 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;\n\nconst cors = {
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Client-Info, Apikey",
@@ -53,7 +55,8 @@ Deno.serve(async (req: Request) => {
         return listRes.ok ? json({ invitations: rows }) : json({ error: "Unable to load invitations" }, 500);
       }
       if (operation === "revoke") {
-        const id = typeof body.invitation_id === "string" ? body.invitation_id : "";\n        if (!UUID_RE.test(id)) return json({ error: "Invalid invitation" }, 400);
+        const id = typeof body.invitation_id === "string" ? body.invitation_id : "";
+        if (!UUID_RE.test(id)) return json({ error: "Invalid invitation" }, 400);
         const revokeRes = await rest("investor_invitations", { id: `eq.${id}`, company_id: `eq.${companyId}`, status: "in.(pending,accepted)" }, { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify({ status: "revoked", revoked_at: new Date().toISOString() }) });
         const rows = await revokeRes.json();
         return revokeRes.ok && Array.isArray(rows) && rows.length ? json({ invitation: rows[0] }) : json({ error: "Invitation not found or already inactive" }, 404);
