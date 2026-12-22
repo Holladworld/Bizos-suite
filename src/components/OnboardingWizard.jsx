@@ -20,16 +20,19 @@ const STEPS = [
   { title: 'Verification and addresses', description: 'Add details when you are ready.', icon: ShieldCheck },
 ]
 
-export default function OnboardingWizard({ open, onClose, onSave, onSkip }) {
+export default function OnboardingWizard({ open, onClose, onSave, onSkip, role = 'founder' }) {
   const [step, setStep] = useState(1)
   const [data, setData] = useState(EMPTY)
   const [saving, setSaving] = useState(false)
+  const isFounder = role === 'founder'
+  const visibleSteps = isFounder ? STEPS : [STEPS[0], STEPS[2]]
+  const finalStep = visibleSteps.length
 
   if (!open) return null
 
   const set = (key, value) => setData((previous) => ({ ...previous, [key]: value }))
   const profileValid = Boolean(data.fullName.trim())
-  const businessValid = Boolean(data.businessName.trim() && data.country && data.industry)
+  const businessValid = !isFounder || Boolean(data.businessName.trim() && data.country && data.industry)
 
   const finish = async () => {
     if (!profileValid || !businessValid || saving) return
@@ -46,11 +49,14 @@ export default function OnboardingWizard({ open, onClose, onSave, onSkip }) {
   }
 
   const skipOptionalStep = () => finish()
+  const isVerificationStep = isFounder ? step === 3 : step === 2
+  const isBusinessStep = isFounder && step === 2
+  const stepInfo = visibleSteps[step - 1]
   const close = () => {
     setStep(1)
     onClose?.()
   }
-  const StepIcon = STEPS[step - 1].icon
+  const StepIcon = stepInfo.icon
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-ink/40 px-3 py-4 sm:px-5 sm:py-8" role="dialog" aria-modal="true" aria-labelledby="onboarding-title">
@@ -60,7 +66,7 @@ export default function OnboardingWizard({ open, onClose, onSave, onSkip }) {
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand text-white"><Building2 size={19} /></span>
             <div className="min-w-0">
               <h2 id="onboarding-title" className="text-base font-bold text-ink">Set up your workspace</h2>
-              <p className="text-xs text-neutral-500">Step {step} of 3 · {STEPS[step - 1].title}</p>
+              <p className="text-xs text-neutral-500">Step {step} of {finalStep} · {stepInfo.title}</p>
             </div>
           </div>
           <button type="button" onClick={close} aria-label="Close onboarding" className="rounded-lg p-2 text-neutral-500 hover:bg-neutral-100"><X size={19} /></button>
@@ -68,14 +74,14 @@ export default function OnboardingWizard({ open, onClose, onSave, onSkip }) {
 
         <div className="shrink-0 px-4 pt-4 sm:px-6">
           <div className="flex gap-2" aria-label="Onboarding progress">
-            {STEPS.map((item, index) => (
+            {visibleSteps.map((item, index) => (
               <div key={item.title} className={`h-1.5 flex-1 rounded-full ${index < step ? 'bg-brand' : 'bg-neutral-100'}`} />
             ))}
           </div>
           <div className="mt-4 flex items-center gap-2">
             <StepIcon size={17} className="text-brand" />
             <div>
-              <p className="text-sm font-semibold text-ink">{STEPS[step - 1].title}</p>
+              <p className="text-sm font-semibold text-ink">{stepInfo.title}</p>
               <p className="text-xs text-neutral-500">{STEPS[step - 1].description}</p>
             </div>
           </div>
@@ -93,7 +99,7 @@ export default function OnboardingWizard({ open, onClose, onSave, onSkip }) {
             </div>
           )}
 
-          {step === 2 && (
+          {isBusinessStep && (
             <div className="space-y-4">
               <Field label="Business or company name">
                 <input autoComplete="organization" value={data.businessName} onChange={(event) => set('businessName', event.target.value)} className="input-box" placeholder="Your registered or trading name" />
@@ -111,7 +117,7 @@ export default function OnboardingWizard({ open, onClose, onSave, onSkip }) {
             </div>
           )}
 
-          {step === 3 && (
+          {isVerificationStep && (
             <div className="space-y-4">
               <div className="rounded-xl border border-brand/15 bg-brand/5 p-3 text-sm leading-6 text-neutral-700">
                 These details are optional during initial setup. You can complete identity checks and addresses later from your profile or when a feature requires them.
@@ -140,7 +146,7 @@ export default function OnboardingWizard({ open, onClose, onSave, onSkip }) {
               <button type="button" onClick={close} className="text-sm font-medium text-neutral-500 hover:text-ink">Finish later</button>
             )}
           </div>
-          {step < 3 ? (
+          {step < finalStep ? (
             <button type="button" onClick={() => setStep((current) => current + 1)} disabled={step === 1 ? !profileValid : !businessValid} className="btn-primary inline-flex items-center gap-2 disabled:cursor-not-allowed disabled:opacity-40">
               Continue <ChevronRight size={15} />
             </button>
