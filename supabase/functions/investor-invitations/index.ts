@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
-const cors = {
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;\n\nconst cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Client-Info, Apikey",
@@ -42,7 +42,7 @@ Deno.serve(async (req: Request) => {
 
     if (operation === "list" || operation === "create" || operation === "revoke") {
       const companyId = typeof body.company_id === "string" ? body.company_id : "";
-      if (!/^[0-9a-f-]{36}$/i.test(companyId)) return json({ error: "Invalid company" }, 400);
+      if (!UUID_RE.test(companyId)) return json({ error: "Invalid company" }, 400);
       const companyRes = await rest("companies", { select: "id", id: `eq.${companyId}`, owner_id: `eq.${user.id}` });
       const owned = await companyRes.json();
       if (!companyRes.ok || !Array.isArray(owned) || owned.length !== 1) return json({ error: "Company access denied" }, 403);
@@ -53,14 +53,14 @@ Deno.serve(async (req: Request) => {
         return listRes.ok ? json({ invitations: rows }) : json({ error: "Unable to load invitations" }, 500);
       }
       if (operation === "revoke") {
-        const id = typeof body.invitation_id === "string" ? body.invitation_id : "";
+        const id = typeof body.invitation_id === "string" ? body.invitation_id : "";\n        if (!UUID_RE.test(id)) return json({ error: "Invalid invitation" }, 400);
         const revokeRes = await rest("investor_invitations", { id: `eq.${id}`, company_id: `eq.${companyId}`, status: "in.(pending,accepted)" }, { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify({ status: "revoked", revoked_at: new Date().toISOString() }) });
         const rows = await revokeRes.json();
         return revokeRes.ok && Array.isArray(rows) && rows.length ? json({ invitation: rows[0] }) : json({ error: "Invitation not found or already inactive" }, 404);
       }
 
       const inviteEmail = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
-      const documentIds = Array.isArray(body.document_ids) ? [...new Set(body.document_ids.filter((v: unknown) => typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v)))] : [];
+      const documentIds = Array.isArray(body.document_ids) ? [...new Set(body.document_ids.filter((v: unknown) => typeof v === "string" && UUID_RE.test(v)))] : [];
       const days = Number.isInteger(body.expires_in_days) ? Math.min(30, Math.max(1, body.expires_in_days)) : 7;
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(inviteEmail) || !documentIds.length || documentIds.length > 100) {
         return json({ error: "Provide a valid investor email and at least one document" }, 400);
