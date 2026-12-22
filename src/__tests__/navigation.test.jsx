@@ -91,6 +91,7 @@ describe('browser route helpers', () => {
   it.each([
     ['/', { type: 'public', page: 'landing' }],
     ['/about', { type: 'public', page: 'about' }],
+    ['/about/', { type: 'public', page: 'about' }],
     ['/contact', { type: 'public', page: 'contact' }],
     ['/pricing', { type: 'public', page: 'pricing' }],
     ['/app/ledger', { type: 'workspace', route: 'ledger' }],
