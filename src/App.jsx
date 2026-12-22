@@ -186,6 +186,9 @@ function AppInner() {
       if (!user) setView('login')
       return
     }
+    if (path === '/login' && user) {
+      window.history.replaceState({}, '', workspaceHomePath(role || profile?.role || 'founder'))
+    }
     if (!user) {
       setView('login')
       if (path === '/login') setPublicPage(null)
@@ -226,6 +229,7 @@ function AppInner() {
     }
     
     const userRole = role || profile?.role || 'founder'
+    window.history.replaceState({}, '', workspaceHomePath(userRole))
     
     switch (userRole) {
       case 'admin':
@@ -275,7 +279,8 @@ function AppInner() {
         home_address: data.address,
         onboarding_complete: true,
       })
-      if (authCompany?.id) {
+      const userRole = role || profile?.role || 'founder'
+      if (userRole === 'founder' && authCompany?.id) {
         await companiesApi.update(authCompany.id, {
           name: data.businessName,
           country: data.country,
@@ -285,13 +290,12 @@ function AppInner() {
       }
       setProfileData({
         kyc: { fullName: data.fullName, idType: data.idType, phone: data.phone, address: data.address },
-        business: { businessName: data.businessName, country: data.country, corporateAddress: data.corporateAddress, industry: data.industry },
+        business: userRole === 'founder' ? { businessName: data.businessName, country: data.country, corporateAddress: data.corporateAddress, industry: data.industry } : { businessName: authCompany?.name, country: authCompany?.country, corporateAddress: authCompany?.corporate_address, industry: authCompany?.industry },
         directors: [],
       })
       setShowWizard(false)
       await refreshProfile?.()
       
-      const userRole = role || 'founder'
       if (userRole === 'admin') {
         setView('platform')
         setDevView('platform')
@@ -480,7 +484,7 @@ const handleProfileClick = () => {
             {publicPage === 'landing' && <Landing onNavigate={handleSwitchView} onGetStarted={() => handleSwitchView('login')} />}
             {publicPage === 'about' && <About onNavigate={handleSwitchView} onGetStarted={() => handleSwitchView('login')} />}
             {publicPage === 'contact' && <Contact onNavigate={handleSwitchView} onGetStarted={() => handleSwitchView('login')} />}
-            {publicPage === 'pricing' && <Pricing onNavigate={handleSwitchView} onGetStarted={() => { setPublicPage(null); setDevView('login') }} />}
+            {publicPage === 'pricing' && <Pricing onNavigate={handleSwitchView} onGetStarted={() => handleSwitchView('login')} />}
             {publicPage === 'demo' && <Demo onNavigate={handleSwitchView} onGetStarted={() => { setPublicPage(null); setDevView('login') }} />}
           </>
         ) : (
@@ -598,6 +602,7 @@ const handleProfileClick = () => {
           onClose={handleOnboardingClose}
           onSave={handleSaveOnboarding}
           onSkip={handleOnboardingClose}
+          role={role || profile?.role || 'founder'}
         />
 
         <UpgradeModal
