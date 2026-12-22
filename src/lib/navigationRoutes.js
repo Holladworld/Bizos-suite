@@ -39,13 +39,13 @@ export function resolveLocation(pathname) {
   if (pathname === '/login' || pathname === '/logout') return { type: 'login' }
   if (pathname === '/agents/register') return { type: 'agent-registration' }
 
-  const vault = pathname.match(/^\\/investor\\/vault\\/([\\w-]+)/i)
+  const vault = pathname.match(/^\/investor\/vault\/([\w-]+)/i)
   if (vault) return { type: 'investor-vault', token: vault[1] }
 
-  const company = pathname.match(/^\\/company\\/([a-z0-9-]+)/i)
+  const company = pathname.match(/^\/company\/([a-z0-9-]+)/i)
   if (company) return { type: 'company', slug: company[1] }
 
-  const app = pathname.match(/^\\/app\\/([a-z0-9-]+)/i)
+  const app = pathname.match(/^\/app\/([a-z0-9-]+)/i)
   if (app) return { type: 'workspace', route: app[1] }
 
   return { type: 'unknown' }
