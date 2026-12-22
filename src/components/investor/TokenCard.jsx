@@ -56,7 +56,7 @@ const TokenCard = ({
       <div className="mt-3 pt-3 border-t border-neutral-100 flex items-center justify-between">
         <span className="text-xs text-muted">Scope: {token.scope || 'View Summary'}</span>
         <div className="flex items-center gap-1.5">
-          {isActive && !isExpired && (
+          {isActive && !isExpired && token.link && (
             <>
               <button
                 onClick={() => onView?.(token)}
