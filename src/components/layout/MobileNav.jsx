@@ -7,13 +7,13 @@ import {
   LayoutDashboard, Wallet, ShieldCheck, Crown, User, Compass, MessageSquare,
   Settings, Building2, FileCheck, Handshake, DollarSign, Users, Upload,
   ClipboardList, Briefcase, FileText, BookOpen, CheckSquare, CreditCard,
-  ScrollText, MoreHorizontal, X, Lock,
+  ScrollText, MoreHorizontal, X, Lock, LogOut,
 } from 'lucide-react'
 
 const iconMap = {
   LayoutDashboard, Wallet, ShieldCheck, Crown, User, Compass, MessageSquare,
   Settings, Building2, FileCheck, Handshake, DollarSign, Users, Upload,
-  ClipboardList, Briefcase, FileText, BookOpen, CheckSquare, CreditCard, ScrollText, Lock,
+  ClipboardList, Briefcase, FileText, BookOpen, CheckSquare, CreditCard, ScrollText, Lock, LogOut,
 }
 
 function flattenItems(items) {
@@ -96,7 +96,7 @@ export default function MobileNav({ items = [], activeTab, onSelect, onLogout, c
           })}
           {items.some((item) => item.children?.some((child) => child.route === 'logout')) && (
             <button type="button" onClick={() => { setMoreOpen(false); onLogout?.() }} className="mt-1 flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-rose-600 hover:bg-rose-50">
-              <IconFor name="User" /> Sign out
+              <IconFor name="LogOut" /> Sign out
             </button>
           )}
         </div>
@@ -125,7 +125,7 @@ export default function MobileNav({ items = [], activeTab, onSelect, onLogout, c
           aria-label="More navigation options"
         >
           <MoreHorizontal size={19} />
-          <span className="text-[10px] font-medium leading-none">{activeInMore && activeItem ? activeItem.label : 'More'}</span>
+          <span className="max-w-full truncate text-[10px] font-medium leading-none">{activeInMore && activeItem ? activeItem.label : 'More'}</span>
         </button>
       </nav>
     </div>
