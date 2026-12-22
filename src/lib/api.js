@@ -914,53 +914,73 @@ export const accessRequestsApi = {
 
 export const vaultApi = {
   async listTokens(companyId) {
-    const { data, error } = await supabase
-      .from('investor_tokens')
-      .select('*')
-      .eq('company_id', companyId)
-      .order('created_at', { ascending: false })
-    return error ? handleError(error) : { data, error: null }
-  },
-
-  async createToken(companyId, investorEmail, investorName) {
-    const { data, error } = await supabase
-      .from('investor_tokens')
-      .insert({ company_id: companyId, investor_email: investorEmail, investor_name: investorName })
-      .select()
-      .single()
-    return error ? handleError(error) : { data, error: null }
-  },
-
-  async revokeToken(id) {
-    const { data, error } = await supabase
-      .from('investor_tokens')
-      .update({ status: 'revoked' })
-      .eq('id', id)
-      .select()
-      .single()
-    return error ? handleError(error) : { data, error: null }
-  },
-
-  async validateToken(token) {
-    if (!token || !/^[a-f0-9]{64}$/i.test(token)) {
-      return handleError({ message: 'Invalid or expired token' })
-    }
-    const { data, error } = await supabase.functions.invoke('vault-access', {
-      body: { token },
+    const { data, error } = await supabase.functions.invoke('investor-invitations', {
+      body: { operation: 'list', company_id: companyId },
     })
     if (error) return handleError(error)
-    if (!data?.company) return handleError({ message: 'Invalid or expired token' })
+    return { data: (data?.invitations || []).map((invite) => ({
+      id: invite.id,
+      investor_email: invite.invited_email,
+      status: invite.status,
+      expires_at: invite.expires_at,
+      created_at: invite.created_at,
+      permissions: invite.investor_document_permissions || [],
+      view_count: 0,
+    })), error: null }
+  },
+
+  async createToken(companyId, investorEmail, investorName, documentIds = [], downloadDocumentIds = []) {
+    if (!Array.isArray(documentIds) || documentIds.length === 0) {
+      return handleError({ message: 'Select at least one verified document to share.' })
+    }
+    const { data, error } = await supabase.functions.invoke('investor-invitations', {
+      body: {
+        operation: 'create',
+        company_id: companyId,
+        email: investorEmail,
+        document_ids: documentIds,
+        download_document_ids: downloadDocumentIds,
+        expires_in_days: 7,
+      },
+    })
+    if (error) return handleError(error)
+    if (!data?.invitation || !data?.token) return handleError({ message: 'Invitation could not be created.' })
     return {
       data: {
-        companies: data.company,
-        investor_email: data.token_info?.investor_email || null,
-        expires_at: data.token_info?.expires_at || null,
-        documents: data.documents || [],
+        ...data.invitation,
+        id: data.invitation.id,
+        token: data.token,
+        invite_url: `${window.location.origin}/investor/vault/${data.token}`,
+        investor_email: data.invitation.invited_email,
       },
       error: null,
     }
   },
 
+  async revokeToken(id, companyId) {
+    const { data, error } = await supabase.functions.invoke('investor-invitations', {
+      body: { operation: 'revoke', company_id: companyId, invitation_id: id },
+    })
+    return error ? handleError(error) : { data: data?.invitation || null, error: null }
+  },
+
+  async validateToken(token) {
+    if (!token || !/^[a-f0-9]{64}$/i.test(token)) {
+      return handleError({ message: 'Invalid or expired invitation' })
+    }
+    const { data, error } = await supabase.functions.invoke('vault-access', { body: { token } })
+    if (error) return handleError(error)
+    if (!data?.company) return handleError({ message: 'Invalid or expired invitation' })
+    return {
+      data: {
+        companies: data.company,
+        investor_email: data.investor?.email || null,
+        expires_at: data.invitation?.expires_at || null,
+        documents: data.documents || [],
+      },
+      error: null,
+    }
+  },
 }
 
 // ============================================================
