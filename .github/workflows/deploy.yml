@@ -1,86 +1,69 @@
-# .github/workflows/deploy.yml
-name: Deploy Bizos Suite
+name: BizOS Suite CI/CD
 
 on:
   push:
-    branches: [main, staging]
+    branches:
+      - main
+      - ci/**
   pull_request:
-    branches: [main, staging]
+    branches:
+      - main
+  workflow_dispatch:
 
-env:
-  NODE_VERSION: '18'
+permissions:
+  contents: read
+
+concurrency:
+  group: bizos-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  test:
-    name: 🧪 Test
+  validate-build-deploy:
+    name: Validate, build and deploy
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      deployments: write
     steps:
-      - uses: actions/checkout@v3
-      
-      - name: Setup Node.js
-        uses: actions/setup-node@v3
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
-      
-      - name: Install dependencies
-        run: npm ci
-      
-      - name: Run tests (skip failing integration tests)
-        run: npm run test:ci || true
-        continue-on-error: true
+      - name: Check out source
+        uses: actions/checkout@v4
 
-  build:
-    name: 📦 Build
-    runs-on: ubuntu-latest
-    needs: test
-    # ✅ Always build, even if tests fail
-    if: always()
-    steps:
-      - uses: actions/checkout@v3
-      
-      - name: Setup Node.js
-        uses: actions/setup-node@v3
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
         with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
-      
-      - name: Install dependencies
+          node-version: '20'
+          cache: npm
+
+      - name: Install locked dependencies
         run: npm ci
-      
-      - name: Create .env for build
+
+      - name: Run automated tests
+        run: npm test
+
+      - name: Verify production configuration is present
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          echo "VITE_SUPABASE_URL=${{ secrets.VITE_SUPABASE_URL }}" >> .env
-          echo "VITE_SUPABASE_ANON_KEY=${{ secrets.VITE_SUPABASE_ANON_KEY }}" >> .env
-          echo "VITE_DEPLOY_ENV=${{ github.ref_name == 'main' && 'production' || 'staging' }}" >> .env
-      
-      - name: Build for ${{ github.ref_name }}
+          test -n "$VITE_SUPABASE_URL" || (echo "::error::Missing VITE_SUPABASE_URL repository secret" && exit 1)
+          test -n "$VITE_SUPABASE_ANON_KEY" || (echo "::error::Missing VITE_SUPABASE_ANON_KEY repository secret" && exit 1)
+          test -n "$CLOUDFLARE_API_TOKEN" || (echo "::error::Missing CLOUDFLARE_API_TOKEN repository secret" && exit 1)
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || (echo "::error::Missing CLOUDFLARE_ACCOUNT_ID repository secret" && exit 1)
+
+      - name: Build application
         run: npm run build
         env:
-          VITE_APP_ENV: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_DEPLOY_ENV: ${{ github.ref == 'refs/heads/main' && 'production' || 'preview' }}
+          VITE_APP_ENV: ${{ github.ref == 'refs/heads/main' && 'production' || 'preview' }}
           VITE_APP_VERSION: ${{ github.sha }}
-      
-      - name: Upload build artifacts
-        uses: actions/upload-artifact@v3
-        with:
-          name: dist-${{ github.ref_name }}
-          path: dist/
 
-  deploy:
-    name: 🚀 Deploy to Cloudflare Pages
-    runs-on: ubuntu-latest
-    needs: build
-    if: github.ref == 'refs/heads/main'
-    steps:
-      - uses: actions/checkout@v3
-      
-      - name: Download build artifacts
-        uses: actions/download-artifact@v3
-        with:
-          name: dist-main
-          path: dist/
-      
-      - name: Deploy to Cloudflare Pages
+      - name: Deploy production to Cloudflare Pages
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: cloudflare/pages-action@v1
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -89,3 +72,17 @@ jobs:
           directory: ./dist
           branch: main
           gitHubToken: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Verify production Pages URL
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: |
+          curl --fail --silent --show-error --location \
+            --retry 10 --retry-all-errors --retry-delay 6 --max-time 20 \
+            https://bizos-suite.pages.dev/ -o /dev/null
+
+      - name: Verify BizOS custom domain
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: |
+          curl --fail --silent --show-error --location \
+            --retry 10 --retry-all-errors --retry-delay 6 --max-time 20 \
+            https://bizos.vobels.com.ng/ -o /dev/null
