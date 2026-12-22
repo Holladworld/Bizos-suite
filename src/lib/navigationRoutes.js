@@ -31,21 +31,22 @@ export function workspaceHomePath(role) {
 }
 
 export function resolveLocation(pathname) {
-  if (Object.prototype.hasOwnProperty.call(PUBLIC_PATHS, pathname)) {
-    return { type: 'public', page: PUBLIC_PATHS[pathname] }
+  const normalizedPath = pathname.length > 1 ? pathname.replace(/\\/+$/, '') : pathname
+  if (Object.prototype.hasOwnProperty.call(PUBLIC_PATHS, normalizedPath)) {
+    return { type: 'public', page: PUBLIC_PATHS[normalizedPath] }
   }
-  if (pathname === '/auth/verify') return { type: 'auth', view: 'verify-email' }
-  if (pathname === '/auth/recovery') return { type: 'auth', view: 'password-recovery' }
-  if (pathname === '/login' || pathname === '/logout') return { type: 'login' }
-  if (pathname === '/agents/register') return { type: 'agent-registration' }
+  if (normalizedPath === '/auth/verify') return { type: 'auth', view: 'verify-email' }
+  if (normalizedPath === '/auth/recovery') return { type: 'auth', view: 'password-recovery' }
+  if (normalizedPath === '/login' || normalizedPath === '/logout') return { type: 'login' }
+  if (normalizedPath === '/agents/register') return { type: 'agent-registration' }
 
-  const vault = pathname.match(/^\/investor\/vault\/([\w-]+)/i)
+  const vault = normalizedPath.match(/^\/investor\/vault\/([\w-]+)/i)
   if (vault) return { type: 'investor-vault', token: vault[1] }
 
-  const company = pathname.match(/^\/company\/([a-z0-9-]+)/i)
+  const company = normalizedPath.match(/^\/company\/([a-z0-9-]+)/i)
   if (company) return { type: 'company', slug: company[1] }
 
-  const app = pathname.match(/^\/app\/([a-z0-9-]+)/i)
+  const app = normalizedPath.match(/^\/app\/([a-z0-9-]+)/i)
   if (app) return { type: 'workspace', route: app[1] }
 
   return { type: 'unknown' }
