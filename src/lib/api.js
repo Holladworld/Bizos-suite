@@ -942,23 +942,27 @@ export const vaultApi = {
   },
 
   async validateToken(token) {
-    const { data, error } = await supabase
-      .from('investor_tokens')
-      .select('*, companies(*)')
-      .eq('token', token)
-      .eq('status', 'active')
-      .maybeSingle()
-    return error ? handleError(error) : { data, error: null }
+    if (!token || !/^[a-f0-9]{64}$/i.test(token)) {
+      return handleError({ message: 'Invalid or expired token' })
+    }
+    const { data, error } = await supabase.functions.invoke('vault-access', {
+      body: { token },
+    })
+    if (error) return handleError(error)
+    if (!data?.company) return handleError({ message: 'Invalid or expired token' })
+    return {
+      data: {
+        companies: data.company,
+        investor_email: data.token_info?.investor_email || null,
+        expires_at: data.token_info?.expires_at || null,
+        documents: data.documents || [],
+      },
+      error: null,
+    }
   },
 
-  async getVerifiedDocs(companyId) {
-    const { data, error } = await supabase
-      .from('governance_documents')
-      .select('*')
-      .eq('company_id', companyId)
-      .in('status', ['verified', 'awaiting'])
-      .order('category', { ascending: true })
-    return error ? handleError(error) : { data, error: null }
+  async getVerifiedDocs() {
+    return { data: [], error: null }
   },
 }
 
