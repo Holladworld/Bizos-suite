@@ -7,8 +7,12 @@ DROP POLICY IF EXISTS "public_select_active_token" ON public.investor_tokens;
 DROP POLICY IF EXISTS "public_select_by_token" ON public.investor_tokens;
 REVOKE SELECT ON TABLE public.investor_tokens FROM PUBLIC, anon;
 
--- Prevent direct profile updates from bypassing the membership-checked RPC.
-REVOKE UPDATE (company_id) ON TABLE public.profiles FROM authenticated;
+-- Remove the table-level UPDATE grant: a table-level grant overrides a
+-- column-level revoke. Re-grant only the non-sensitive profile columns that
+-- the client may edit directly; company_id is changed only by the RPC below.
+REVOKE UPDATE ON TABLE public.profiles FROM PUBLIC, anon, authenticated;
+GRANT UPDATE (full_name, phone, id_verification)
+  ON TABLE public.profiles TO authenticated;
 
 -- Replace the previous SECURITY DEFINER RPC, which accepted any company_id.
 CREATE OR REPLACE FUNCTION public.update_profile_safe(
