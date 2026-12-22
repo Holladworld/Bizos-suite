@@ -154,7 +154,11 @@ function AppInner() {
 
   // ✅ Handle user authentication state
   useEffect(() => {
-    if (investorToken || demoMode) return
+    if (demoMode) return
+    if (investorToken) {
+      setView(user ? 'investor' : 'login')
+      return
+    }
     if (window.location.pathname === '/auth/recovery') return
     if (window.location.pathname === '/auth/verify') return
     if (window.location.pathname === '/demo') return
