@@ -119,9 +119,11 @@ Deno.serve(async (req: Request) => {
 
     const metadata = payment.metadata;
     const companyId = typeof metadata?.company_id === "string" ? metadata.company_id : "";
+    const userId = typeof metadata?.user_id === "string" ? metadata.user_id : "";
     const plan = typeof metadata?.plan === "string" ? metadata.plan : "";
-    if (!companyId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(companyId)) {
-      return jsonResponse({ error: "Missing or invalid company metadata" }, 400);
+    const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    if (!companyId || !uuidPattern.test(companyId) || !userId || !uuidPattern.test(userId)) {
+      return jsonResponse({ error: "Missing or invalid company or user metadata" }, 400);
     }
     if (!PLAN_IDS.has(plan)) {
       return jsonResponse({ error: "Missing or invalid plan metadata" }, 400);
@@ -143,6 +145,7 @@ Deno.serve(async (req: Request) => {
       body: JSON.stringify({
         p_reference: reference,
         p_company_id: companyId,
+        p_user_id: userId,
         p_plan: plan,
         p_amount: amountNaira,
         p_currency: payment.currency,
