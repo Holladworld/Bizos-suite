@@ -72,11 +72,12 @@ export default function ProfileScreen({ profile, onSave, companyId, userId, onNa
         })
       }
       toast('Profile saved successfully.', 'success')
+      setSaved(true)
+      setTimeout(() => setSaved(false), 2000)
     } catch (err) {
+      setSaved(false)
       toast('Failed to save profile: ' + (err.message || 'Unknown error'), 'error')
     }
-    setSaved(true)
-    setTimeout(() => setSaved(false), 2000)
   }
 
   const idTypes = getCountryIdTypes(biz.country)
