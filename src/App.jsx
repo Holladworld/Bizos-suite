@@ -117,7 +117,7 @@ function AppInner() {
     const syncLocation = () => {
       const location = resolveLocation(window.location.pathname)
       if (location.type === 'public') {
-        setInvestorToken(null); setPublicSlug(null)
+        setInvestorToken(null); setPublicSlug(null); setProfileNav(null)
         setPublicPage(location.page)
         setDevView(null)
         if (location.page === 'demo') setDemoMode(false)
@@ -132,7 +132,7 @@ function AppInner() {
         return
       }
       if (location.type === 'login') {
-        setInvestorToken(null); setPublicSlug(null)
+        setInvestorToken(null); setPublicSlug(null); setProfileNav(null)
         setPublicPage(null)
         setDevView('login')
         setView('login')
@@ -340,6 +340,7 @@ function AppInner() {
 
   const exitInvestor = () => {
     setInvestorToken(null)
+    setProfileNav(null)
     setView('login')
     window.history.pushState({}, '', '/')
     setPublicPage('landing')
@@ -402,6 +403,7 @@ function AppInner() {
     }
     if (target === 'login') { 
       signOut(); 
+      setProfileNav(null);
       setView('login');
       setDevView('login'); 
       setPublicPage(null); 
@@ -452,7 +454,7 @@ function AppInner() {
 
   const effectiveView = devView || view
 
-  const handleLogout = () => { signOut(); setDevView(null); setPublicPage('landing'); pushPath('/') }
+  const handleLogout = () => { signOut(); setDevView(null); setProfileNav(null); setPublicPage('landing'); pushPath('/') }
 
   // ✅ FIXED: Handle profile click - navigates to profile based on role
   // ✅ FIXED: handleProfileClick - ONLY changes profileNav
