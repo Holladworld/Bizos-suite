@@ -6,8 +6,17 @@ import '@testing-library/jest-dom/vitest'
 import MobileNav from '../components/layout/MobileNav'
 import PublicNavigation from '../components/PublicNavigation'
 import OnboardingWizard from '../components/OnboardingWizard'
+import InvestorVault from '../screens/InvestorVault'
+import { vaultApi } from '../lib/api'
 import { COMPANY_NAV, STAFF_NAV, PLATFORM_NAV, INVESTOR_NAV, AGENT_NAV } from '../data/nav'
 import { pathForTarget, resolveLocation, workspaceHomePath } from '../lib/navigationRoutes'
+
+vi.mock('../lib/api', () => ({
+  vaultApi: {
+    validateToken: vi.fn().mockResolvedValue({ data: { companies: { id: 'company-1', name: 'Test Company', country: 'Nigeria', currency: 'NGN' }, investor_email: 'investor@example.com', expires_at: '2027-01-01T00:00:00Z' }, error: null }),
+    getVerifiedDocs: vi.fn().mockResolvedValue({ data: [] }),
+  },
+}))
 
 afterEach(cleanup)
 
@@ -128,5 +137,16 @@ describe('progressive onboarding', () => {
     fireEvent.click(screen.getByRole('button', { name: /do this later/i }))
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
     expect(onSave.mock.calls[0][0].businessName).toBe('')
+  })
+})
+
+describe('investor read-only vault navigation', () => {
+  it('opens from a token route and exposes a working exit action', async () => {
+    const onExit = vi.fn()
+    render(<InvestorVault token="test-token" onExit={onExit} />)
+    expect(await screen.findByText('Test Company')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /exit/i }))
+    expect(onExit).toHaveBeenCalledTimes(1)
+    expect(vaultApi.validateToken).toHaveBeenCalledWith('test-token')
   })
 })
