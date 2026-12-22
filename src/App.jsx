@@ -295,13 +295,14 @@ function AppInner() {
           industry: data.industry,
         })
       }
-      await profilesApi.update(user.id, {
+      const profileUpdates = {
         full_name: data.fullName,
-        id_type: data.idType || null,
-        phone: data.phone || null,
-        home_address: data.address || null,
         onboarding_complete: true,
-      })
+      }
+      if (data.idType) profileUpdates.id_type = data.idType
+      if (data.phone) profileUpdates.phone = data.phone
+      if (data.address) profileUpdates.home_address = data.address
+      await profilesApi.update(user.id, profileUpdates)
       setProfileData({
         kyc: { fullName: data.fullName, idType: data.idType, phone: data.phone, address: data.address },
         business: userRole === 'founder'
