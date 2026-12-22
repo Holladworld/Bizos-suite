@@ -1,104 +1,116 @@
 /**
- * MobileNav Component - Bottom navigation for mobile
+ * Mobile bottom navigation. Important destinations are pinned; all remaining
+ * destinations (including nested sections) stay reachable from More.
  */
-
-import React from 'react'
+import React, { useState } from 'react'
 import {
-  LayoutDashboard,
-  Wallet,
-  ShieldCheck,
-  Crown,
-  User,
-  Compass,
-  MessageSquare,
-  Settings,
-  Building2,
-  FileCheck,
-  Handshake,
-  DollarSign,
-  Users,
-  Upload,
-  ClipboardList,
-  Briefcase,
+  LayoutDashboard, Wallet, ShieldCheck, Crown, User, Compass, MessageSquare,
+  Settings, Building2, FileCheck, Handshake, DollarSign, Users, Upload,
+  ClipboardList, Briefcase, FileText, BookOpen, CheckSquare, CreditCard,
+  ScrollText, MoreHorizontal, X,
 } from 'lucide-react'
 
 const iconMap = {
-  LayoutDashboard,
-  Wallet,
-  ShieldCheck,
-  Crown,
-  User,
-  Compass,
-  MessageSquare,
-  Settings,
-  Building2,
-  FileCheck,
-  Handshake,
-  DollarSign,
-  Users,
-  Upload,
-  ClipboardList,
-  Briefcase,
+  LayoutDashboard, Wallet, ShieldCheck, Crown, User, Compass, MessageSquare,
+  Settings, Building2, FileCheck, Handshake, DollarSign, Users, Upload,
+  ClipboardList, Briefcase, FileText, BookOpen, CheckSquare, CreditCard, ScrollText,
 }
 
-const MobileNav = ({
-  items = [],
-  activeTab,
-  onSelect,
-  className = '',
-  ...props
-}) => {
-  // Only show top-level items (no children)
-  const navItems = items
-    .filter(item => !item.children)
-    .slice(0, 5) // Max 5 items
+function flattenItems(items) {
+  return items.flatMap((item) => item.children?.length
+    ? item.children.map((child) => ({ ...child, groupLabel: item.label }))
+    : [item])
+}
 
-  if (navItems.length === 0) return null
+export default function MobileNav({ items = [], activeTab, onSelect, className = '', ...props }) {
+  const [moreOpen, setMoreOpen] = useState(false)
+  const flatItems = flattenItems(items)
+  const find = (route) => flatItems.find((item) => item.route === route)
+
+  // Pin the most-used destinations where they exist for the current role.
+  const preferredRoutes = ['dashboard', 'legal', 'ledger', 'investor', 'vault', 'docs', 'tasks', 'agent-projects']
+  const pinned = preferredRoutes.map(find).filter(Boolean).filter((item, index, all) =>
+    all.findIndex((candidate) => candidate.route === item.route) === index
+  ).slice(0, 4)
+  const pinnedRoutes = new Set(pinned.map((item) => item.route))
+  const moreItems = flatItems.filter((item) => !pinnedRoutes.has(item.route) && item.route !== 'logout')
+  const activeInMore = moreItems.some((item) => item.route === activeTab)
+  const activeItem = flatItems.find((item) => item.route === activeTab)
+  const IconFor = ({ name, size = 19 }) => {
+    const Icon = iconMap[name] || FileText
+    return <Icon size={size} />
+  }
+
+  const select = (route) => {
+    setMoreOpen(false)
+    onSelect?.(route)
+  }
 
   return (
-    <nav
-      className={`
-        md:hidden fixed bottom-0 left-0 right-0
-        bg-surface border-t border-neutral-200
-        flex items-center justify-around
-        px-2 py-1.5
-        z-40
-        ${className}
-      `}
-      {...props}
-    >
-      {navItems.map((item) => {
-        const Icon = iconMap[item.icon] || LayoutDashboard
-        const isActive = activeTab === item.route
-
-        return (
-          <button
-            key={item.id}
-            onClick={() => onSelect?.(item.route)}
-            className={`
-              flex flex-col items-center gap-0.5
-              px-3 py-1.5
-              min-w-[48px] min-h-[44px]
-              rounded-lg
-              transition-colors
-              ${isActive 
-                ? 'text-brand' 
-                : 'text-neutral-400 hover:text-ink'
-              }
-            `}
-            aria-current={isActive ? 'page' : undefined}
-          >
-            <Icon size={20} className={isActive ? 'text-brand' : ''} />
-            <span className="text-[10px] font-medium leading-none">
-              {item.label}
-            </span>
-          </button>
-        )
-      })}
-    </nav>
+    <div className={`md:hidden fixed bottom-0 left-0 right-0 z-40 ${className}`} {...props}>
+      {moreOpen && (
+        <div className="absolute bottom-full left-2 right-2 mb-2 max-h-[65vh] overflow-y-auto rounded-2xl border border-neutral-200 bg-white p-2 shadow-xl">
+          <div className="flex items-center justify-between px-3 py-2">
+            <div>
+              <p className="text-sm font-semibold text-ink">More</p>
+              <p className="text-xs text-neutral-500">All workspace sections</p>
+            </div>
+            <button type="button" onClick={() => setMoreOpen(false)} aria-label="Close more menu" className="rounded-lg p-2 text-neutral-500 hover:bg-neutral-100">
+              <X size={18} />
+            </button>
+          </div>
+          {moreItems.map((item) => {
+            const active = activeTab === item.route
+            return (
+              <button
+                type="button"
+                key={item.route}
+                onClick={() => select(item.route)}
+                className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm transition-colors ${active ? 'bg-brand-soft/60 font-semibold text-brand' : 'text-neutral-700 hover:bg-neutral-50'}`}
+                aria-current={active ? 'page' : undefined}
+              >
+                <IconFor name={item.icon || (item.groupLabel === 'Documents' ? 'FileText' : item.groupLabel === 'Compliance' ? 'ShieldCheck' : 'Settings')} />
+                <span className="min-w-0 flex-1">{item.label}</span>
+                {item.groupLabel && <span className="text-[10px] text-neutral-400">{item.groupLabel}</span>}
+              </button>
+            )
+          })}
+          {items.some((item) => item.children?.some((child) => child.route === 'logout')) && (
+            <button type="button" onClick={() => select('logout')} className="mt-1 flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-rose-600 hover:bg-rose-50">
+              <IconFor name="User" /> Sign out
+            </button>
+          )}
+        </div>
+      )}
+      <nav className="flex items-stretch justify-around border-t border-neutral-200 bg-white/95 px-1 pb-[max(0.35rem,env(safe-area-inset-bottom))] pt-1 shadow-[0_-4px_18px_rgba(15,23,42,0.06)] backdrop-blur">
+        {pinned.map((item) => {
+          const active = activeTab === item.route
+          return (
+            <button
+              type="button"
+              key={item.route}
+              onClick={() => select(item.route)}
+              className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 ${active ? 'text-brand' : 'text-neutral-500 hover:text-ink'}`}
+              aria-current={active ? 'page' : undefined}
+            >
+              <IconFor name={item.icon} />
+              <span className="max-w-full truncate text-[10px] font-medium leading-none">{item.label}</span>
+            </button>
+          )
+        })}
+        <button
+          type="button"
+          onClick={() => setMoreOpen((open) => !open)}
+          className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 ${moreOpen || activeInMore ? 'text-brand' : 'text-neutral-500 hover:text-ink'}`}
+          aria-expanded={moreOpen}
+          aria-label="More navigation options"
+        >
+          <MoreHorizontal size={19} />
+          <span className="text-[10px] font-medium leading-none">{activeInMore && activeItem ? activeItem.label : 'More'}</span>
+        </button>
+      </nav>
+    </div>
   )
 }
 
 MobileNav.displayName = 'MobileNav'
-
-export default MobileNav
