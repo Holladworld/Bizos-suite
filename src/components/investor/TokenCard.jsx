@@ -4,7 +4,7 @@
 
 import React from 'react'
 import { Card, Badge } from '../ui'
-import { Copy, Check, X, Clock, Eye, User, Calendar } from 'lucide-react'
+import { Copy, Check, X, Clock, User, Calendar } from 'lucide-react'
 
 const TokenCard = ({
   token,
