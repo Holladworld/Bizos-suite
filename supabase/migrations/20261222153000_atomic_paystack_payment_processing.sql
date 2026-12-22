@@ -97,5 +97,5 @@ $$;
 
 REVOKE ALL ON FUNCTION public.process_paystack_payment(text, uuid, uuid, text, numeric, text)
   FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.process_paystack_payment(text, uuid, text, numeric, text)
+GRANT EXECUTE ON FUNCTION public.process_paystack_payment(text, uuid, uuid, text, numeric, text)
   TO service_role;
