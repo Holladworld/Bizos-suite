@@ -283,16 +283,10 @@ function AppInner() {
   }
 
   const handleSaveOnboarding = async (data) => {
-    if (!user?.id) return
+    if (!user?.id) return false
     try {
-      await profilesApi.update(user.id, {
-        full_name: data.fullName,
-        id_type: data.idType,
-        phone: data.phone,
-        home_address: data.address,
-        onboarding_complete: true,
-      })
       const userRole = role || profile?.role || 'founder'
+      // Persist company basics before marking the profile onboarding as complete.
       if (userRole === 'founder' && authCompany?.id) {
         await companiesApi.update(authCompany.id, {
           name: data.businessName,
@@ -301,26 +295,31 @@ function AppInner() {
           industry: data.industry,
         })
       }
+      await profilesApi.update(user.id, {
+        full_name: data.fullName,
+        id_type: data.idType || null,
+        phone: data.phone || null,
+        home_address: data.address || null,
+        onboarding_complete: true,
+      })
       setProfileData({
         kyc: { fullName: data.fullName, idType: data.idType, phone: data.phone, address: data.address },
-        business: userRole === 'founder' ? { businessName: data.businessName, country: data.country, corporateAddress: data.corporateAddress, industry: data.industry } : { businessName: authCompany?.name, country: authCompany?.country, corporateAddress: authCompany?.corporate_address, industry: authCompany?.industry },
+        business: userRole === 'founder'
+          ? { businessName: data.businessName, country: data.country, corporateAddress: data.corporateAddress, industry: data.industry }
+          : { businessName: authCompany?.name, country: authCompany?.country, corporateAddress: authCompany?.corporate_address, industry: authCompany?.industry },
         directors: [],
       })
       setShowWizard(false)
       await refreshProfile?.()
-      
+
       if (userRole === 'admin') {
-        setView('platform')
-        setDevView('platform')
+        setView('platform'); setDevView('platform')
       } else if (userRole === 'staff') {
-        setView('staff')
-        setDevView('staff')
+        setView('staff'); setDevView('staff')
       } else if (userRole === 'agent') {
-        setView('agent-projects')
-        setDevView('agent-projects')
+        setView('agent-projects'); setDevView('agent-projects')
       } else {
-        setView('admin')
-        setDevView('admin')
+        setView('admin'); setDevView('admin')
       }
       pushPath(workspaceHomePath(userRole))
       return true
