@@ -1,2 +1,6 @@
 node_modules/
+
+# Local and environment-specific configuration must never be committed.
 .env
+.env.*
+!.env.example
