@@ -1,7 +1,6 @@
-import { useState } from 'react'
 import {
   Shield, FileCheck, ClipboardCheck, Users, ArrowRight, Check,
-  ChevronDown, Phone, MessageCircle, Instagram, Music, PlayCircle,
+  Phone, MessageCircle, Instagram, Music, PlayCircle,
   Building2, Briefcase
 } from 'lucide-react'
 
@@ -88,16 +87,6 @@ function HeroPreview() {
 }
 
 export default function Landing({ onNavigate, onGetStarted }) {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const navigate = (target) => {
-    setMobileMenuOpen(false)
-    onNavigate(target)
-  }
-  const signIn = () => {
-    setMobileMenuOpen(false)
-    onGetStarted()
-  }
-
   return (
     <div className="min-h-screen bg-white text-ink">
       <PublicNavigation onNavigate={onNavigate} onGetStarted={onGetStarted} activePage="landing" />
