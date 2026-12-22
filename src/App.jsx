@@ -182,6 +182,9 @@ function AppInner() {
     if (investorToken || demoMode) return
     const path = window.location.pathname
     if (path === '/auth/recovery' || path === '/auth/verify' || path === '/demo' || path === '/agents/register') return
+    if (path === '/login' && user) {
+      window.history.replaceState({}, '', workspaceHomePath(role || profile?.role || 'founder'))
+    }
     if (path === '/about' || path === '/contact' || path === '/pricing' || path === '/') {
       if (!user) setView('login')
       return
@@ -266,6 +269,7 @@ function AppInner() {
       setShowWizard(true)
     } else {
       setView(signupRole === 'admin' ? 'platform' : 'admin')
+      window.history.replaceState({}, '', workspaceHomePath(signupRole || 'founder'))
     }
   }
 
@@ -309,8 +313,7 @@ function AppInner() {
         setView('admin')
         setDevView('admin')
       }
-      const completedRole = role || 'founder'
-      pushPath(workspaceHomePath(completedRole))
+      pushPath(workspaceHomePath(userRole))
       return true
     } catch (err) {
       console.error('Failed to save onboarding:', err)
@@ -330,6 +333,7 @@ function AppInner() {
     setInvestorToken(null)
     setView('login')
     window.history.pushState({}, '', '/')
+    setPublicPage('landing')
   }
 
   if (view === 'investor' && investorToken) {
@@ -485,7 +489,7 @@ const handleProfileClick = () => {
             {publicPage === 'about' && <About onNavigate={handleSwitchView} onGetStarted={() => handleSwitchView('login')} />}
             {publicPage === 'contact' && <Contact onNavigate={handleSwitchView} onGetStarted={() => handleSwitchView('login')} />}
             {publicPage === 'pricing' && <Pricing onNavigate={handleSwitchView} onGetStarted={() => handleSwitchView('login')} />}
-            {publicPage === 'demo' && <Demo onNavigate={handleSwitchView} onGetStarted={() => { setPublicPage(null); setDevView('login') }} />}
+            {publicPage === 'demo' && <Demo onNavigate={handleSwitchView} onGetStarted={() => handleSwitchView('login')} />}
           </>
         ) : (
           <LedgerProvider demoMode={demoMode}>
