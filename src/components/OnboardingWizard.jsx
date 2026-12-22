@@ -165,8 +165,10 @@ export default function OnboardingWizard({ open, onClose, onSave, onSkip, role =
 function Field({ label, hint, children }) {
   return (
     <div>
-      <label className="label-above">{label}</label>
-      {children}
+      <label className="block">
+        <span className="label-above">{label}</span>
+        {children}
+      </label>
       {hint && <p className="mt-1.5 text-xs leading-5 text-neutral-500">{hint}</p>}
     </div>
   )
