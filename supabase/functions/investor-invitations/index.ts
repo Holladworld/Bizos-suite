@@ -60,7 +60,7 @@ Deno.serve(async (req: Request) => {
       }
 
       const inviteEmail = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
-      const documentIds = Array.isArray(body.document_ids) ? [...new Set(body.document_ids.filter((v: unknown) => typeof v === "string"))] : [];
+      const documentIds = Array.isArray(body.document_ids) ? [...new Set(body.document_ids.filter((v: unknown) => typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v)))] : [];
       const days = Number.isInteger(body.expires_in_days) ? Math.min(30, Math.max(1, body.expires_in_days)) : 7;
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(inviteEmail) || !documentIds.length || documentIds.length > 100) {
         return json({ error: "Provide a valid investor email and at least one document" }, 400);
