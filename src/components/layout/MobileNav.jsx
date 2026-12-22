@@ -22,7 +22,7 @@ function flattenItems(items) {
     : [item])
 }
 
-export default function MobileNav({ items = [], activeTab, onSelect, className = '', ...props }) {
+export default function MobileNav({ items = [], activeTab, onSelect, onLogout, className = '', ...props }) {
   const [moreOpen, setMoreOpen] = useState(false)
   const flatItems = flattenItems(items)
   const find = (route) => flatItems.find((item) => item.route === route)
@@ -76,7 +76,7 @@ export default function MobileNav({ items = [], activeTab, onSelect, className =
             )
           })}
           {items.some((item) => item.children?.some((child) => child.route === 'logout')) && (
-            <button type="button" onClick={() => select('logout')} className="mt-1 flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-rose-600 hover:bg-rose-50">
+            <button type="button" onClick={() => { setMoreOpen(false); onLogout?.() }} className="mt-1 flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-rose-600 hover:bg-rose-50">
               <IconFor name="User" /> Sign out
             </button>
           )}
