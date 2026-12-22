@@ -7,13 +7,13 @@ import {
   LayoutDashboard, Wallet, ShieldCheck, Crown, User, Compass, MessageSquare,
   Settings, Building2, FileCheck, Handshake, DollarSign, Users, Upload,
   ClipboardList, Briefcase, FileText, BookOpen, CheckSquare, CreditCard,
-  ScrollText, MoreHorizontal, X,
+  ScrollText, MoreHorizontal, X, Lock,
 } from 'lucide-react'
 
 const iconMap = {
   LayoutDashboard, Wallet, ShieldCheck, Crown, User, Compass, MessageSquare,
   Settings, Building2, FileCheck, Handshake, DollarSign, Users, Upload,
-  ClipboardList, Briefcase, FileText, BookOpen, CheckSquare, CreditCard, ScrollText,
+  ClipboardList, Briefcase, FileText, BookOpen, CheckSquare, CreditCard, ScrollText, Lock,
 }
 
 function flattenItems(items) {
@@ -28,10 +28,29 @@ export default function MobileNav({ items = [], activeTab, onSelect, onLogout, c
   const find = (route) => flatItems.find((item) => item.route === route)
 
   // Pin the most-used destinations where they exist for the current role.
-  const preferredRoutes = ['dashboard', 'legal', 'ledger', 'investor', 'vault', 'docs', 'tasks', 'agent-projects']
-  const pinned = preferredRoutes.map(find).filter(Boolean).filter((item, index, all) =>
-    all.findIndex((candidate) => candidate.route === item.route) === index
-  ).slice(0, 4)
+  const roleRoutes = {
+    // Founder: the four most-used areas for company owners.
+    founder: ['dashboard', 'legal', 'tasks', 'ledger'],
+    // Staff: personal work, documents, tasks and activity.
+    staff: ['ledger', 'docs', 'tasks', 'activity'],
+    // Platform administrators need operational queues immediately available.
+    admin: ['overview', 'companies', 'doc-queue', 'revenue'],
+    // Investors primarily review shared vaults and company information.
+    investor: ['vault', 'documents', 'discover'],
+    // Agents need their assigned work and communication tools.
+    agent: ['agent-projects', 'agent-chat', 'agent-upload'],
+  }
+  const role = items.some((item) => item.route === 'overview' || item.id === 'overview')
+    ? 'admin'
+    : items.some((item) => item.route === 'vault')
+      ? 'investor'
+      : items.some((item) => item.route === 'agent-projects')
+        ? 'agent'
+        : items.some((item) => item.route === 'docs')
+          ? 'staff'
+          : 'founder'
+  const preferredRoutes = roleRoutes[role] || roleRoutes.founder
+  const pinned = preferredRoutes.map(find).filter(Boolean).slice(0, 4)
   const pinnedRoutes = new Set(pinned.map((item) => item.route))
   const moreItems = flatItems.filter((item) => !pinnedRoutes.has(item.route) && item.route !== 'logout')
   const activeInMore = moreItems.some((item) => item.route === activeTab)
