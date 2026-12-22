@@ -133,9 +133,11 @@ export default function InvestorPortal({ compliance, profileComplete, isPremium,
   }
   
   const revokeToken = async (id) => {
+    if (!companyId) return
+    const { error } = await vaultApi.revokeToken(id, companyId)
+    if (error) { toast('Unable to revoke this invitation: ' + error, 'error'); return }
     setTokens((prev) => prev.filter((t) => t.id !== id))
-    if (companyId) await vaultApi.revokeToken(id, companyId)
-    toast('Token revoked.', 'info')
+    toast('Investor invitation revoked.', 'info')
   }
 
   const handleDocAction = (docId, action) => {
