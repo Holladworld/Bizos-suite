@@ -28,6 +28,7 @@ export default function DashboardShell({
   onLogout,
   onProfileClick,
   initialTab,
+  onRouteChange,
 }) {
   // ✅ Determine default tab based on role
   const defaultTab = role === 'staff' ? 'ledger' : role === 'admin' ? 'overview' : 'dashboard'
@@ -60,6 +61,7 @@ export default function DashboardShell({
   const handleSelect = (route) => {
     setActiveTab(route)
     setMobileOpen(false)
+    onRouteChange?.(route)
   }
 
   // ✅ Determine if back button should show

@@ -14,6 +14,7 @@ import { AuthProvider, useAuth } from './context/AuthContext'
 import { COMPANY_NAV, STAFF_NAV, PLATFORM_NAV } from './data/nav'
 import { companyName as defaultCompany } from './data/seed'
 import { profilesApi, companiesApi } from './lib/api'
+import { pathForTarget, resolveLocation, workspaceHomePath } from './lib/navigationRoutes'
 import Discover from './screens/Discover'
 import PublicCompanyProfile from './screens/PublicCompanyProfile'
 import InvestorVault from './screens/InvestorVault'
@@ -44,15 +45,15 @@ const isProfileComplete = (profile) => {
   if (!profile) return false
   const { kyc, business } = profile
   return Boolean(
-    kyc?.fullName && kyc?.idType && kyc?.phone && kyc?.address &&
-      business?.businessName && business?.country && business?.corporateAddress && business?.industry,
+    kyc?.fullName &&
+      business?.businessName && business?.country && business?.industry,
   )
 }
 
 const DEFAULT_PREFS = { country: 'Nigeria', currency: 'NGN', dateFormat: 'DD/MM/YYYY', timezone: 'Africa/Lagos (WAT)' }
 
 function AppInner() {
-  const { user, profile, company: authCompany, role, onboardingComplete, refreshProfile, signOut } = useAuth()
+  const { user, profile, company: authCompany, role, onboardingComplete, refreshProfile, signOut, isLoading } = useAuth()
   const [profileNav, setProfileNav] = useState(null)
   const [view, setView] = useState('login')
   const [company, setCompany] = useState(defaultCompany)
@@ -111,79 +112,124 @@ function AppInner() {
     }
   })
 
-  // ✅ Handle URL paths - only for special cases
+  // Keep the rendered view in sync with the address bar, including browser back/forward.
   useEffect(() => {
+    const syncLocation = () => {
+      const location = resolveLocation(window.location.pathname)
+      if (location.type === 'public') {
+        setInvestorToken(null); setPublicSlug(null); setProfileNav(null)
+        setPublicPage(location.page)
+        setDevView(null)
+        if (location.page === 'demo') setDemoMode(false)
+        return
+      }
+      if (location.type === 'auth') {
+        setInvestorToken(null); setPublicSlug(null)
+        setDemoMode(false)
+        setPublicPage(null)
+        setDevView(location.view)
+        setView(location.view)
+        return
+      }
+      if (location.type === 'login') {
+        setInvestorToken(null); setPublicSlug(null); setProfileNav(null)
+        setPublicPage(null)
+        setDevView('login')
+        setView('login')
+        return
+      }
+      if (location.type === 'investor-vault') {
+        setInvestorToken(location.token)
+        setView('investor')
+        setPublicPage(null)
+        return
+      }
+      if (location.type === 'company') {
+        setInvestorToken(null)
+        setPublicSlug(location.slug)
+        setPublicPage(null)
+        return
+      }
+      if (location.type === 'agent-registration') {
+        setInvestorToken(null); setPublicSlug(null)
+        setPublicPage(null)
+        setDevView('agent-registration')
+        return
+      }
+      if (location.type === 'workspace') {
+        setInvestorToken(null); setPublicSlug(null)
+        const route = location.route
+        const userRole = role || profile?.role || 'founder'
+        setPublicPage(null)
+        setProfileNav(route)
+        if (route === 'messages' || (route === 'discover' && userRole !== 'admin')) {
+          setView(route)
+          setDevView(route)
+        } else if (userRole === 'admin') {
+          setView('platform'); setDevView('platform')
+        } else if (userRole === 'staff') {
+          setView('staff'); setDevView('staff')
+        } else if (userRole === 'agent') {
+          const agentRoute = route.startsWith('agent-') ? route : 'agent-projects'
+          setView(agentRoute); setDevView(agentRoute)
+        } else {
+          setView('admin'); setDevView('admin')
+        }
+      }
+    }
+
+    syncLocation()
+    window.addEventListener('popstate', syncLocation)
+    return () => window.removeEventListener('popstate', syncLocation)
+  }, [role, profile?.role])
+
+  // Resolve the initial authenticated workspace without overriding an explicit deep link.
+  useEffect(() => {
+    if (investorToken || demoMode || isLoading) return
     const path = window.location.pathname
+    if (path === '/auth/recovery' || path === '/auth/verify' || path === '/demo' || path === '/agents/register') return
+    if (path === '/login' && user) {
+      const requestedPath = new URLSearchParams(window.location.search).get('next')
+      const safeNextPath = requestedPath && requestedPath.startsWith('/app/') ? requestedPath : workspaceHomePath(role || profile?.role || 'founder')
+      window.history.replaceState({}, '', safeNextPath)
+      if (safeNextPath.startsWith('/app/')) setProfileNav(safeNextPath.split('/')[2])
+    }
+    if (path === '/about' || path === '/contact' || path === '/pricing' || path === '/') {
+      if (!user) setView('login')
+      return
+    }
+    if (path === '/login' && user) {
+      window.history.replaceState({}, '', workspaceHomePath(role || profile?.role || 'founder'))
+    }
+    if (!user) {
+      setView('login')
+      if (path === '/login') setPublicPage(null)
+      else if (path.startsWith('/app/')) { setPublicPage(null); setDevView('login'); window.history.replaceState({}, '', `/login?next=${encodeURIComponent(path)}`) }
+      else setPublicPage('landing')
+      return
+    }
 
-    // ✅ Handle email verification route
-    if (path === '/auth/verify') {
+    const userRole = role || 'founder'
+    if (path.startsWith('/app/')) {
       setPublicPage(null)
-      setDevView('verify-email')
-      setView('verify-email')
+      setDevView(userRole === 'admin' ? 'platform' : userRole === 'staff' ? 'staff' : userRole === 'agent' ? 'agent-projects' : 'admin')
+      setView(userRole === 'admin' ? 'platform' : userRole === 'staff' ? 'staff' : userRole === 'agent' ? 'agent-projects' : 'admin')
+      setShowWizard(false)
       return
-    }
-
-    // ✅ Handle password recovery route
-    if (path === '/auth/recovery') {
-      setDemoMode(false)
-      setPublicPage(null)
-      setDevView('password-recovery')
-      setView('password-recovery')
-      return
-    }
-
-    // ✅ Handle demo route
-    if (path === '/demo') {
-      setDemoMode(false)
-      setPublicPage('demo')
-      setDevView(null)
-      setView('demo')
-      return
-    }
-
-    const vaultMatch = path.match(/^\/investor\/vault\/([\w-]+)/i)
-    if (vaultMatch) {
-      setInvestorToken(vaultMatch[1])
-      setView('investor')
-      return
-    }
-
-    const match = path.match(/^\/company\/([a-z0-9-]+)/i)
-    if (match) setPublicSlug(match[1])
-  }, [])
-
-  // ✅ Handle user authentication state
-  useEffect(() => {
-    if (investorToken || demoMode) return
-    if (window.location.pathname === '/auth/recovery') return
-    if (window.location.pathname === '/auth/verify') return
-    if (window.location.pathname === '/demo') return
-    if (!user) { 
-      setView('login'); 
-      setPublicPage('landing'); 
-      return 
     }
 
     if (onboardingComplete) {
-      const userRole = role || 'founder'
-      if (userRole === 'admin') {
-        setView('platform')
-      } else if (userRole === 'staff') {
-        setView('staff')
-      } else if (userRole === 'agent') {
-        setView('agent-projects')
-      } else {
-        setView('admin') // founder
-      }
+      if (userRole === 'admin') setView('platform')
+      else if (userRole === 'staff') setView('staff')
+      else if (userRole === 'agent') setView('agent-projects')
+      else setView('admin')
       setShowWizard(false)
     } else if (profile && !onboardingComplete) {
-      setView('admin')
-      setShowWizard(true)
+      setView('admin'); setShowWizard(true)
     } else if (user && !profile) {
-      setView('admin')
-      setShowWizard(true)
+      setView('admin'); setShowWizard(true)
     }
-  }, [user, profile, role, onboardingComplete, investorToken, demoMode])
+  }, [user, profile, role, onboardingComplete, investorToken, demoMode, isLoading])
 
   // ✅ Helper function to handle onboarding close for ALL roles
   const handleOnboardingClose = () => {
@@ -195,6 +241,7 @@ function AppInner() {
     }
     
     const userRole = role || profile?.role || 'founder'
+    window.history.replaceState({}, '', workspaceHomePath(userRole))
     
     switch (userRole) {
       case 'admin':
@@ -217,7 +264,7 @@ function AppInner() {
     }
   }
 
-  const profileComplete = isProfileComplete(profileData)
+  const profileComplete = Boolean(onboardingComplete || isProfileComplete(profileData))
   const country = prefs.country || authCompany?.country || 'Nigeria'
 
   const handleOnboarded = ({ company: companyName, founderEmail, country: signupCountry, currency: signupCurrency, role: signupRole, companyId, onboardingComplete: obComplete }) => {
@@ -231,20 +278,16 @@ function AppInner() {
       setShowWizard(true)
     } else {
       setView(signupRole === 'admin' ? 'platform' : 'admin')
+      window.history.replaceState({}, '', workspaceHomePath(signupRole || 'founder'))
     }
   }
 
   const handleSaveOnboarding = async (data) => {
-    if (!user?.id) return
+    if (!user?.id) return false
     try {
-      await profilesApi.update(user.id, {
-        full_name: data.fullName,
-        id_type: data.idType,
-        phone: data.phone,
-        home_address: data.address,
-        onboarding_complete: true,
-      })
-      if (authCompany?.id) {
+      const userRole = role || profile?.role || 'founder'
+      // Persist company basics before marking the profile onboarding as complete.
+      if (userRole === 'founder' && authCompany?.id) {
         await companiesApi.update(authCompany.id, {
           name: data.businessName,
           country: data.country,
@@ -252,30 +295,38 @@ function AppInner() {
           industry: data.industry,
         })
       }
+      const profileUpdates = {
+        full_name: data.fullName,
+        onboarding_complete: true,
+      }
+      if (data.idType) profileUpdates.id_type = data.idType
+      if (data.phone) profileUpdates.phone = data.phone
+      if (data.address) profileUpdates.home_address = data.address
+      await profilesApi.update(user.id, profileUpdates)
       setProfileData({
         kyc: { fullName: data.fullName, idType: data.idType, phone: data.phone, address: data.address },
-        business: { businessName: data.businessName, country: data.country, corporateAddress: data.corporateAddress, industry: data.industry },
+        business: userRole === 'founder'
+          ? { businessName: data.businessName, country: data.country, corporateAddress: data.corporateAddress, industry: data.industry }
+          : { businessName: authCompany?.name, country: authCompany?.country, corporateAddress: authCompany?.corporate_address, industry: authCompany?.industry },
         directors: [],
       })
       setShowWizard(false)
       await refreshProfile?.()
-      
-      const userRole = role || 'founder'
+
       if (userRole === 'admin') {
-        setView('platform')
-        setDevView('platform')
+        setView('platform'); setDevView('platform')
       } else if (userRole === 'staff') {
-        setView('staff')
-        setDevView('staff')
+        setView('staff'); setDevView('staff')
       } else if (userRole === 'agent') {
-        setView('agent-projects')
-        setDevView('agent-projects')
+        setView('agent-projects'); setDevView('agent-projects')
       } else {
-        setView('admin')
-        setDevView('admin')
+        setView('admin'); setDevView('admin')
       }
+      pushPath(workspaceHomePath(userRole))
+      return true
     } catch (err) {
       console.error('Failed to save onboarding:', err)
+      return false
     }
   }
 
@@ -289,8 +340,10 @@ function AppInner() {
 
   const exitInvestor = () => {
     setInvestorToken(null)
+    setProfileNav(null)
     setView('login')
     window.history.pushState({}, '', '/')
+    setPublicPage('landing')
   }
 
   if (view === 'investor' && investorToken) {
@@ -303,8 +356,18 @@ function AppInner() {
 
   const authUser = { name: profile?.full_name, email: user?.email }
 
-  // ✅ Handle navigation - NO URL changes for public pages
+  const pushPath = (path) => {
+    if (window.location.pathname !== path) window.history.pushState({}, '', path)
+  }
+
+  const handleWorkspaceRoute = (route) => {
+    setProfileNav(route)
+    pushPath(`/app/${route}`)
+  }
+
+  // Central navigation updates both React state and the browser URL.
   const handleSwitchView = (target) => {
+    pushPath(pathForTarget(target))
     // ✅ Special routes
     if (target === 'agent-registration') {
       setDevView('agent-registration');
@@ -340,7 +403,9 @@ function AppInner() {
     }
     if (target === 'login') { 
       signOut(); 
-      setDevView(null); 
+      setProfileNav(null);
+      setView('login');
+      setDevView('login'); 
       setPublicPage(null); 
       return 
     }
@@ -355,7 +420,33 @@ function AppInner() {
       setPublicPage(null); 
       return 
     }
-    // ✅ Default: switch to dashboard view
+    const workspaceRoutes = [
+      'dashboard', 'legal', 'tasks', 'staff-approvals', 'audit-logs',
+      'ledger', 'reports', 'messages', 'investor', 'approvals',
+      'profile', 'brand', 'integrations', 'preferences', 'billing',
+      'overview', 'companies', 'doc-queue', 'agent-requests', 'revenue',
+      'investors', 'agents', 'platform-settings', 'docs', 'activity',
+      'staff-profile', 'staff-preferences', 'vault', 'documents', 'discover',
+      'investor-profile', 'agent-profile',
+    ]
+    if (target === 'discover') {
+      setDemoMode(false)
+      setPublicPage(null)
+      setDevView('discover')
+      return
+    }
+    if (workspaceRoutes.includes(target)) {
+      const userRole = role || profile?.role || 'founder'
+      setDemoMode(false)
+      setPublicPage(null)
+      setProfileNav(target)
+      if (userRole === 'admin') { setView('platform'); setDevView('platform') }
+      else if (userRole === 'staff') { setView('staff'); setDevView('staff') }
+      else if (userRole === 'agent') { setView('agent-projects'); setDevView('agent-projects') }
+      else { setView('admin'); setDevView('admin') }
+      return
+    }
+
     setDemoMode(false)
     setDevView(target)
     setPublicPage(null)
@@ -363,7 +454,7 @@ function AppInner() {
 
   const effectiveView = devView || view
 
-  const handleLogout = () => { signOut(); setDevView(null); setPublicPage('landing') }
+  const handleLogout = () => { signOut(); setDevView(null); setProfileNav(null); setPublicPage('landing'); pushPath('/') }
 
   // ✅ FIXED: Handle profile click - navigates to profile based on role
   // ✅ FIXED: handleProfileClick - ONLY changes profileNav
@@ -375,20 +466,20 @@ const handleProfileClick = () => {
   // ✅ ONLY set profileNav - NEVER change devView
   switch (currentRole) {
     case 'admin':
-      setProfileNav('platform-settings')
+      handleWorkspaceRoute('platform-settings')
       break
       
     case 'staff':
-      setProfileNav('staff-profile')
+      handleWorkspaceRoute('staff-profile')
       break
       
     case 'agent':
-      setProfileNav('agent-profile')
+      handleWorkspaceRoute('agent-profile')
       break
       
     case 'founder':
     default:
-      setProfileNav('profile')
+      handleWorkspaceRoute('profile')
       break
   }
 }
@@ -405,11 +496,11 @@ const handleProfileClick = () => {
 
         {publicPage ? (
           <>
-            {publicPage === 'landing' && <Landing onNavigate={handleSwitchView} onGetStarted={() => { setPublicPage(null); setDevView('login') }} />}
-            {publicPage === 'about' && <About onNavigate={handleSwitchView} onGetStarted={() => { setPublicPage(null); setDevView('login') }} />}
-            {publicPage === 'contact' && <Contact onNavigate={handleSwitchView} onGetStarted={() => { setPublicPage(null); setDevView('login') }} />}
-            {publicPage === 'pricing' && <Pricing onNavigate={handleSwitchView} onGetStarted={() => { setPublicPage(null); setDevView('login') }} />}
-            {publicPage === 'demo' && <Demo onNavigate={handleSwitchView} onGetStarted={() => { setPublicPage(null); setDevView('login') }} />}
+            {publicPage === 'landing' && <Landing onNavigate={handleSwitchView} onGetStarted={() => handleSwitchView('login')} />}
+            {publicPage === 'about' && <About onNavigate={handleSwitchView} onGetStarted={() => handleSwitchView('login')} />}
+            {publicPage === 'contact' && <Contact onNavigate={handleSwitchView} onGetStarted={() => handleSwitchView('login')} />}
+            {publicPage === 'pricing' && <Pricing onNavigate={handleSwitchView} onGetStarted={() => handleSwitchView('login')} />}
+            {publicPage === 'demo' && <Demo onNavigate={handleSwitchView} onGetStarted={() => handleSwitchView('login')} />}
           </>
         ) : (
           <LedgerProvider demoMode={demoMode}>
@@ -463,6 +554,7 @@ const handleProfileClick = () => {
                 onLogout={handleLogout}
                 onProfileClick={handleProfileClick}
                 initialTab={profileNav}
+                onRouteChange={handleWorkspaceRoute}
               />
             )}
 
@@ -476,6 +568,8 @@ const handleProfileClick = () => {
                 prefs={prefs}
                 onLogout={handleLogout}
                 onProfileClick={handleProfileClick}
+                initialTab={profileNav}
+                onRouteChange={handleWorkspaceRoute}
               />
             )}
 
@@ -491,6 +585,8 @@ const handleProfileClick = () => {
                 prefs={prefs}
                 onLogout={handleLogout}
                 onProfileClick={handleProfileClick}
+                initialTab={profileNav}
+                onRouteChange={handleWorkspaceRoute}
               />
             )}
 
@@ -521,6 +617,7 @@ const handleProfileClick = () => {
           onClose={handleOnboardingClose}
           onSave={handleSaveOnboarding}
           onSkip={handleOnboardingClose}
+          role={role || profile?.role || 'founder'}
         />
 
         <UpgradeModal

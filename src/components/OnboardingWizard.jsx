@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { X, ChevronRight, ChevronLeft, Building2 } from 'lucide-react'
+import { X, ChevronRight, ChevronLeft, Building2, User, Briefcase, ShieldCheck } from 'lucide-react'
 import { COUNTRIES, INDUSTRIES } from '../lib/localization'
 import { getCountryIdTypes } from '../lib/idTypes'
 
@@ -14,234 +14,177 @@ const EMPTY = {
   industry: INDUSTRIES[0],
 }
 
-export default function OnboardingWizard({ open, onClose, onSave, onSkip }) {
+const STEPS = [
+  { title: 'Your profile', description: 'Start with the basics.', icon: UserRound },
+  { title: 'Your business', description: 'Set up your company workspace.', icon: BriefcaseBusiness },
+  { title: 'Verification and addresses', description: 'Add details when you are ready.', icon: ShieldCheck },
+]
+
+export default function OnboardingWizard({ open, onClose, onSave, onSkip, role = 'founder' }) {
   const [step, setStep] = useState(1)
   const [data, setData] = useState(EMPTY)
+  const [saving, setSaving] = useState(false)
+  const isFounder = role === 'founder'
+  const visibleSteps = isFounder ? STEPS : [STEPS[0], STEPS[2]]
+  const finalStep = visibleSteps.length
 
   if (!open) return null
 
-  const set = (k, v) => setData((p) => ({ ...p, [k]: v }))
+  const set = (key, value) => setData((previous) => ({ ...previous, [key]: value }))
+  const profileValid = Boolean(data.fullName.trim())
+  const businessValid = !isFounder || Boolean(data.businessName.trim() && data.country && data.industry)
 
-  const step1Valid = data.fullName && data.idType && data.phone && data.address
-  const step2Valid = data.businessName && data.country && data.corporateAddress && data.industry
-
-  const next = () => step1Valid && setStep(2)
-  const back = () => setStep(1)
-
-  const finish = () => {
-    if (step2Valid) {
-      onSave?.(data)
+  const finish = async () => {
+    if (!profileValid || !businessValid || saving) return
+    setSaving(true)
+    try {
+      const saved = await onSave?.(data)
+      if (saved === false) return
       setData(EMPTY)
       setStep(1)
       onClose?.()
+    } finally {
+      setSaving(false)
     }
   }
 
-  const handleSkip = () => {
-    setData(EMPTY)
+  const skipOptionalStep = () => finish()
+  const isVerificationStep = isFounder ? step === 3 : step === 2
+  const isBusinessStep = isFounder && step === 2
+  const stepInfo = visibleSteps[step - 1]
+  const close = () => {
     setStep(1)
-    onSkip?.()
     onClose?.()
   }
+  const StepIcon = stepInfo.icon
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center px-4 py-8">
-      <div className="absolute inset-0 bg-ink/40" onClick={onClose} aria-hidden />
-      
-      {/* ✅ Fixed: Proper responsive sizing */}
-      <div className="relative bg-surface border border-neutral-200 w-full max-w-sm sm:max-w-md md:max-w-lg max-h-[90vh] overflow-y-auto animate-fade-in">
-        
-        {/* Header - Sticky with Skip and Close */}
-        <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-neutral-200 sticky top-0 bg-surface z-10">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 bg-brand flex items-center justify-center rounded-lg shrink-0">
-              <Building2 size={16} className="text-white" />
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-ink/40 px-3 py-4 sm:px-5 sm:py-8" role="dialog" aria-modal="true" aria-labelledby="onboarding-title">
+      <div className="relative flex max-h-[min(92dvh,760px)] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-2xl">
+        <header className="flex shrink-0 items-center justify-between border-b border-neutral-100 px-4 py-4 sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand text-white"><Building2 size={19} /></span>
+            <div className="min-w-0">
+              <h2 id="onboarding-title" className="text-base font-bold text-ink">Set up your workspace</h2>
+              <p className="text-xs text-neutral-500">Step {step} of {finalStep} · {stepInfo.title}</p>
             </div>
+          </div>
+          <button type="button" onClick={close} aria-label="Close onboarding" className="rounded-lg p-2 text-neutral-500 hover:bg-neutral-100"><X size={19} /></button>
+        </header>
+
+        <div className="shrink-0 px-4 pt-4 sm:px-6">
+          <div className="flex gap-2" aria-label="Onboarding progress">
+            {visibleSteps.map((item, index) => (
+              <div key={item.title} className={`h-1.5 flex-1 rounded-full ${index < step ? 'bg-brand' : 'bg-neutral-100'}`} />
+            ))}
+          </div>
+          <div className="mt-4 flex items-center gap-2">
+            <StepIcon size={17} className="text-brand" />
             <div>
-              <h2 className="text-sm font-semibold text-ink">Complete your onboarding</h2>
-              <p className="text-[11px] text-muted">Step {step} of 2</p>
+              <p className="text-sm font-semibold text-ink">{stepInfo.title}</p>
+              <p className="text-xs text-neutral-500">{stepInfo.description}</p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            <button 
-              onClick={handleSkip} 
-              className="text-xs text-muted hover:text-brand transition-colors hidden sm:inline-block"
-            >
-              Skip
-            </button>
-            <button 
-              onClick={onClose} 
-              className="text-neutral-400 hover:text-ink p-1"
-              aria-label="Close"
-            >
-              <X size={18} />
-            </button>
+        </div>
+
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6">
+          {step === 1 && (
+            <div className="space-y-4">
+              <Field label="Your full name" hint="Use the name you want shown in your workspace.">
+                <input autoComplete="name" value={data.fullName} onChange={(event) => set('fullName', event.target.value)} className="input-box" placeholder="Full name" />
+              </Field>
+              <Field label="Phone number" hint="Optional for now. You can add it in your profile later.">
+                <input type="tel" autoComplete="tel" value={data.phone} onChange={(event) => set('phone', event.target.value)} className="input-box" placeholder="+234 800 000 0000" />
+              </Field>
+            </div>
+          )}
+
+          {isBusinessStep && (
+            <div className="space-y-4">
+              <Field label="Business or company name">
+                <input autoComplete="organization" value={data.businessName} onChange={(event) => set('businessName', event.target.value)} className="input-box" placeholder="Your registered or trading name" />
+              </Field>
+              <Field label="Operating country">
+                <select value={data.country} onChange={(event) => set('country', event.target.value)} className="input-box">
+                  {COUNTRIES.map((country) => <option key={country} value={country}>{country}</option>)}
+                </select>
+              </Field>
+              <Field label="Industry">
+                <select value={data.industry} onChange={(event) => set('industry', event.target.value)} className="input-box">
+                  {INDUSTRIES.map((industry) => <option key={industry} value={industry}>{industry}</option>)}
+                </select>
+              </Field>
+            </div>
+          )}
+
+          {isVerificationStep && (
+            <div className="space-y-4">
+              <div className="rounded-xl border border-brand/15 bg-brand/5 p-3 text-sm leading-6 text-neutral-700">
+                These details are optional during initial setup. You can complete identity checks and addresses later from your profile or when a feature requires them.
+              </div>
+              <Field label="Government ID type" hint="Optional; requested when identity verification is needed.">
+                <select value={data.idType} onChange={(event) => set('idType', event.target.value)} className="input-box">
+                  <option value="">Add later</option>
+                  {getCountryIdTypes(data.country).map((type) => <option key={type} value={type}>{type}</option>)}
+                </select>
+              </Field>
+              <Field label="Home address" hint="Optional.">
+                <input autoComplete="street-address" value={data.address} onChange={(event) => set('address', event.target.value)} className="input-box" placeholder="Street, city and state" />
+              </Field>
+              <Field label="Company address" hint="Optional.">
+                <input value={data.corporateAddress} onChange={(event) => set('corporateAddress', event.target.value)} className="input-box" placeholder="Registered or operating address" />
+              </Field>
+            </div>
+          )}
+        </div>
+
+        <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-neutral-100 bg-white px-4 py-4 sm:px-6">
+          <div>
+            {step > 1 ? (
+              <button type="button" onClick={() => setStep((current) => current - 1)} className="btn-secondary inline-flex items-center gap-1.5"><ChevronLeft size={15} /> Back</button>
+            ) : (
+              <button type="button" onClick={close} className="text-sm font-medium text-neutral-500 hover:text-ink">Finish later</button>
+            )}
           </div>
-        </div>
-
-        {/* Body */}
-        <div className="px-4 sm:px-6 py-5">
-          {step === 1 ? (
-            <Step1 data={data} set={set} />
-          ) : (
-            <Step2 data={data} set={set} onBack={() => setStep(1)} />
-          )}
-        </div>
-
-        {/* Footer */}
-        <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-t border-neutral-200 sticky bottom-0 bg-surface">
-          {step === 1 ? (
-            <button 
-              onClick={handleSkip} 
-              className="text-xs text-muted hover:text-brand transition-colors sm:hidden"
-            >
-              Skip for now
+          {step < finalStep ? (
+            <button type="button" onClick={() => setStep((current) => current + 1)} disabled={step === 1 ? !profileValid : !businessValid} className="btn-primary inline-flex items-center gap-2 disabled:cursor-not-allowed disabled:opacity-40">
+              Continue <ChevronRight size={15} />
             </button>
           ) : (
-            <button onClick={back} className="btn-secondary flex items-center gap-1.5 text-xs">
-              <ChevronLeft size={14} /> Back
-            </button>
+            <div className="flex items-center gap-2">
+              <button type="button" onClick={skipOptionalStep} disabled={saving || !profileValid || !businessValid} className="text-sm font-semibold text-neutral-600 hover:text-brand disabled:opacity-40">Do this later</button>
+              <button type="button" onClick={finish} disabled={saving || !profileValid || !businessValid} className="btn-primary disabled:cursor-not-allowed disabled:opacity-40">{saving ? 'Saving…' : 'Finish setup'}</button>
+            </div>
           )}
-          {step === 1 ? (
-            <button 
-              onClick={next} 
-              className="btn-primary flex items-center gap-1.5 text-xs ml-auto" 
-              disabled={!step1Valid}
-            >
-              Continue <ChevronRight size={14} />
-            </button>
-          ) : (
-            <button 
-              onClick={finish} 
-              className="btn-primary text-xs ml-auto" 
-              disabled={!step2Valid}
-            >
-              Finish
-            </button>
-          )}
-        </div>
+        </footer>
       </div>
+    </div>
+  )
+}
+
+function Field({ label, hint, children }) {
+  return (
+    <div>
+      <label className="block">
+        <span className="label-above">{label}</span>
+        {children}
+      </label>
+      {hint && <p className="mt-1.5 text-xs leading-5 text-neutral-500">{hint}</p>}
     </div>
   )
 }
 
 export function OnboardingBanner({ onResume }) {
   return (
-    <div className="border border-amber-200 bg-amber-50 px-5 py-4 flex items-center justify-between gap-4">
-      <div className="flex items-center gap-3">
-        <Building2 size={18} className="text-amber-600" />
+    <div className="flex flex-col gap-3 border border-amber-200 bg-amber-50 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+      <div className="flex items-start gap-3">
+        <Building2 size={18} className="mt-0.5 shrink-0 text-amber-600" />
         <div>
-          <p className="text-sm font-semibold text-ink">Complete Your Onboarding</p>
-          <p className="text-xs text-muted">Your profile is incomplete. Finish onboarding to unlock full platform features.</p>
+          <p className="text-sm font-semibold text-ink">Complete your workspace setup</p>
+          <p className="text-xs leading-5 text-neutral-600">Add the remaining details when you are ready.</p>
         </div>
       </div>
-      <button onClick={onResume} className="btn-primary text-xs whitespace-nowrap">
-        Resume
-      </button>
-    </div>
-  )
-}
-
-function Step1({ data, set }) {
-  const idTypes = getCountryIdTypes(data.country)
-  return (
-    <div className="space-y-4 sm:space-y-5">
-      <div>
-        <label className="label-above">Full Legal Name</label>
-        <input
-          type="text"
-          value={data.fullName}
-          onChange={(e) => set('fullName', e.target.value)}
-          className="input-flat"
-          placeholder="As it appears on your ID"
-        />
-      </div>
-      <div>
-        <label className="label-above">Operating Country</label>
-        <select value={data.country} onChange={(e) => set('country', e.target.value)} className="input-flat">
-          {COUNTRIES.map((c) => (
-            <option key={c}>{c}</option>
-          ))}
-        </select>
-        <p className="text-[11px] text-muted mt-1">ID types are tailored to your selected country.</p>
-      </div>
-      <div>
-        <label className="label-above">Government ID Type</label>
-        <select value={data.idType} onChange={(e) => set('idType', e.target.value)} className="input-flat">
-          <option value="">Select ID type</option>
-          {idTypes.map((t) => (
-            <option key={t}>{t}</option>
-          ))}
-        </select>
-      </div>
-      <div>
-        <label className="label-above">Phone Number</label>
-        <input
-          type="tel"
-          value={data.phone}
-          onChange={(e) => set('phone', e.target.value)}
-          className="input-flat font-mono"
-          placeholder="+234 800 000 0000"
-        />
-      </div>
-      <div>
-        <label className="label-above">Home Address</label>
-        <input
-          type="text"
-          value={data.address}
-          onChange={(e) => set('address', e.target.value)}
-          className="input-flat"
-          placeholder="Street, city, state"
-        />
-      </div>
-    </div>
-  )
-}
-
-function Step2({ data, set, onBack }) {
-  return (
-    <div className="space-y-4 sm:space-y-5">
-      <div>
-        <label className="label-above">Registered Business Name</label>
-        <input
-          type="text"
-          value={data.businessName}
-          onChange={(e) => set('businessName', e.target.value)}
-          className="input-flat"
-          placeholder="Acme Innovations Ltd"
-        />
-      </div>
-      <div>
-        <div className="flex items-center justify-between">
-          <label className="label-above">Operating Country</label>
-          <button type="button" onClick={onBack} className="text-[11px] text-brand hover:text-brand-dark">
-            Change country?
-          </button>
-        </div>
-        <select value={data.country} onChange={(e) => set('country', e.target.value)} className="input-flat">
-          {COUNTRIES.map((c) => (
-            <option key={c}>{c}</option>
-          ))}
-        </select>
-      </div>
-      <div>
-        <label className="label-above">Corporate Address</label>
-        <input
-          type="text"
-          value={data.corporateAddress}
-          onChange={(e) => set('corporateAddress', e.target.value)}
-          className="input-flat"
-          placeholder="Registered office address"
-        />
-      </div>
-      <div>
-        <label className="label-above">Industry</label>
-        <select value={data.industry} onChange={(e) => set('industry', e.target.value)} className="input-flat">
-          {INDUSTRIES.map((i) => (
-            <option key={i}>{i}</option>
-          ))}
-        </select>
-      </div>
+      <button type="button" onClick={onResume} className="btn-primary w-full whitespace-nowrap text-xs sm:w-auto">Continue setup</button>
     </div>
   )
 }

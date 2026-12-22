@@ -74,6 +74,7 @@ const Layout = ({
           items={nav}
           activeTab={activeTab}
           onSelect={onNavigate}
+          onLogout={onLogout}
         />
       </div>
     </div>

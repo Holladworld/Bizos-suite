@@ -2,7 +2,7 @@
  * Sidebar Component - Enhanced with collapsible sections, icons, and badges
  */
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import {
   X,
   ChevronDown,
@@ -17,6 +17,7 @@ import {
   Settings,
   Building2,
   FileCheck,
+  FileText,
   Handshake,
   DollarSign,
   Users,
@@ -38,6 +39,7 @@ const iconMap = {
   Settings,
   Building2,
   FileCheck,
+  FileText,
   Handshake,
   DollarSign,
   Users,
@@ -57,6 +59,13 @@ function SidebarContent({ nav, activeTab, onSelect, isMobile, onLogout }) {
     })
     return activeSection ? [activeSection.id] : []
   })
+
+  useEffect(() => {
+    const activeSection = nav.find((item) => item.children?.some((child) => child.route === activeTab))
+    if (activeSection) {
+      setOpenSections((prev) => prev.includes(activeSection.id) ? prev : [...prev, activeSection.id])
+    }
+  }, [activeTab, nav])
 
   const toggleSection = (id) => {
     setOpenSections((prev) =>

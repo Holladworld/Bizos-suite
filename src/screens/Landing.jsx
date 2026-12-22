@@ -1,7 +1,6 @@
-import { useState } from 'react'
 import {
   Shield, FileCheck, ClipboardCheck, Users, ArrowRight, Check,
-  ChevronDown, Phone, MessageCircle, Instagram, Music, PlayCircle,
+  Phone, MessageCircle, Instagram, Music, PlayCircle,
   Building2, Briefcase
 } from 'lucide-react'
 
@@ -88,47 +87,12 @@ function HeroPreview() {
 }
 
 export default function Landing({ onNavigate, onGetStarted }) {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const navigate = (target) => {
-    setMobileMenuOpen(false)
-    onNavigate(target)
-  }
-  const signIn = () => {
-    setMobileMenuOpen(false)
-    onGetStarted()
-  }
+  const navigate = (target) => onNavigate?.(target)
+  const signIn = () => onGetStarted?.()
 
   return (
     <div className="min-h-screen bg-white text-ink">
-      <nav className="fixed inset-x-0 top-0 z-50 border-b border-neutral-100 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-5 md:px-6">
-          <button onClick={() => navigate('landing')} className="flex items-center gap-2" aria-label="BizOS Suite home">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand text-white">
-              <Shield size={18} />
-            </span>
-            <span className="text-lg font-bold tracking-tight text-ink">BizOS Suite</span>
-          </button>
-          <div className="hidden items-center gap-6 md:flex">
-            <button onClick={() => navigate('about')} className="text-sm text-neutral-600 transition-colors hover:text-brand">About</button>
-            <button onClick={() => navigate('pricing')} className="text-sm text-neutral-600 transition-colors hover:text-brand">Pricing</button>
-            <button onClick={() => navigate('contact')} className="text-sm text-neutral-600 transition-colors hover:text-brand">Contact</button>
-            <button onClick={signIn} className="text-sm font-semibold text-neutral-700 transition-colors hover:text-brand">Sign in</button>
-            <button onClick={() => navigate('pricing')} className="btn-primary">View plans</button>
-          </div>
-          <button onClick={() => setMobileMenuOpen(!mobileMenuOpen)} className="rounded-lg p-2 text-neutral-700 md:hidden" aria-label="Toggle navigation">
-            <ChevronDown size={20} className={mobileMenuOpen ? 'rotate-180 transition-transform' : 'transition-transform'} />
-          </button>
-        </div>
-        {mobileMenuOpen && (
-          <div className="space-y-3 border-t border-neutral-100 bg-white px-5 py-4 md:hidden">
-            <button onClick={() => navigate('about')} className="block w-full text-left text-sm text-neutral-700">About</button>
-            <button onClick={() => navigate('pricing')} className="block w-full text-left text-sm text-neutral-700">Pricing</button>
-            <button onClick={() => navigate('contact')} className="block w-full text-left text-sm text-neutral-700">Contact</button>
-            <button onClick={signIn} className="block w-full text-left text-sm font-semibold text-brand">Sign in</button>
-            <button onClick={() => navigate('pricing')} className="btn-primary w-full">View plans</button>
-          </div>
-        )}
-      </nav>
+      <PublicNavigation onNavigate={onNavigate} onGetStarted={onGetStarted} activePage="landing" />
 
       <main>
         <section className="relative overflow-hidden px-5 pb-14 pt-24 md:px-6 md:pb-20 md:pt-28">

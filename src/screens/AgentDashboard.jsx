@@ -10,6 +10,7 @@ import { useAuth } from '../hooks/useAuth'
 import { supabase } from '../lib/supabase'
 import Sidebar from '../components/layout/Sidebar'
 import Header from '../components/layout/Header'
+import MobileNav from '../components/layout/MobileNav'
 import { AGENT_NAV } from '../data/nav'
 
 const fmtDate = (iso) => {
@@ -152,9 +153,10 @@ export default function AgentDashboard({ activeTab = 'projects', onNavigate }) {
           onProfileClick={handleProfileClick}
           onNavigate={handleNavigate}
         />
-        <main className="flex-1 overflow-y-auto bg-neutral-50 p-4 sm:p-6 lg:p-8">
+        <main className="flex-1 overflow-y-auto bg-neutral-50 p-4 pb-20 sm:p-6 sm:pb-24 lg:p-8 lg:pb-8">
           {renderContent()}
         </main>
+        <MobileNav items={AGENT_NAV} activeTab={getRoute()} onSelect={handleNavigate} onLogout={handleLogout} />
       </div>
     </div>
   )

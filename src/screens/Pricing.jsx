@@ -117,25 +117,9 @@ export default function Pricing({ onNavigate, onGetStarted }) {
 
   return (
     <div className="min-h-screen bg-white">
-      <nav className="fixed top-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-md shadow-sm">
-        <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 bg-ink rounded-lg flex items-center justify-center">
-              <Shield size={18} className="text-white" />
-            </div>
-            <span className="font-bold text-lg text-ink">Bizos Suite</span>
-          </div>
-          <div className="hidden md:flex items-center gap-8">
-            <button onClick={() => onNavigate('landing')} className="text-sm font-medium text-neutral-700 hover:text-brand">Home</button>
-            <button onClick={() => onNavigate('about')} className="text-sm font-medium text-neutral-700 hover:text-brand">About</button>
-            <button onClick={() => onNavigate('contact')} className="text-sm font-medium text-neutral-700 hover:text-brand">Contact</button>
-            <button onClick={onGetStarted} className="text-sm font-semibold text-brand">Sign In</button>
-            <button onClick={() => onNavigate('pricing')} className="btn-primary text-sm">Get Started</button>
-          </div>
-        </div>
-      </nav>
+      <PublicNavigation onNavigate={onNavigate} onGetStarted={onGetStarted} activePage="pricing" />
 
-      <section className="pt-32 pb-12 px-6 bg-gradient-to-br from-neutral-50 to-white">
+      <section className="pt-24 pb-10 sm:pt-28 sm:pb-12 px-4 sm:px-6 bg-gradient-to-br from-neutral-50 to-white">
         <div className="max-w-4xl mx-auto text-center">
           <FadeIn>
             <span className="inline-flex items-center gap-2 px-3 py-1 bg-brand-soft text-brand text-xs font-semibold rounded-full mb-6">
@@ -157,7 +141,7 @@ export default function Pricing({ onNavigate, onGetStarted }) {
         </div>
       </section>
 
-      <section className="pb-24 px-6">
+      <section className="pb-16 sm:pb-24 px-6">
         <div className="max-w-7xl mx-auto grid md:grid-cols-3 gap-8">
           {plans.map((plan, i) => {
             // ✅ Safety check for icon
