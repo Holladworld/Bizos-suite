@@ -23,11 +23,11 @@ vi.mock('../lib/api', () => ({
 afterEach(cleanup)
 
 const roleNavigations = [
-  ['founder', COMPANY_NAV],
-  ['staff', STAFF_NAV],
-  ['platform admin', PLATFORM_NAV],
-  ['investor', INVESTOR_NAV],
-  ['agent', AGENT_NAV],
+  ['founder', COMPANY_NAV, ['Overview', 'Document Vault & Uploads', 'Compliance Tasks', 'Ledger']],
+  ['staff', STAFF_NAV, ['My Ledger', 'Documents', 'My Tasks', 'Team Activity']],
+  ['platform admin', PLATFORM_NAV, ['Overview', 'Companies', 'Document Queue', 'Revenue']],
+  ['investor', INVESTOR_NAV, ['Vault', 'Documents', 'Discover']],
+  ['agent', AGENT_NAV, ['Projects', 'Chat', 'Upload']],
 ]
 
 function flatten(items) {
@@ -35,10 +35,14 @@ function flatten(items) {
 }
 
 describe('role-based mobile navigation', () => {
-  it.each(roleNavigations)('%s exposes every permitted destination and sign out', (_role, items) => {
+  it.each(roleNavigations)('%s pins key destinations and exposes every other permitted destination', (_role, items, expectedPinned) => {
     const onSelect = vi.fn()
     const onLogout = vi.fn()
     render(<MobileNav items={items} activeTab={null} onSelect={onSelect} onLogout={onLogout} />)
+
+    for (const label of expectedPinned) {
+      expect(screen.getByRole('button', { name: new RegExp(label, 'i') })).toBeInTheDocument()
+    }
 
     fireEvent.click(screen.getByRole('button', { name: /more navigation options/i }))
 
