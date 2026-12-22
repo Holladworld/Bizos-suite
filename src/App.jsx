@@ -44,8 +44,8 @@ const isProfileComplete = (profile) => {
   if (!profile) return false
   const { kyc, business } = profile
   return Boolean(
-    kyc?.fullName && kyc?.idType && kyc?.phone && kyc?.address &&
-      business?.businessName && business?.country && business?.corporateAddress && business?.industry,
+    kyc?.fullName &&
+      business?.businessName && business?.country && business?.industry,
   )
 }
 
@@ -300,8 +300,10 @@ function AppInner() {
         setView('admin')
         setDevView('admin')
       }
+      return true
     } catch (err) {
       console.error('Failed to save onboarding:', err)
+      return false
     }
   }
 
