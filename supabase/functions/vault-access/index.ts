@@ -85,7 +85,13 @@ Deno.serve(async (req: Request) => {
     const documents = await Promise.all((Array.isArray(rows) ? rows : []).map(async (doc: Record<string, unknown>) => {
       const path = typeof doc.file_url === "string" ? doc.file_url : "";
       let signed_url: string | null = null;
-      if (path && !path.includes("..") && !path.startsWith("/") && !/^https?:\/\//i.test(path)) {
+      if (
+        path &&
+        path.startsWith(`${company.id}/`) &&
+        !path.includes("..") &&
+        !path.startsWith("/") &&
+        !/^https?:\/\//i.test(path)
+      ) {
         const signRes = await fetch(
           `${supabaseUrl}/storage/v1/object/sign/company_documents/${encodeStoragePath(path)}`,
           {
