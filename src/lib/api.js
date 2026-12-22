@@ -1105,10 +1105,11 @@ export const profilesApi = {
       p_id_verification: payload.id_verification ?? null,
       p_company_id: payload.company_id ?? null,
     })
-    if (error) return handleError(error)
-    if (data?.error) return handleError({ message: data.error })
+    if (error) throw error
+    if (data?.error) throw new Error(data.error)
     const { data: fresh, error: fetchErr } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle()
-    return fetchErr ? handleError(fetchErr) : { data: fresh, error: null }
+    if (fetchErr) throw fetchErr
+    return { data: fresh, error: null }
   },
 
   async create(payload) {
