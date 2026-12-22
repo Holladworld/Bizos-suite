@@ -2,6 +2,7 @@
 CREATE OR REPLACE FUNCTION public.process_paystack_payment(
   p_reference text,
   p_company_id uuid,
+  p_user_id uuid,
   p_plan text,
   p_amount numeric,
   p_currency text
@@ -16,10 +17,10 @@ DECLARE
   v_subscription_id uuid;
   v_renewal_date date := (CURRENT_DATE + interval '1 year')::date;
 BEGIN
-  IF p_reference IS NULL OR p_company_id IS NULL
-     OR p_plan NOT IN ('seed', 'growth', 'enterprise')
+  IF p_reference IS NULL OR p_company_id IS NULL OR p_user_id IS NULL
+     OR p_plan IS NULL OR p_plan NOT IN ('seed', 'growth', 'enterprise')
      OR p_amount IS NULL OR p_amount <= 0
-     OR p_currency <> 'NGN' THEN
+     OR p_currency IS NULL OR p_currency <> 'NGN' THEN
     RETURN jsonb_build_object('status', 'invalid_payload');
   END IF;
 
@@ -34,6 +35,7 @@ BEGIN
   END IF;
 
   IF v_payment.company_id <> p_company_id
+     OR v_payment.user_id <> p_user_id
      OR v_payment.plan <> p_plan
      OR v_payment.amount <> p_amount
      OR COALESCE(v_payment.currency, 'NGN') <> p_currency THEN
@@ -93,7 +95,7 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.process_paystack_payment(text, uuid, text, numeric, text)
+REVOKE ALL ON FUNCTION public.process_paystack_payment(text, uuid, uuid, text, numeric, text)
   FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.process_paystack_payment(text, uuid, text, numeric, text)
   TO service_role;
