@@ -117,12 +117,14 @@ function AppInner() {
     const syncLocation = () => {
       const location = resolveLocation(window.location.pathname)
       if (location.type === 'public') {
+        setInvestorToken(null); setPublicSlug(null)
         setPublicPage(location.page)
         setDevView(null)
         if (location.page === 'demo') setDemoMode(false)
         return
       }
       if (location.type === 'auth') {
+        setInvestorToken(null); setPublicSlug(null)
         setDemoMode(false)
         setPublicPage(null)
         setDevView(location.view)
@@ -130,6 +132,7 @@ function AppInner() {
         return
       }
       if (location.type === 'login') {
+        setInvestorToken(null); setPublicSlug(null)
         setPublicPage(null)
         setDevView('login')
         setView('login')
@@ -142,16 +145,19 @@ function AppInner() {
         return
       }
       if (location.type === 'company') {
+        setInvestorToken(null)
         setPublicSlug(location.slug)
         setPublicPage(null)
         return
       }
       if (location.type === 'agent-registration') {
+        setInvestorToken(null); setPublicSlug(null)
         setPublicPage(null)
         setDevView('agent-registration')
         return
       }
       if (location.type === 'workspace') {
+        setInvestorToken(null); setPublicSlug(null)
         const route = location.route
         const userRole = role || profile?.role || 'founder'
         setPublicPage(null)
@@ -183,7 +189,10 @@ function AppInner() {
     const path = window.location.pathname
     if (path === '/auth/recovery' || path === '/auth/verify' || path === '/demo' || path === '/agents/register') return
     if (path === '/login' && user) {
-      window.history.replaceState({}, '', workspaceHomePath(role || profile?.role || 'founder'))
+      const requestedPath = new URLSearchParams(window.location.search).get('next')
+      const safeNextPath = requestedPath && requestedPath.startsWith('/app/') ? requestedPath : workspaceHomePath(role || profile?.role || 'founder')
+      window.history.replaceState({}, '', safeNextPath)
+      if (safeNextPath.startsWith('/app/')) setProfileNav(safeNextPath.split('/')[2])
     }
     if (path === '/about' || path === '/contact' || path === '/pricing' || path === '/') {
       if (!user) setView('login')
@@ -195,7 +204,7 @@ function AppInner() {
     if (!user) {
       setView('login')
       if (path === '/login') setPublicPage(null)
-      else if (path.startsWith('/app/')) { setPublicPage(null); setDevView('login'); window.history.replaceState({}, '', '/login') }
+      else if (path.startsWith('/app/')) { setPublicPage(null); setDevView('login'); window.history.replaceState({}, '', `/login?next=${encodeURIComponent(path)}`) }
       else setPublicPage('landing')
       return
     }
