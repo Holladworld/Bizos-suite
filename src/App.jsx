@@ -178,7 +178,7 @@ function AppInner() {
   useEffect(() => {
     if (investorToken || demoMode) return
     const path = window.location.pathname
-    if (path === '/auth/recovery' || path === '/auth/verify' || path === '/demo') return
+    if (path === '/auth/recovery' || path === '/auth/verify' || path === '/demo' || path === '/agents/register') return
     if (path === '/about' || path === '/contact' || path === '/pricing' || path === '/') {
       if (!user) setView('login')
       return
@@ -300,6 +300,8 @@ function AppInner() {
         setView('admin')
         setDevView('admin')
       }
+      const completedRole = role || 'founder'
+      pushPath(completedRole === 'admin' ? '/app/overview' : completedRole === 'staff' ? '/app/ledger' : completedRole === 'agent' ? '/app/agent-projects' : '/app/dashboard')
       return true
     } catch (err) {
       console.error('Failed to save onboarding:', err)
@@ -332,7 +334,7 @@ function AppInner() {
   const authUser = { name: profile?.full_name, email: user?.email }
 
   const pathForTarget = (target) => {
-    const publicPaths = { landing: '/', about: '/about', contact: '/contact', pricing: '/pricing', demo: '/demo', login: '/login', 'agent-registration': '/agents/register' }
+    const publicPaths = { landing: '/', about: '/about', contact: '/contact', pricing: '/pricing', demo: '/demo', login: '/login', 'agent-registration': '/agents/register', admin: '/app/dashboard', platform: '/app/overview', staff: '/app/ledger' }
     return publicPaths[target] || `/app/${target}`
   }
 
@@ -383,7 +385,8 @@ function AppInner() {
     }
     if (target === 'login') { 
       signOut(); 
-      setDevView(null); 
+      setView('login');
+      setDevView('login'); 
       setPublicPage(null); 
       return 
     }
@@ -398,7 +401,27 @@ function AppInner() {
       setPublicPage(null); 
       return 
     }
-    // ✅ Default: switch to dashboard view
+    const workspaceRoutes = [
+      'dashboard', 'legal', 'tasks', 'staff-approvals', 'audit-logs',
+      'ledger', 'reports', 'staff', 'messages', 'investor', 'approvals',
+      'profile', 'brand', 'integrations', 'preferences', 'billing',
+      'overview', 'companies', 'doc-queue', 'agent-requests', 'revenue',
+      'investors', 'agents', 'platform-settings', 'docs', 'activity',
+      'staff-profile', 'staff-preferences', 'vault', 'documents', 'discover',
+      'investor-profile', 'agent-profile',
+    ]
+    if (workspaceRoutes.includes(target)) {
+      const userRole = role || profile?.role || 'founder'
+      setDemoMode(false)
+      setPublicPage(null)
+      setProfileNav(target)
+      if (userRole === 'admin') { setView('platform'); setDevView('platform') }
+      else if (userRole === 'staff') { setView('staff'); setDevView('staff') }
+      else if (userRole === 'agent') { setView('agent-projects'); setDevView('agent-projects') }
+      else { setView('admin'); setDevView('admin') }
+      return
+    }
+
     setDemoMode(false)
     setDevView(target)
     setPublicPage(null)
@@ -448,7 +471,7 @@ const handleProfileClick = () => {
 
         {publicPage ? (
           <>
-            {publicPage === 'landing' && <Landing onNavigate={handleSwitchView} onGetStarted={() => { setPublicPage(null); setDevView('login') }} />}
+            {publicPage === 'landing' && <Landing onNavigate={handleSwitchView} onGetStarted={() => handleSwitchView('login')} />}
             {publicPage === 'about' && <About onNavigate={handleSwitchView} onGetStarted={() => { setPublicPage(null); setDevView('login') }} />}
             {publicPage === 'contact' && <Contact onNavigate={handleSwitchView} onGetStarted={() => { setPublicPage(null); setDevView('login') }} />}
             {publicPage === 'pricing' && <Pricing onNavigate={handleSwitchView} onGetStarted={() => { setPublicPage(null); setDevView('login') }} />}
