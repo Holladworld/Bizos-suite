@@ -185,7 +185,9 @@ function AppInner() {
     }
     if (!user) {
       setView('login')
-      setPublicPage('landing')
+      if (path === '/login') setPublicPage(null)
+      else if (path.startsWith('/app/')) { setPublicPage(null); setDevView('login'); window.history.replaceState({}, '', '/login') }
+      else setPublicPage('landing')
       return
     }
 
@@ -403,13 +405,19 @@ function AppInner() {
     }
     const workspaceRoutes = [
       'dashboard', 'legal', 'tasks', 'staff-approvals', 'audit-logs',
-      'ledger', 'reports', 'staff', 'messages', 'investor', 'approvals',
+      'ledger', 'reports', 'messages', 'investor', 'approvals',
       'profile', 'brand', 'integrations', 'preferences', 'billing',
       'overview', 'companies', 'doc-queue', 'agent-requests', 'revenue',
       'investors', 'agents', 'platform-settings', 'docs', 'activity',
       'staff-profile', 'staff-preferences', 'vault', 'documents', 'discover',
       'investor-profile', 'agent-profile',
     ]
+    if (target === 'discover') {
+      setDemoMode(false)
+      setPublicPage(null)
+      setDevView('discover')
+      return
+    }
     if (workspaceRoutes.includes(target)) {
       const userRole = role || profile?.role || 'founder'
       setDemoMode(false)
