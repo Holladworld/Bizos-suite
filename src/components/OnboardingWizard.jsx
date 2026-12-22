@@ -35,7 +35,8 @@ export default function OnboardingWizard({ open, onClose, onSave, onSkip }) {
     if (!profileValid || !businessValid || saving) return
     setSaving(true)
     try {
-      await onSave?.(data)
+      const saved = await onSave?.(data)
+      if (saved === false) return
       setData(EMPTY)
       setStep(1)
       onClose?.()
