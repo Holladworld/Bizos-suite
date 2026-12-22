@@ -90,8 +90,8 @@ export default function InvestorVault({ token, onExit }) {
   return (
     <div className="min-h-full bg-neutral-50">
       <div className="bg-surface border-b border-neutral-200">
-        <div className="max-w-5xl mx-auto px-6 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
+        <div className="mx-auto flex max-w-5xl flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-4">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             {onExit && (
               <button onClick={onExit} className="flex items-center gap-1.5 text-sm text-neutral-500 hover:text-ink transition-colors">
                 <ArrowLeft size={16} /> Exit
@@ -101,12 +101,12 @@ export default function InvestorVault({ token, onExit }) {
             <div className="w-9 h-9 bg-brand flex items-center justify-center">
               <Building2 size={18} className="text-white" />
             </div>
-            <div>
-              <h1 className="text-base font-semibold text-ink">{displayName}</h1>
+            <div className="min-w-0">
+              <h1 className="truncate text-base font-semibold text-ink">{displayName}</h1>
               <p className="text-xs text-muted">{company?.country || '—'}{company?.industry ? ` · ${company.industry}` : ''}</p>
             </div>
           </div>
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold border border-neutral-300 bg-neutral-50 text-neutral-600">
+          <span className="inline-flex w-fit items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold border border-neutral-300 bg-neutral-50 text-neutral-600 sm:shrink-0">
             <Lock size={11} /> Read-Only Investor Vault
           </span>
         </div>
