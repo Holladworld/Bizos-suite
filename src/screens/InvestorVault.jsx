@@ -46,8 +46,18 @@ export default function InvestorVault({ token, onExit }) {
     setTimeout(() => setChainCheck({ checking: false, passed: true }), 1200)
   }
 
-  const handleDownload = (doc) => {
-    if (!doc.signed_url) return
+  const handleDocumentOpen = (doc, download = false) => {
+    if (!doc.signed_url || (download && !doc.can_download)) return
+    if (download) {
+      const link = document.createElement('a')
+      link.href = doc.signed_url
+      link.download = doc.file_name || 'shared-document'
+      link.rel = 'noopener noreferrer'
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      return
+    }
     window.open(doc.signed_url, '_blank', 'noopener,noreferrer')
   }
 
@@ -184,10 +194,10 @@ export default function InvestorVault({ token, onExit }) {
                     </div>
                   </div>
                   <div className="flex gap-1 mt-auto pt-4 border-t border-neutral-200">
-                    <button onClick={() => handleDownload(doc)} className="btn-ghost text-xs flex items-center gap-1 flex-1 justify-center" title="View">
+                    <button onClick={() => handleDocumentOpen(doc, false)} disabled={!doc.signed_url} className="btn-ghost text-xs flex items-center gap-1 flex-1 justify-center disabled:opacity-30" title="View">
                       <Eye size={12} /> View
                     </button>
-                    <button onClick={() => handleDownload(doc)} className="btn-ghost text-xs flex items-center gap-1 flex-1 justify-center" title="Download">
+                    <button onClick={() => handleDocumentOpen(doc, true)} disabled={!doc.can_download || !doc.signed_url} className="btn-ghost text-xs flex items-center gap-1 flex-1 justify-center disabled:opacity-30" title="Download">
                       <Download size={12} /> Download
                     </button>
                   </div>
