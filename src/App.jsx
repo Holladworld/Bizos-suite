@@ -518,6 +518,8 @@ const handleProfileClick = () => {
                 prefs={prefs}
                 onLogout={handleLogout}
                 onProfileClick={handleProfileClick}
+                initialTab={profileNav}
+                onRouteChange={handleWorkspaceRoute}
               />
             )}
 
@@ -533,6 +535,8 @@ const handleProfileClick = () => {
                 prefs={prefs}
                 onLogout={handleLogout}
                 onProfileClick={handleProfileClick}
+                initialTab={profileNav}
+                onRouteChange={handleWorkspaceRoute}
               />
             )}
 
