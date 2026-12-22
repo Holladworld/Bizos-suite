@@ -75,7 +75,7 @@ Deno.serve(async (req: Request) => {
       if (!doc || doc.status !== "verified") return null;
       const path = typeof doc.file_url === "string" ? doc.file_url : "";
       let signed_url: string | null = null;
-      if (path && path.startsWith(`${invite.company_id}/`) && !path.includes("..") && !path.startsWith("/") && !/^https?:\\/\\//i.test(path)) {
+      if (path && path.startsWith(`${invite.company_id}/`) && !path.includes("..") && !path.startsWith("/") && !/^https?:\/\//i.test(path)) {
         const signRes = await fetch(`${url}/storage/v1/object/sign/company_documents/${encodePath(path)}`, {
           method: "POST", headers, body: JSON.stringify({ expiresIn: 300 }),
         });
@@ -87,10 +87,14 @@ Deno.serve(async (req: Request) => {
       return { id: doc.id, label: doc.label, category: doc.category, status: doc.status, file_name: doc.file_name, created_at: doc.created_at, updated_at: doc.updated_at, can_view: true, can_download: permission.can_download === true, signed_url };
     }));
     const company = invite.companies;
-    await fetch(`${url}/rest/v1/data_access_logs`, {
+    const logRes = await fetch(`${url}/rest/v1/data_access_logs`, {
       method: "POST", headers: { ...headers, Prefer: "return=minimal" },
       body: JSON.stringify({ company_id: company.id, action: "investor_invitation_access", user_agent: req.headers.get("user-agent") || null }),
     });
+    if (!logRes.ok) {
+      console.error("Investor vault access could not be audited", logRes.status);
+      return response({ error: "Vault access could not be recorded. Please try again." }, 503);
+    }
     return response({ company, documents: documents.filter(Boolean), investor: { email, name: identity.display_name }, invitation: { id: invite.id, expires_at: invite.expires_at } });
   } catch (error) {
     console.error("Investor vault access failed", error);
