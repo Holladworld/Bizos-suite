@@ -64,3 +64,33 @@ COMMENT ON TABLE public.investor_invitations IS
   'Company-scoped, revocable invitations. token_hash stores only a SHA-256 digest; raw token is returned once.';
 COMMENT ON TABLE public.investor_document_permissions IS
   'Per-invitation document permissions; access never implies access to all company documents.';
+
+-- Keep the invitation's company boundary intact even if a future server-side
+-- caller accidentally attempts to attach a document from another company.
+CREATE OR REPLACE FUNCTION public.enforce_investor_document_company()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  invitation_company uuid;
+  document_company uuid;
+BEGIN
+  SELECT company_id INTO invitation_company
+    FROM public.investor_invitations WHERE id = NEW.invitation_id;
+  SELECT company_id INTO document_company
+    FROM public.governance_documents WHERE id = NEW.document_id;
+  IF invitation_company IS NULL OR document_company IS NULL
+     OR invitation_company <> document_company THEN
+    RAISE EXCEPTION 'Investor permission document must belong to the invitation company';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS investor_document_company_guard ON public.investor_document_permissions;
+CREATE TRIGGER investor_document_company_guard
+  BEFORE INSERT OR UPDATE OF invitation_id, document_id
+  ON public.investor_document_permissions
+  FOR EACH ROW EXECUTE FUNCTION public.enforce_investor_document_company();
