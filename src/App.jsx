@@ -264,7 +264,7 @@ function AppInner() {
     }
   }
 
-  const profileComplete = isProfileComplete(profileData)
+  const profileComplete = Boolean(onboardingComplete || isProfileComplete(profileData))
   const country = prefs.country || authCompany?.country || 'Nigeria'
 
   const handleOnboarded = ({ company: companyName, founderEmail, country: signupCountry, currency: signupCurrency, role: signupRole, companyId, onboardingComplete: obComplete }) => {
