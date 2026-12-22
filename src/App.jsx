@@ -53,7 +53,7 @@ const isProfileComplete = (profile) => {
 const DEFAULT_PREFS = { country: 'Nigeria', currency: 'NGN', dateFormat: 'DD/MM/YYYY', timezone: 'Africa/Lagos (WAT)' }
 
 function AppInner() {
-  const { user, profile, company: authCompany, role, onboardingComplete, refreshProfile, signOut } = useAuth()
+  const { user, profile, company: authCompany, role, onboardingComplete, refreshProfile, signOut, isLoading } = useAuth()
   const [profileNav, setProfileNav] = useState(null)
   const [view, setView] = useState('login')
   const [company, setCompany] = useState(defaultCompany)
@@ -185,7 +185,7 @@ function AppInner() {
 
   // Resolve the initial authenticated workspace without overriding an explicit deep link.
   useEffect(() => {
-    if (investorToken || demoMode) return
+    if (investorToken || demoMode || isLoading) return
     const path = window.location.pathname
     if (path === '/auth/recovery' || path === '/auth/verify' || path === '/demo' || path === '/agents/register') return
     if (path === '/login' && user) {
@@ -229,7 +229,7 @@ function AppInner() {
     } else if (user && !profile) {
       setView('admin'); setShowWizard(true)
     }
-  }, [user, profile, role, onboardingComplete, investorToken, demoMode])
+  }, [user, profile, role, onboardingComplete, investorToken, demoMode, isLoading])
 
   // ✅ Helper function to handle onboarding close for ALL roles
   const handleOnboardingClose = () => {
