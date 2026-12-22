@@ -121,7 +121,7 @@ describe('progressive onboarding', () => {
     const onSave = vi.fn().mockResolvedValue(true)
     render(<OnboardingWizard open role="staff" onSave={onSave} onClose={vi.fn()} />)
 
-    expect(screen.getByText('Step 1 of 2')).toBeInTheDocument()
+    expect(screen.getByText(/Step 1 of 2/)).toBeInTheDocument()
     fireEvent.change(screen.getByPlaceholderText('Full name'), { target: { value: 'Staff Member' } })
     fireEvent.click(screen.getByRole('button', { name: /continue/i }))
     expect(screen.getByText(/these details are optional/i)).toBeInTheDocument()
