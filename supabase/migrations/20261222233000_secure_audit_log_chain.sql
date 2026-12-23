@@ -5,7 +5,7 @@
 CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
 
 ALTER TABLE public.audit_logs
-  ADD COLUMN IF NOT EXISTS document_id uuid REFERENCES public.governance_documents(id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS document_id uuid REFERENCES public.governance_documents(id) ON DELETE RESTRICT,
   ADD COLUMN IF NOT EXISTS event text,
   ADD COLUMN IF NOT EXISTS target text,
   ADD COLUMN IF NOT EXISTS severity text NOT NULL DEFAULT 'info',
@@ -249,7 +249,7 @@ DECLARE
   v_document_id uuid := p_document_id;
   v_investor_profile_id uuid;
 BEGIN
-  IF p_company_id IS NULL OR p_investor_id IS NULL
+  IF p_company_id IS NULL OR p_investor_id IS NULL OR p_action IS NULL
      OR p_action NOT IN ('investor_invitation_access', 'investor_document_url_issued') THEN
     RAISE EXCEPTION 'Invalid investor access event';
   END IF;
