@@ -91,7 +91,7 @@ BEGIN
   RAISE EXCEPTION 'Ledger entry not found or access denied';
  END IF;
  IF v_original.locked THEN RAISE EXCEPTION 'Ledger entry is already locked'; END IF;
- IF p_correction_type NOT IN ('Full Reversal','Partial Adjustment') OR
+ IF p_correction_type IS NULL OR p_correction_type NOT IN ('Full Reversal','Partial Adjustment') OR
     nullif(btrim(p_correction_reason),'') IS NULL OR p_amount=0 THEN
   RAISE EXCEPTION 'Invalid correction details';
  END IF;
