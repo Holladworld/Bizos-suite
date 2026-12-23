@@ -96,9 +96,11 @@ export function LedgerProvider({ children, demoMode = false, companyId = null, u
     if (patch.category !== undefined) update.category = patch.category
     if (patch.type !== undefined) update.entry_type = patch.type
     if (patch.receipt_url !== undefined) update.receipt_path = patch.receipt_url
+    if (!companyId) throw new Error('Company context is unavailable')
     const { data, error } = await supabase.from('ledger_entries').update(update).eq('id',id).eq('company_id',companyId).select('*').maybeSingle()
     if (error) throw error
-    if (data) setTransactions(prev => prev.map(t => t.id===id ? fromRow(data):t))
+    if (!data) throw new Error('Entry could not be updated; it may be locked or outside the edit window')
+    setTransactions(prev => prev.map(t => t.id===id ? fromRow(data):t))
   }, [companyId,demoMode])
 
   const deleteTransaction = useCallback(async (id) => {
@@ -106,8 +108,10 @@ export function LedgerProvider({ children, demoMode = false, companyId = null, u
       setTransactions(prev => prev.filter(t => t.id!==id || t.locked || Date.now()-t.createdAt>30*60*1000))
       return
     }
-    const { error } = await supabase.from('ledger_entries').delete().eq('id',id).eq('company_id',companyId)
+    if (!companyId) throw new Error('Company context is unavailable')
+    const { data, error } = await supabase.from('ledger_entries').delete().eq('id',id).eq('company_id',companyId).select('id').maybeSingle()
     if (error) throw error
+    if (!data) throw new Error('Entry could not be deleted; it may be locked or outside the edit window')
     setTransactions(prev => prev.filter(t=>t.id!==id))
   }, [companyId,demoMode])
 
