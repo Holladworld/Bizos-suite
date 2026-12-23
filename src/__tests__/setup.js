@@ -1,5 +1,5 @@
 // src/__tests__/setup.js
-import { beforeAll, afterAll, vi } from 'vitest'
+import { vi } from 'vitest'
 import { supabase } from '../lib/supabase'
 
 // ✅ Load environment variables
@@ -30,6 +30,7 @@ export const TEST_ACCOUNTS = {
 
 // ✅ Helper: Get or create test user
 export async function getTestUser(role = 'founder') {
+  const { supabase } = await import('../lib/supabase')
   const account = TEST_ACCOUNTS[role]
   
   // Try to sign in first
@@ -63,6 +64,7 @@ export async function getTestUser(role = 'founder') {
 
 // ✅ Helper: Clean up test data
 export async function cleanupTestData() {
+  const { supabase } = await import('../lib/supabase')
   // Skip cleanup in CI to avoid rate limits
   if (isCI) return
   
@@ -89,6 +91,7 @@ export async function cleanupTestData() {
 
 // ✅ Helper: Create test company
 export async function createTestCompany(userId) {
+  const { supabase } = await import('../lib/supabase')
   if (isCI) {
     // Skip company creation in CI
     return { data: null, error: null }
@@ -120,6 +123,7 @@ export async function createTestCompany(userId) {
 
 // ✅ Helper: Create test document
 export async function createTestDocument(companyId, userId) {
+  const { supabase } = await import('../lib/supabase')
   if (isCI || !companyId) {
     return { data: null, error: null }
   }
