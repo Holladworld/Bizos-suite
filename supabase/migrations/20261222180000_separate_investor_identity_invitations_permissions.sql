@@ -27,7 +27,8 @@ CREATE TABLE IF NOT EXISTS public.investor_invitations (
   expires_at timestamptz NOT NULL DEFAULT now() + interval '7 days',
   accepted_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(),
-  revoked_at timestamptz
+  revoked_at timestamptz,
+  revoked_by uuid
 );
 CREATE INDEX IF NOT EXISTS investor_invitations_company_created_idx
   ON public.investor_invitations(company_id, created_at DESC);
