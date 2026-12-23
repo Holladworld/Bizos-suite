@@ -70,7 +70,7 @@ export function calculateScore(documents = [], requiredDocuments = null) {
 }
 
 function getRequiredDocuments(company) {
-  const countryDocs = getCountryDocumentsList(company.country)
+  const countryDocs = getCountryDocumentsList(company.country).filter(doc => Number(doc.category) !== 6)
   const industry = normalize(company.industry)
   const sector = SECTORS.find(item => normalize(item.id) === industry || normalize(item.label) === industry)
     || SECTORS.find(item => industry && (normalize(item.label).includes(industry) || industry.includes(normalize(item.label))))
