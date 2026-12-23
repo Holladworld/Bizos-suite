@@ -77,6 +77,7 @@ $$;
 DROP TRIGGER IF EXISTS ledger_entries_audit ON public.ledger_entries;
 CREATE TRIGGER ledger_entries_audit AFTER INSERT OR UPDATE OR DELETE ON public.ledger_entries
  FOR EACH ROW EXECUTE FUNCTION public.ledger_entry_audit();
+REVOKE ALL ON FUNCTION public.ledger_entry_audit() FROM PUBLIC,anon,authenticated;
 
 CREATE OR REPLACE FUNCTION public.post_ledger_correction(
  p_original_id uuid,p_amount numeric,p_description text,p_correction_type text,
