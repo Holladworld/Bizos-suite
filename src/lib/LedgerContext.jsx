@@ -174,9 +174,9 @@ export function LedgerProvider({ children, demoMode = false, companyId = null, u
   },[transactions,demoMode])
 
   const value=useMemo(()=>({
-    transactions,ledgerLoading,kpis,addTransaction,editTransaction,deleteTransaction,lockTransaction,
+    transactions,ledgerLoading,kpis,addTransaction,editTransaction,deleteTransaction,lockTransaction,postCorrection,
     tasks,addTask,setTaskStatus,deleteTask,staff,addStaff,removeStaff,docQueue,addDocument,approveDocument,rejectDocument,
-  }),[transactions,ledgerLoading,kpis,addTransaction,editTransaction,deleteTransaction,lockTransaction,tasks,addTask,setTaskStatus,deleteTask,staff,addStaff,removeStaff,docQueue,addDocument,approveDocument,rejectDocument])
+  }),[transactions,ledgerLoading,kpis,addTransaction,editTransaction,deleteTransaction,lockTransaction,postCorrection,tasks,addTask,setTaskStatus,deleteTask,staff,addStaff,removeStaff,docQueue,addDocument,approveDocument,rejectDocument])
 
   return <LedgerContext.Provider value={value}>{children}</LedgerContext.Provider>
 }
