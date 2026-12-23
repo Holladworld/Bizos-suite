@@ -16,6 +16,22 @@ export const AUDIT_EVENTS = {
   SUSPICIOUS_ACTIVITY: 'security.suspicious_activity',
 }
 
+const LEGACY_DOCUMENT_ACTIONS = {
+  Uploaded: 'document.uploaded',
+  'Platform Verified': 'document.verified',
+  Rejected: 'document.rejected',
+  Deleted: 'document.deleted',
+  'Founder Approved Staff Upload': 'document.staff_upload_approved',
+}
+
+function normalizeAction(action) {
+  if (LEGACY_DOCUMENT_ACTIONS[action]) return LEGACY_DOCUMENT_ACTIONS[action]
+  if (typeof action === 'string' && /^Status changed to (Uploaded|Pending Review|Verified|Rejected)$/.test(action)) {
+    return 'document.status_changed'
+  }
+  return action
+}
+
 async function writeAuditEvent(payload) {
   const { data, error } = await supabase.functions.invoke('audit-event', { body: payload })
   if (error) {
@@ -25,35 +41,41 @@ async function writeAuditEvent(payload) {
   return data?.success === true
 }
 
-export async function logSecurityEvent({ event, actor, target, details, company_id, severity = 'info', ip_address, user_agent, metadata = {} }) {
+export async function logSecurityEvent({ event, target, details, company_id, severity = 'info', metadata = {} }) {
   return writeAuditEvent({
-    action: event || 'security.event',
+    action: event || AUDIT_EVENTS.SUSPICIOUS_ACTIVITY,
     company_id: company_id || null,
-    target: target || actor || null,
+    target: target || null,
     details: typeof details === 'string' ? details : JSON.stringify(details ?? null),
     severity,
-    metadata: { ...metadata, client_ip_hint: ip_address || null, client_user_agent_hint: user_agent || null },
+    metadata,
   })
 }
 
-export async function logAccess({ company_id, investor_id, document_id, action, ip_address, user_agent }) {
+export async function logAccess({ company_id, investor_id, document_id, action, user_agent }) {
   return writeAuditEvent({
     company_id: company_id || null,
     document_id: document_id || null,
     action: action || 'document.access',
     target: investor_id || null,
-    metadata: { investor_id: investor_id || null, client_ip_hint: ip_address || null, client_user_agent_hint: user_agent || null },
+    metadata: { investor_id: investor_id || null },
+    user_agent: user_agent || null,
   })
 }
 
-export async function logAuditEvent({ company_id, document_id, action, actor, actor_id, details, metadata = {} }) {
+export async function logAuditEvent({ company_id, document_id, action, actor, actor_id, target, details, severity = 'info', metadata = {} }) {
   return writeAuditEvent({
     company_id: company_id || null,
     document_id: document_id || null,
-    action: action || 'unknown',
-    target: actor || actor_id || null,
+    action: normalizeAction(action || 'unknown'),
+    target: target || null,
     details: details || null,
-    metadata,
+    severity,
+    metadata: {
+      ...metadata,
+      legacy_actor_label: actor || null,
+      legacy_actor_id_hint: actor_id || null,
+    },
   })
 }
 
@@ -62,8 +84,8 @@ export async function fetchAuditLogs(companyId) {
     .from('audit_logs')
     .select('*')
     .eq('company_id', companyId)
-    .order('created_at', { ascending: false })
-    .limit(50)
+    .order('sequence_no', { ascending: false })
+    .limit(100)
   if (error) throw error
   return data || []
 }
