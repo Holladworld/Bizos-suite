@@ -304,7 +304,7 @@ export const documentsApi = {
         .insert({
           company_id,
           document_name: label,
-          category,
+          category: String(category),
           file_url: path,
         })
         .select()
@@ -478,7 +478,7 @@ export const documentsApi = {
       .from('governance_documents')
       .select('*')
       .eq('company_id', companyId)
-      .eq('status', 'Pending Review')
+      .in('status', ['Pending Review', 'Draft Pending Review'])
       .order('created_at', { ascending: false })
     return error ? handleError(error) : { data, error: null }
   },
@@ -1196,6 +1196,13 @@ export const countryApi = {
   },
   async updateUserCountry(userId, country) {
     const { data, error } = await supabase.from('companies').update({ country }).eq('founder_id', userId).select().maybeSingle()
+    if (!error && data?.id) {
+      try {
+        await recalculateScore(data.id)
+      } catch (scoreError) {
+        console.error('Governance score recalculation failed after country update:', scoreError)
+      }
+    }
     return error ? handleError(error) : { data, error: null }
   },
 }
