@@ -290,9 +290,9 @@ export const documentsApi = {
     // ✅ Set status based on role
     // Staff uploads → 'pending_founder_review'
     // Founder uploads → 'uploaded'
-    const status = profile?.role === 'staff' 
-      ? 'pending_founder_review' 
-      : 'uploaded'
+    const status = profile?.role === 'staff'
+      ? 'Draft Pending Review'
+      : 'Uploaded'
 
     // Sanitize file name
     const sanitizedName = (file?.name || `${label.toLowerCase().replace(/\s+/g, '-')}.pdf`)
@@ -312,14 +312,12 @@ export const documentsApi = {
         .from('governance_documents')
         .insert({
           company_id,
-          label,
+          document_name: label,
           category,
-          status: status, // ✅ Dynamic status based on role
+          status,
           file_url: path,
-          file_name: sanitizedName,
-          uploaded_by: uploaded_by || profile?.full_name || 'Founder',
-          uploaded_by_id: user?.id,
-          uploaded_by_role: profile?.role || 'founder', // ✅ Track who uploaded
+          uploaded_by: user?.id,
+          uploaded_by_role: profile?.role || 'founder',
         })
         .select()
         .single()
