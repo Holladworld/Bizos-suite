@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  NODE_VERSION: '20'
+  NODE_VERSION: '22'
 
 jobs:
   test:
@@ -33,10 +33,25 @@ jobs:
       - name: Run frontend tests
         run: npm run test:ci
 
+  edge-function-check:
+    name: Supabase Edge Function type checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check Edge Functions
+        run: |
+          deno check supabase/functions/paystack-payment/index.ts
+          deno check supabase/functions/paystack-webhook/index.ts
+          deno check supabase/functions/investor-invitations/index.ts
+          deno check supabase/functions/vault-access/index.ts
+
   build:
     name: Production build
     runs-on: ubuntu-latest
-    needs: test
+    needs: [test, edge-function-check]
     steps:
       - uses: actions/checkout@v4
       - name: Setup Node.js
