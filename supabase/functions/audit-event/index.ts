@@ -25,7 +25,7 @@ const ADMIN_ONLY = new Set([
   "company.verified", "document.verified", "api_key.created", "api_key.revoked",
 ]);
 const OWNER_OR_ADMIN_ONLY = new Set([
-  "document.status_changed", "document.rejected", "document.deleted",
+  "company.updated", "document.status_changed", "document.rejected", "document.deleted",
   "document.staff_upload_approved", "document.permission_granted", "document.permission_revoked",
   "subscription.upgraded", "subscription.downgraded", "subscription.cancelled",
   "transaction.created", "transaction.updated", "transaction.deleted",
