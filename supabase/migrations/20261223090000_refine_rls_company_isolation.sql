@@ -410,3 +410,46 @@ CREATE POLICY team_messages_insert_sender ON public.team_messages
 -- Investor invitation and permission tables intentionally have RLS enabled with
 -- no browser policies: the investor-invitations and vault-access Edge Functions
 -- access them only through the service role after verifying the caller's identity.
+
+-- Accept invitations atomically. This closes the race where a concurrent revoke
+-- could otherwise be overwritten by the vault Edge Function after its initial read.
+CREATE OR REPLACE FUNCTION public.accept_investor_invitation(
+  p_invitation_id uuid,
+  p_user_id uuid,
+  p_email text
+)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_identity_id uuid;
+BEGIN
+  SELECT ii.id
+    INTO v_identity_id
+    FROM public.investor_identities ii
+   WHERE ii.user_id = p_user_id
+     AND ii.email_normalized = lower(btrim(p_email));
+
+  IF v_identity_id IS NULL THEN
+    RETURN false;
+  END IF;
+
+  UPDATE public.investor_invitations i
+     SET investor_identity_id = v_identity_id,
+         status = 'accepted',
+         accepted_at = COALESCE(i.accepted_at, now())
+   WHERE i.id = p_invitation_id
+     AND i.invited_email_normalized = lower(btrim(p_email))
+     AND i.status IN ('pending', 'accepted')
+     AND i.expires_at > now();
+
+  RETURN FOUND;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.accept_investor_invitation(uuid, uuid, text)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.accept_investor_invitation(uuid, uuid, text)
+  TO service_role;
