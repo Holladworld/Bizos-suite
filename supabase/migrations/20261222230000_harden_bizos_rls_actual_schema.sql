@@ -166,9 +166,9 @@ CREATE POLICY data_access_logs_select_company_owner ON public.data_access_logs
 CREATE POLICY governance_documents_select_members ON public.governance_documents
   FOR SELECT TO authenticated
   USING (public.bizos_is_company_member(company_id) OR public.bizos_is_platform_admin());
-CREATE POLICY governance_documents_insert_owner ON public.governance_documents
+CREATE POLICY governance_documents_insert_members ON public.governance_documents
   FOR INSERT TO authenticated
-  WITH CHECK (public.bizos_is_company_owner(company_id) OR public.bizos_is_platform_admin());
+  WITH CHECK (public.bizos_is_company_member(company_id) OR public.bizos_is_platform_admin());
 CREATE POLICY governance_documents_update_owner ON public.governance_documents
   FOR UPDATE TO authenticated
   USING (public.bizos_is_company_owner(company_id) OR public.bizos_is_platform_admin())
