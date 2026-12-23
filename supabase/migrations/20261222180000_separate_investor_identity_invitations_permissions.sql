@@ -94,3 +94,5 @@ CREATE TRIGGER investor_document_company_guard
   BEFORE INSERT OR UPDATE OF invitation_id, document_id
   ON public.investor_document_permissions
   FOR EACH ROW EXECUTE FUNCTION public.enforce_investor_document_company();
+
+REVOKE ALL ON FUNCTION public.enforce_investor_document_company() FROM PUBLIC, anon, authenticated;
