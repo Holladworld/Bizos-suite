@@ -43,14 +43,9 @@ export const companiesApi = {
     return error ? handleError(error) : { data, error: null }
   },
 
-  async getBySlug(slug) {
-    const { data, error } = await supabase
-      .from('companies')
-      .select('id, name, slug, country, currency, industry, governance_score, readiness_score')
-      .eq('slug', slug)
-      .eq('public_visibility', true)
-      .maybeSingle()
-    return error ? handleError(error) : { data, error: null }
+  // Live companies have no slug or readiness_score columns.
+  async getBySlug() {
+    return handleError({ message: 'Public company slugs are not configured in the BizOS database yet.' })
   },
 
   async create(payload) {
@@ -102,19 +97,15 @@ export const documentsApi = {
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) throw new Error('Not authenticated')
     
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('company_id')
-      .eq('id', user.id)
-      .single()
-    
-    // Admin can access all
+    const { data: profile, error: profileError } = await supabase.from('profiles').select('role').eq('id', user.id).maybeSingle()
+    if (profileError) throw profileError
     if (profile?.role === 'admin') return true
-    
-    // Check if user belongs to this company
-    if (profile?.company_id !== companyId) {
-      throw new Error('Unauthorized access to this company\'s documents')
-    }
+    const { data: owned, error: ownerError } = await supabase.from('companies').select('id').eq('id', companyId).eq('founder_id', user.id).maybeSingle()
+    if (ownerError) throw ownerError
+    if (owned) return true
+    const { data: membership, error: membershipError } = await supabase.from('staff_members').select('id').eq('company_id', companyId).eq('user_id', user.id).maybeSingle()
+    if (membershipError) throw membershipError
+    if (!membership) throw new Error("Unauthorized access to this company's documents")
     return true
   },
 
@@ -133,8 +124,8 @@ export const documentsApi = {
   async queue() {
     const { data, error } = await supabase
       .from('governance_documents')
-      .select('*, companies!inner(name)')
-      .order('created_at', { ascending: false })
+      .select('*, companies!inner(company_name)')
+      .order('requested_at', { ascending: false })
     return error ? handleError(error) : { data, error: null }
   },
 
@@ -397,7 +388,7 @@ export const documentsApi = {
     const { data, error } = await supabase
       .from('governance_documents')
       .update({ 
-        status: 'verified', 
+        status: 'Verified', 
         verified_by: user?.id, 
         verified_at: new Date().toISOString(), 
         updated_at: new Date().toISOString() 
@@ -421,7 +412,7 @@ export const documentsApi = {
         actorName: 'Platform Admin',
         actorRole: 'admin',
         actionType: 'document_approved',
-        actionDetails: `Verified ${data.label}`,
+        actionDetails: `Verified ${data.document_name}`,
         entityType: 'document',
         entityId: id,
         targetId: data.company_id,
@@ -434,7 +425,7 @@ export const documentsApi = {
     const { data, error } = await supabase
       .from('governance_documents')
       .update({ 
-        status: 'rejected', 
+        status: 'Rejected', 
         reject_reason: reason, 
         updated_at: new Date().toISOString() 
       })
@@ -456,7 +447,7 @@ export const documentsApi = {
         actorName: 'Platform Admin',
         actorRole: 'admin',
         actionType: 'document_rejected',
-        actionDetails: `Rejected ${data.label}: ${reason}`,
+        actionDetails: `Rejected ${data.document_name}: ${reason}`,
         entityType: 'document',
         entityId: id,
         targetId: data.company_id,
@@ -490,7 +481,7 @@ export const documentsApi = {
       .from('governance_documents')
       .select('*')
       .eq('company_id', companyId)
-      .eq('status', 'pending_founder_review')
+      .eq('status', 'Pending Review')
       .order('created_at', { ascending: false })
     return error ? handleError(error) : { data, error: null }
   },
@@ -501,7 +492,7 @@ export const documentsApi = {
       .from('governance_documents')
       .select('*')
       .eq('company_id', companyId)
-      .eq('uploaded_by_id', userId)
+      .eq('uploaded_by', userId)
       .order('created_at', { ascending: false })
     return error ? handleError(error) : { data, error: null }
   },
@@ -512,7 +503,7 @@ export const documentsApi = {
     const { data, error } = await supabase
       .from('governance_documents')
       .update({ 
-        status: 'uploaded', 
+        status: 'Uploaded', 
         founder_approved_at: new Date().toISOString(),
         updated_at: new Date().toISOString() 
       })
@@ -535,7 +526,7 @@ export const documentsApi = {
         actorName: 'Founder',
         actorRole: 'founder',
         actionType: 'document_approved',
-        actionDetails: `Approved ${data.label} for platform verification`,
+        actionDetails: `Approved ${data.document_name} for platform verification`,
         entityType: 'document',
         entityId: id,
         targetId: data.uploaded_by_id,
@@ -550,7 +541,7 @@ export const documentsApi = {
     const { data, error } = await supabase
       .from('governance_documents')
       .update({ 
-        status: 'rejected', 
+        status: 'Rejected', 
         reject_reason: reason,
         founder_rejected_at: new Date().toISOString(),
         updated_at: new Date().toISOString() 
@@ -566,7 +557,7 @@ export const documentsApi = {
         actorName: 'Founder',
         actorRole: 'founder',
         actionType: 'document_rejected',
-        actionDetails: `Rejected ${data.label}: ${reason}`,
+        actionDetails: `Rejected ${data.document_name}: ${reason}`,
         entityType: 'document',
         entityId: id,
         targetId: data.uploaded_by_id,
@@ -598,7 +589,7 @@ export const documentPermissionsApi = {
       // Get document details for activity
       const { data: doc } = await supabase
         .from('governance_documents')
-        .select('company_id, label')
+        .select('company_id, document_name')
         .eq('id', documentId)
         .single()
       
@@ -616,7 +607,7 @@ export const documentPermissionsApi = {
           actorName: 'Founder',
           actorRole: 'founder',
           actionType: 'permission_granted',
-          actionDetails: `Granted ${permissionType} permission to ${staff?.full_name || staffId} for ${doc.label}`,
+          actionDetails: `Granted ${permissionType} permission to ${staff?.full_name || staffId} for ${doc.document_name}`,
           entityType: 'document',
           entityId: documentId,
           targetId: staffId,
@@ -768,17 +759,17 @@ export const teamChatApi = {
 
 export const agentsApi = {
   async list() {
-    const { data, error } = await supabase.from('agent_partners').select('*').order('created_at', { ascending: false })
+    const { data, error } = await supabase.from('agents').select('*').order('created_at', { ascending: false })
     return error ? handleError(error) : { data, error: null }
   },
-
   async create(payload) {
-    const { data, error } = await supabase.from('agent_partners').insert(payload).select().single()
+    const allowed = Object.fromEntries(['full_name','email','phone','country','commission_rate','status'].filter((key) => payload[key] !== undefined).map((key) => [key, payload[key]]))
+    const { data, error } = await supabase.from('agents').insert(allowed).select().single()
     return error ? handleError(error) : { data, error: null }
   },
-
   async update(id, payload) {
-    const { data, error } = await supabase.from('agent_partners').update(payload).eq('id', id).select().single()
+    const allowed = Object.fromEntries(['full_name','email','phone','country','commission_rate','status'].filter((key) => payload[key] !== undefined).map((key) => [key, payload[key]]))
+    const { data, error } = await supabase.from('agents').update(allowed).eq('id', id).select().single()
     return error ? handleError(error) : { data, error: null }
   },
 }
@@ -818,7 +809,7 @@ export const agentRequestsApi = {
   async assign(id, agentId) {
     const { data, error } = await supabase
       .from('agent_requests')
-      .update({ agent_id: agentId, status: 'Assigned', assigned_date: new Date().toISOString() })
+      .update({ agent_id: agentId, status: 'assigned', assigned_at: new Date().toISOString() })
       .eq('id', id)
       .select()
       .single()
@@ -828,7 +819,7 @@ export const agentRequestsApi = {
   async uploadDraft(id) {
     const { data, error } = await supabase
       .from('agent_requests')
-      .update({ status: 'Client Review', draft_uploaded_date: new Date().toISOString() })
+      .update({ status: 'client_review', draft_uploaded_at: new Date().toISOString() })
       .eq('id', id)
       .select()
       .single()
@@ -838,7 +829,7 @@ export const agentRequestsApi = {
   async approve(id) {
     const { data, error } = await supabase
       .from('agent_requests')
-      .update({ status: 'Finalized', client_approved_date: new Date().toISOString() })
+      .update({ status: 'completed', client_approved_at: new Date().toISOString(), completed_at: new Date().toISOString() })
       .eq('id', id)
       .select()
       .single()
@@ -856,15 +847,15 @@ export const accessRequestsApi = {
       .from('access_requests')
       .select('*')
       .eq('company_id', companyId)
-      .order('created_at', { ascending: false })
+      .order('requested_at', { ascending: false })
     return error ? handleError(error) : { data, error: null }
   },
 
   async listAll() {
     const { data, error } = await supabase
       .from('access_requests')
-      .select('*, companies!inner(name)')
-      .order('created_at', { ascending: false })
+      .select('*, companies!inner(company_name)')
+      .order('requested_at', { ascending: false })
     return error ? handleError(error) : { data, error: null }
   },
 
@@ -876,7 +867,7 @@ export const accessRequestsApi = {
   async approve(id) {
     const { data, error } = await supabase
       .from('access_requests')
-      .update({ status: 'Approved', updated_at: new Date().toISOString() })
+      .update({ status: 'Approved' })
       .eq('id', id)
       .select()
       .single()
@@ -886,7 +877,7 @@ export const accessRequestsApi = {
   async deny(id) {
     const { data, error } = await supabase
       .from('access_requests')
-      .update({ status: 'Denied', updated_at: new Date().toISOString() })
+      .update({ status: 'Denied' })
       .eq('id', id)
       .select()
       .single()
@@ -895,7 +886,7 @@ export const accessRequestsApi = {
 
   async setStatus(id, status, accountStatus) {
     const payload = { status }
-    if (accountStatus) payload.account_status = accountStatus
+    
     const { data, error } = await supabase
       .from('access_requests')
       .update(payload)
@@ -1019,7 +1010,7 @@ export const subscriptionsApi = {
   async cancel(id) {
     const { data, error } = await supabase
       .from('subscriptions')
-      .update({ status: 'canceled' })
+      .update({ status: 'cancelled' })
       .eq('id', id)
       .select()
       .single()
@@ -1029,8 +1020,8 @@ export const subscriptionsApi = {
   async list() {
     const { data, error } = await supabase
       .from('subscriptions')
-      .select('*, companies!inner(name)')
-      .order('created_at', { ascending: false })
+      .select('*, companies!inner(company_name)')
+      .order('requested_at', { ascending: false })
     return error ? handleError(error) : { data, error: null }
   },
 }
@@ -1042,22 +1033,16 @@ export const subscriptionsApi = {
 export const tokensApi = {
   async getWallet(companyId) {
     const { data, error } = await supabase
-      .from('token_purchases')
-      .select('token_count, status')
+      .from('service_tokens')
+      .select('quantity, used')
       .eq('company_id', companyId)
-      .eq('status', 'completed')
+      .maybeSingle()
     if (error) return handleError(error)
-    const available = data?.reduce((sum, r) => sum + r.token_count, 0) || 0
-    return { data: { available }, error: null }
+    return { data: { available: Math.max(0, (data?.quantity || 0) - (data?.used || 0)) }, error: null }
   },
 
-  async purchase(companyId, tokenCount, amount) {
-    const { data, error } = await supabase
-      .from('token_purchases')
-      .insert({ company_id: companyId, token_count: tokenCount, amount, status: 'completed' })
-      .select()
-      .single()
-    return error ? handleError(error) : { data, error: null }
+  async purchase() {
+    return handleError({ message: 'Token purchases are not enabled in the current BizOS database.' })
   },
 }
 
@@ -1176,14 +1161,8 @@ export const agentsLegacyApi = {
 // ============================================================
 
 export const companiesVerificationApi = {
-  async setStatus(companyId, status) {
-    const { data, error } = await supabase
-      .from('companies')
-      .update({ verification_status: status, updated_at: new Date().toISOString() })
-      .eq('id', companyId)
-      .select()
-      .single()
-    return error ? handleError(error) : { data, error: null }
+  async setStatus() {
+    return handleError({ message: 'Company verification status is not a field in the current BizOS database.' })
   },
 }
 
