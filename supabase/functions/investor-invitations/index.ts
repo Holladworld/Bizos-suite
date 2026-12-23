@@ -66,6 +66,10 @@ Deno.serve(async (req: Request) => {
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(inviteEmail) || !documentIds.length || documentIds.length > 100) {
         return json({ error: "Provide a valid investor email and at least one document" }, 400);
       }
+      if (inviteEmail === email) {
+        return json({ error: "Use a separate, verified investor account. The company owner's account cannot be invited as its own investor." }, 400);
+      }
+
       const docsRes = await rest("governance_documents", { select: "id", id: `in.(${documentIds.join(",")})`, company_id: `eq.${companyId}`, status: "eq.Verified" });
       const docs = await docsRes.json();
       if (!docsRes.ok || !Array.isArray(docs) || docs.length !== documentIds.length) return json({ error: "Only verified documents belonging to this company can be shared" }, 400);
