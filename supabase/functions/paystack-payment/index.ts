@@ -171,15 +171,6 @@ Deno.serve(async (req: Request) => {
       return json({ error: 'Payment checkout could not be prepared. Please contact support with your payment reference.', reference }, 502, origin)
     }
 
-    await fetch(`${supabaseUrl}/rest/v1/audit_logs`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', apikey: serviceKey, Authorization: `Bearer ${serviceKey}` },
-      body: JSON.stringify({
-        company_id: companyId, action: 'payment.initiated', actor: user.email || user.id,
-        actor_id: user.id, details: `Plan: ${plan}, Reference: ${reference}, Amount: ${PLAN_PRICES[plan].amount}`,
-      }),
-    }).catch(() => null)
-
     return json({
       success: true, authorization_url: paystackData.data.authorization_url,
       reference, amount: PLAN_PRICES[plan].amount, plan: PLAN_PRICES[plan].label,
