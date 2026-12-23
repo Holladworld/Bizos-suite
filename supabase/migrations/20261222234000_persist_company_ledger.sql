@@ -32,7 +32,7 @@ GRANT UPDATE(description,amount,currency,category,entry_type,entry_date,receipt_
 CREATE POLICY ledger_entries_select_members ON public.ledger_entries
  FOR SELECT TO authenticated USING (public.bizos_is_company_member(company_id) OR public.bizos_is_platform_admin());
 CREATE POLICY ledger_entries_insert_owner ON public.ledger_entries
- FOR INSERT TO authenticated WITH CHECK (public.bizos_is_company_owner(company_id) AND created_by=auth.uid());
+ FOR INSERT TO authenticated WITH CHECK (public.bizos_is_company_owner(company_id) AND created_by=(SELECT auth.uid()));
 CREATE POLICY ledger_entries_update_owner_recent ON public.ledger_entries
  FOR UPDATE TO authenticated
  USING (public.bizos_is_company_owner(company_id) AND NOT locked AND created_at >= now()-interval '30 minutes')
