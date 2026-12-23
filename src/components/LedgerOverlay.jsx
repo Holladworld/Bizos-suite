@@ -164,7 +164,7 @@ export default function LedgerOverlay({
         }
       }
 
-      addTransaction({
+      await addTransaction({
         description: offsetDescription,
         amount: offsetAmount,
         date: new Date().toISOString().slice(0, 10),
@@ -177,7 +177,7 @@ export default function LedgerOverlay({
         correctionReason: correctionForm.reason.trim(),
       })
 
-      lockTransaction(correction.id)
+      await lockTransaction(correction.id)
 
       toast('Correction journal entry posted. Original transaction locked.', 'success')
       setCorrection(null)
@@ -208,7 +208,7 @@ export default function LedgerOverlay({
           console.error('Receipt upload failed:', err.message)
         }
       }
-      addTransaction({
+      await addTransaction({
         description: addForm.description.trim(),
         amount: addForm.type === 'income' ? Math.abs(amt) : -Math.abs(amt),
         date: addForm.date,
@@ -371,14 +371,14 @@ export default function LedgerOverlay({
                       {editable ? (
                         <>
                           <button
-                            onClick={() => editTransaction(t.id, { description: `${t.description} (edited)` })}
+                            onClick={async () => { try { await editTransaction(t.id, { description: `${t.description} (edited)` }); toast('Transaction updated.', 'success') } catch (err) { toast(err.message || 'Could not update transaction.', 'error') } }}
                             className="text-neutral-400 hover:text-brand"
                             aria-label="Edit"
                           >
                             <Pencil size={13} />
                           </button>
                           <button
-                            onClick={() => deleteTransaction(t.id)}
+                            onClick={async () => { try { await deleteTransaction(t.id); toast('Transaction deleted.', 'success') } catch (err) { toast(err.message || 'Could not delete transaction.', 'error') } }}
                             className="text-neutral-400 hover:text-rose-600"
                             aria-label="Delete"
                           >
