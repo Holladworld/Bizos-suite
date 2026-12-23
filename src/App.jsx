@@ -297,10 +297,24 @@ function AppInner() {
     window.history.pushState({}, '', '/')
   }
 
+  // Keep the invitation URL while replacing an existing owner/staff session
+  // with the investor's own verified Auth account.
+  const switchToInvestorAccount = async () => {
+    await signOut()
+    setDevView(null)
+    setPublicPage(null)
+    setView('login')
+  }
+
   if (view === 'investor' && investorToken) {
     return (
       <ToastProvider>
-        <InvestorVault token={investorToken} onExit={exitInvestor} />
+        <InvestorVault
+          token={investorToken}
+          onExit={exitInvestor}
+          onSwitchAccount={switchToInvestorAccount}
+          isAuthenticated={Boolean(user)}
+        />
       </ToastProvider>
     )
   }
