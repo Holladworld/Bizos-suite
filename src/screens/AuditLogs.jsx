@@ -19,6 +19,7 @@ export default function AuditLogs({ onNavigate }) {
   const [expanded, setExpanded] = useState(null)
   const [verified, setVerified] = useState(null)
   const [checking, setChecking] = useState(false)
+  const [verificationError, setVerificationError] = useState(null)
   const [query, setQuery] = useState('')
   const [logs, setLogs] = useState([])
   const [loading, setLoading] = useState(true)
@@ -44,7 +45,7 @@ export default function AuditLogs({ onNavigate }) {
     const q = query.trim().toLowerCase()
     if (!q) return logs
     return logs.filter((l) =>
-      [l.actor, l.action, l.details, l.document_id]
+      [l.actor, l.event, l.action, l.target, l.severity, l.details, l.document_id, JSON.stringify(l.metadata || {})]
         .join(' ')
         .toLowerCase()
         .includes(q),
@@ -54,14 +55,16 @@ export default function AuditLogs({ onNavigate }) {
   const handleVerify = async () => {
     setChecking(true)
     setVerified(null)
+    setVerificationError(null)
     try {
       if (!companyId) throw new Error('Company is unavailable')
       const { data, error } = await supabase.rpc('verify_audit_chain', { p_company_id: companyId })
       if (error) throw error
-      setVerified(data === true)
+      if (typeof data !== 'boolean') throw new Error('The audit verifier returned an invalid response')
+      setVerified(data)
     } catch (error) {
-      console.error('Audit chain verification failed:', error)
-      setVerified(false)
+      console.error('Audit chain verification could not run:', error)
+      setVerificationError(error?.message || 'Verification service is unavailable')
     }
     setChecking(false)
   }
@@ -74,7 +77,11 @@ export default function AuditLogs({ onNavigate }) {
           <p className="text-sm text-muted mt-1">Immutable chain of every governance-critical action.</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          {verified === true ? (
+          {verificationError ? (
+            <span className="inline-flex items-center gap-2 px-3 py-1.5 border border-neutral-300 bg-neutral-50 text-neutral-600 text-xs font-semibold" title={verificationError}>
+              <ShieldAlert size={14} /> Verification unavailable
+            </span>
+          ) : verified === true ? (
             <span className="inline-flex items-center gap-2 px-3 py-1.5 border border-emerald-300 bg-emerald-50 text-emerald-700 text-xs font-semibold">
               <ShieldCheck size={14} /> Chain Integrity: VERIFIED
             </span>
@@ -139,7 +146,7 @@ export default function AuditLogs({ onNavigate }) {
                 >
                   <div className="col-span-2 font-mono text-xs text-neutral-600">{fmtTime(log.created_at)}</div>
                   <div className="col-span-2 text-ink">{log.actor || 'System'}</div>
-                  <div className="col-span-2 font-mono text-xs text-brand">{log.action}</div>
+                  <div className="col-span-2 font-mono text-xs text-brand">{log.event || log.action}</div>
                   <div className="col-span-5 text-ink">{log.details || '—'}</div>
                   <div className="col-span-1 flex justify-end">
                     <ChevronRight size={16} className={`text-neutral-400 transition-transform ${isOpen ? 'rotate-90' : ''}`} />
@@ -154,7 +161,7 @@ export default function AuditLogs({ onNavigate }) {
                     <span className="font-mono text-xs text-neutral-600">{fmtTime(log.created_at)}</span>
                     <ChevronRight size={16} className={`text-neutral-400 transition-transform ${isOpen ? 'rotate-90' : ''}`} />
                   </div>
-                  <p className="text-sm font-medium text-ink">{log.action}</p>
+                  <p className="text-sm font-medium text-ink">{log.event || log.action}</p>
                   <p className="text-xs text-muted mt-0.5">by {log.actor || 'System'}</p>
                   {log.details && <p className="text-xs text-neutral-600 mt-1">{log.details}</p>}
                 </button>
@@ -163,6 +170,9 @@ export default function AuditLogs({ onNavigate }) {
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-1">
                       <JsonBlock title="Document ID" data={log.document_id} />
                       <JsonBlock title="Actor ID" data={log.actor_id} />
+                      <JsonBlock title="Target" data={log.target} />
+                      <JsonBlock title="Severity" data={log.severity} />
+                      <JsonBlock title="Sequence" data={log.sequence_no} />
                     </div>
                     <div className="flex flex-wrap gap-x-8 gap-y-1 mt-4 text-xs font-mono text-neutral-500">
                       <span>Hash: <span className="text-ink">{log.hash || '—'}</span></span>
