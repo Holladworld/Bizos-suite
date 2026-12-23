@@ -915,7 +915,20 @@ export const vaultApi = {
       return handleError({ message: 'Invalid or expired invitation' })
     }
     const { data, error } = await supabase.functions.invoke('vault-access', { body: { token } })
-    if (error) return handleError(error)
+    if (error) {
+      // Supabase FunctionsHttpError carries the Edge Function Response in context.
+      // Preserve its safe, user-facing reason so a wrong signed-in account can switch.
+      let message = error.message || 'Unable to validate investor invitation'
+      try {
+        const responseBody = await error.context?.json()
+        if (typeof responseBody?.error === 'string' && responseBody.error.trim()) {
+          message = responseBody.error
+        }
+      } catch {
+        // Keep the SDK message when the response body is unavailable or already consumed.
+      }
+      return handleError({ message })
+    }
     if (!data?.company) return handleError({ message: 'Invalid or expired invitation' })
     return {
       data: {
