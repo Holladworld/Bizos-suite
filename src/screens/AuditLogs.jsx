@@ -17,7 +17,7 @@ const fmtTime = (iso) => {
 
 export default function AuditLogs({ onNavigate }) {
   const [expanded, setExpanded] = useState(null)
-  const [verified, setVerified] = useState(true)
+  const [verified, setVerified] = useState(null)
   const [checking, setChecking] = useState(false)
   const [query, setQuery] = useState('')
   const [logs, setLogs] = useState([])
@@ -53,22 +53,15 @@ export default function AuditLogs({ onNavigate }) {
 
   const handleVerify = async () => {
     setChecking(true)
-    setVerified(false)
+    setVerified(null)
     try {
-      const { data } = await supabase
-        .from('audit_logs')
-        .select('id, prev_hash, hash')
-        .eq('company_id', companyId)
-        .order('created_at', { ascending: true })
-      let chainValid = true
-      if (data && data.length > 1) {
-        for (let i = 1; i < data.length; i++) {
-          if (data[i].prev_hash !== data[i - 1].hash) { chainValid = false; break }
-        }
-      }
-      setVerified(chainValid)
-    } catch {
-      setVerified(true)
+      if (!companyId) throw new Error('Company is unavailable')
+      const { data, error } = await supabase.rpc('verify_audit_chain', { p_company_id: companyId })
+      if (error) throw error
+      setVerified(data === true)
+    } catch (error) {
+      console.error('Audit chain verification failed:', error)
+      setVerified(false)
     }
     setChecking(false)
   }
@@ -81,13 +74,17 @@ export default function AuditLogs({ onNavigate }) {
           <p className="text-sm text-muted mt-1">Immutable chain of every governance-critical action.</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          {verified ? (
+          {verified === true ? (
             <span className="inline-flex items-center gap-2 px-3 py-1.5 border border-emerald-300 bg-emerald-50 text-emerald-700 text-xs font-semibold">
               <ShieldCheck size={14} /> Chain Integrity: VERIFIED
             </span>
-          ) : (
+          ) : verified === false ? (
             <span className="inline-flex items-center gap-2 px-3 py-1.5 border border-amber-300 bg-amber-50 text-amber-700 text-xs font-semibold">
-              <ShieldAlert size={14} /> Verifying chain…
+              <ShieldAlert size={14} /> Chain integrity not verified
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-2 px-3 py-1.5 border border-neutral-300 text-neutral-600 text-xs font-semibold">
+              Chain not checked
             </span>
           )}
           <div className="relative group">
