@@ -7,27 +7,18 @@ const ALLOWED_ORIGINS = new Set([
 ]);
 
 const ALLOWED_ACTIONS = new Set([
-  "auth.login", "auth.logout", "auth.login_failed", "auth.password_reset", "auth.password_change",
   "user.created", "user.updated", "user.deleted", "user.role_changed",
-  "company.created", "company.updated", "company.verified",
-  "document.access",
-  "transaction.created", "transaction.updated", "transaction.deleted",
-  "token.generated", "token.revoked", "token.accessed",
   "api_key.created", "api_key.revoked",
-  "subscription.upgraded", "subscription.downgraded", "subscription.cancelled",
-  "security.login_failed", "security.rate_limit_exceeded", "security.suspicious_activity",
+  "document.access",
+  "security.login_failed", "security.rate_limit_exceeded",
+  "security.suspicious_activity", "security.csrf_failed",
 ]);
 
 const ADMIN_ONLY = new Set([
   "user.created", "user.updated", "user.deleted", "user.role_changed",
-  "company.verified", "api_key.created", "api_key.revoked",
+  "api_key.created", "api_key.revoked",
 ]);
-const OWNER_OR_ADMIN_ONLY = new Set([
-  "company.updated",
-  "subscription.upgraded", "subscription.downgraded", "subscription.cancelled",
-  "transaction.created", "transaction.updated", "transaction.deleted",
-  "token.generated", "token.revoked", "token.accessed",
-]);
+const OWNER_OR_ADMIN_ONLY = new Set([]);
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
