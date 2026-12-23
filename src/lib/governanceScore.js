@@ -24,7 +24,7 @@ const normalize = value => String(value ?? '').trim().toLowerCase().replace(/[^a
 function statusCredit(status) {
   const value = normalize(status)
   if (['verified', 'approved', 'accepted'].includes(value)) return 1
-  if (['uploaded', 'awaiting', 'pending', 'pending review', 'submitted', 'under review'].includes(value)) return 0.5
+  if (['uploaded', 'awaiting', 'pending', 'pending review', 'draft pending review', 'submitted', 'under review'].includes(value)) return 0.5
   return 0
 }
 
