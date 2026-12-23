@@ -23,18 +23,22 @@ export default function AuditLogs({ onNavigate }) {
   const [query, setQuery] = useState('')
   const [logs, setLogs] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(null)
   const { company } = useAuth()
   const companyId = company?.id
 
   useEffect(() => {
     if (!companyId) { setLoading(false); return }
     let mounted = true
+    setLoading(true)
+    setLoadError(null)
     ;(async () => {
       try {
         const data = await fetchAuditLogs(companyId)
         if (mounted) setLogs(data)
       } catch (e) {
         console.error('Failed to load audit logs:', e)
+        if (mounted) setLoadError(e?.message || 'Unable to load audit records')
       }
       if (mounted) setLoading(false)
     })()
@@ -132,8 +136,11 @@ export default function AuditLogs({ onNavigate }) {
           {loading && (
             <div className="px-6 py-10 text-center text-sm text-muted">Loading audit logs…</div>
           )}
-          {!loading && filtered.length === 0 && (
-            <div className="px-6 py-10 text-center text-sm text-muted">No audit log entries yet. Actions like document uploads and status changes will appear here automatically.</div>
+          {!loading && loadError && (
+            <div className="px-6 py-10 text-center text-sm text-rose-700">Audit results could not be loaded. {loadError}</div>
+          )}
+          {!loading && !loadError && filtered.length === 0 && (
+            <div className="px-6 py-10 text-center text-sm text-muted">{query.trim() ? 'No audit records match your search.' : 'No audit log entries yet. Actions like document uploads and status changes will appear here automatically.'}</div>
           )}
           {!loading && filtered.map((log) => {
             const isOpen = expanded === log.id
