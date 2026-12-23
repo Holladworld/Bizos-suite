@@ -77,3 +77,43 @@ $$;
 DROP TRIGGER IF EXISTS ledger_entries_audit ON public.ledger_entries;
 CREATE TRIGGER ledger_entries_audit AFTER INSERT OR UPDATE OR DELETE ON public.ledger_entries
  FOR EACH ROW EXECUTE FUNCTION public.ledger_entry_audit();
+
+CREATE OR REPLACE FUNCTION public.post_ledger_correction(
+ p_original_id uuid,p_amount numeric,p_description text,p_correction_type text,
+ p_correction_reason text,p_entry_date date DEFAULT CURRENT_DATE,p_receipt_path text DEFAULT NULL
+) RETURNS public.ledger_entries
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp
+AS $$
+DECLARE v_original public.ledger_entries%ROWTYPE; v_created public.ledger_entries%ROWTYPE;
+BEGIN
+ SELECT * INTO v_original FROM public.ledger_entries WHERE id=p_original_id FOR UPDATE;
+ IF NOT FOUND OR NOT public.bizos_is_company_owner(v_original.company_id) THEN
+  RAISE EXCEPTION 'Ledger entry not found or access denied';
+ END IF;
+ IF v_original.locked THEN RAISE EXCEPTION 'Ledger entry is already locked'; END IF;
+ IF p_correction_type NOT IN ('Full Reversal','Partial Adjustment') OR
+    nullif(btrim(p_correction_reason),'') IS NULL OR p_amount=0 THEN
+  RAISE EXCEPTION 'Invalid correction details';
+ END IF;
+ IF p_correction_type='Full Reversal' AND p_amount <> -v_original.amount THEN
+  RAISE EXCEPTION 'Full reversal must exactly offset the original amount';
+ END IF;
+ IF p_correction_type='Partial Adjustment' AND
+    (sign(p_amount)=sign(v_original.amount) OR abs(p_amount)>abs(v_original.amount)) THEN
+  RAISE EXCEPTION 'Partial adjustment must offset no more than the original amount';
+ END IF;
+ INSERT INTO public.ledger_entries(
+  company_id,created_by,description,amount,currency,category,entry_type,entry_date,
+  receipt_path,reference,correction_of,correction_type,correction_reason
+ ) VALUES (
+  v_original.company_id,auth.uid(),left(btrim(p_description),500),p_amount,
+  v_original.currency,'Other',CASE WHEN p_amount>0 THEN 'Income' ELSE 'Expense' END,
+  coalesce(p_entry_date,CURRENT_DATE),p_receipt_path,v_original.id::text,
+  v_original.id,p_correction_type,left(btrim(p_correction_reason),2000)
+ ) RETURNING * INTO v_created;
+ UPDATE public.ledger_entries SET locked=true,updated_at=now() WHERE id=v_original.id;
+ RETURN v_created;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.post_ledger_correction(uuid,numeric,text,text,text,date,text) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.post_ledger_correction(uuid,numeric,text,text,text,date,text) TO authenticated;
