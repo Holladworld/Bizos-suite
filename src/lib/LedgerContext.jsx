@@ -115,6 +115,13 @@ export function LedgerProvider({ children, demoMode = false, companyId = null, u
     setTransactions(prev => prev.filter(t=>t.id!==id))
   }, [companyId,demoMode])
 
+  const lockTransaction = useCallback(async (id) => {
+    if (demoMode) { setTransactions(prev=>prev.map(t=>t.id===id?{...t,locked:true}:t)); return }
+    const { data, error } = await supabase.rpc('lock_ledger_entry',{p_entry_id:id})
+    if (error || data !== true) throw error || new Error('Unable to lock the original ledger entry')
+    setTransactions(prev=>prev.map(t=>t.id===id?{...t,locked:true}:t))
+  }, [demoMode])
+
   const postCorrection = useCallback(async (originalId, correction) => {
     if (demoMode) {
       const created = await addTransaction({
@@ -141,13 +148,6 @@ export function LedgerProvider({ children, demoMode = false, companyId = null, u
     setTransactions(prev => [created, ...prev.map(t => t.id===originalId ? {...t,locked:true}:t)])
     return created
   }, [addTransaction, demoMode, lockTransaction])
-
-  const lockTransaction = useCallback(async (id) => {
-    if (demoMode) { setTransactions(prev=>prev.map(t=>t.id===id?{...t,locked:true}:t)); return }
-    const { data, error } = await supabase.rpc('lock_ledger_entry',{p_entry_id:id})
-    if (error || data !== true) throw error || new Error('Unable to lock the original ledger entry')
-    setTransactions(prev=>prev.map(t=>t.id===id?{...t,locked:true}:t))
-  }, [demoMode])
 
   const addStaff = useCallback((member) => setStaff(prev => [...prev,{...member,id:`S-${String(prev.length+1).padStart(2,'0')}`,status:'Active'}]),[])
   const removeStaff = useCallback((id) => setStaff(prev=>prev.filter(s=>s.id!==id)),[])
