@@ -253,3 +253,73 @@ GRANT SELECT, INSERT, UPDATE ON public.access_requests TO authenticated;
 GRANT SELECT ON public.service_tokens TO authenticated;
 GRANT SELECT, INSERT, DELETE ON public.document_permissions TO authenticated;
 GRANT SELECT, INSERT ON public.activity_feed, public.team_messages TO authenticated;
+
+-- Private company document storage. The existing client upload helper uses this bucket
+-- and stores object paths as company UUID/category/filename.
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES (
+  'company_documents',
+  'company_documents',
+  false,
+  10485760,
+  ARRAY[
+    'application/pdf','application/msword',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'application/vnd.ms-excel',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'image/jpeg','image/png','image/gif','image/webp','text/plain','text/csv'
+  ]
+)
+ON CONFLICT (id) DO UPDATE
+SET public = false, file_size_limit = EXCLUDED.file_size_limit,
+    allowed_mime_types = EXCLUDED.allowed_mime_types;
+
+DROP POLICY IF EXISTS company_documents_select_members ON storage.objects;
+DROP POLICY IF EXISTS company_documents_insert_members ON storage.objects;
+DROP POLICY IF EXISTS company_documents_update_owner ON storage.objects;
+DROP POLICY IF EXISTS company_documents_delete_owner ON storage.objects;
+
+CREATE POLICY company_documents_select_members ON storage.objects
+  FOR SELECT TO authenticated
+  USING (
+    bucket_id = 'company_documents'
+    AND public.bizos_is_company_member(
+      CASE WHEN split_part(name, '/', 1) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+        THEN split_part(name, '/', 1)::uuid ELSE NULL END
+    )
+  );
+CREATE POLICY company_documents_insert_members ON storage.objects
+  FOR INSERT TO authenticated
+  WITH CHECK (
+    bucket_id = 'company_documents'
+    AND public.bizos_is_company_member(
+      CASE WHEN split_part(name, '/', 1) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+        THEN split_part(name, '/', 1)::uuid ELSE NULL END
+    )
+  );
+CREATE POLICY company_documents_update_owner ON storage.objects
+  FOR UPDATE TO authenticated
+  USING (
+    bucket_id = 'company_documents'
+    AND public.bizos_is_company_owner(
+      CASE WHEN split_part(name, '/', 1) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+        THEN split_part(name, '/', 1)::uuid ELSE NULL END
+    )
+  )
+  WITH CHECK (
+    bucket_id = 'company_documents'
+    AND public.bizos_is_company_owner(
+      CASE WHEN split_part(name, '/', 1) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{12}$'
+        THEN split_part(name, '/', 1)::uuid ELSE NULL END
+    )
+  );
+CREATE POLICY company_documents_delete_owner ON storage.objects
+  FOR DELETE TO authenticated
+  USING (
+    bucket_id = 'company_documents'
+    AND public.bizos_is_company_owner(
+      CASE WHEN split_part(name, '/', 1) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{12}$'
+        THEN split_part(name, '/', 1)::uuid ELSE NULL END
+    )
+  );
+
