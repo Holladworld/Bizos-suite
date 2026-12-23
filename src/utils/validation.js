@@ -95,7 +95,7 @@ export function validateForm(values, schema) {
 
   Object.keys(schema).forEach((field) => {
     const validators = schema[field]
-    const result = validateField(values[field], validators)
+    const result = validateField(values[field], validators, values)
     if (!result.valid) {
       errors[field] = result.error
       isValid = false
