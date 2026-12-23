@@ -24,6 +24,11 @@ describe('Governance scoring', () => {
     expect(score.overall).toBe(50)
   })
 
+  it('gives partial credit to staff uploads awaiting founder review', () => {
+    const score = calculateScore([{ document_name: 'CAC Certificate', status: 'Draft Pending Review' }], [required[0]])
+    expect(score.overall).toBe(50)
+  })
+
   it('treats status values case-insensitively', () => {
     expect(calculateScore([{ document_name: 'CAC Certificate', status: 'verified' }], [required[0]]).overall).toBe(100)
   })
