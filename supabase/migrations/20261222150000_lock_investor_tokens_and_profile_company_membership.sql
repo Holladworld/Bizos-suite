@@ -1,20 +1,16 @@
--- Close the public investor-token read path and enforce company membership
--- for profile company assignments. Investor access is served by the vault-access
--- Edge Function, which validates the supplied token without exposing token rows.
+-- Schema-correct profile and investor-token hardening.
+-- The live BizOS schema has no investor_tokens table, no profiles.company_id,
+-- and uses companies.founder_id plus staff_members(user_id, company_id).
+-- RLS for the existing application tables is applied in the companion migration.
 
--- No public client role should be able to enumerate investor token records.
-DROP POLICY IF EXISTS "public_select_active_token" ON public.investor_tokens;
-DROP POLICY IF EXISTS "public_select_by_token" ON public.investor_tokens;
-REVOKE SELECT ON TABLE public.investor_tokens FROM PUBLIC, anon;
-
--- Remove the table-level UPDATE grant: a table-level grant overrides a
--- column-level revoke. Re-grant only the non-sensitive profile columns that
--- the client may edit directly; company_id is changed only by the RPC below.
+-- Restrict direct profile updates to fields that actually exist in this schema.
 REVOKE UPDATE ON TABLE public.profiles FROM PUBLIC, anon, authenticated;
-GRANT UPDATE (full_name, phone, id_verification)
+GRANT UPDATE (full_name, phone, id_type, id_number, home_address, fund_name, stage_focus, check_size)
   ON TABLE public.profiles TO authenticated;
 
--- Replace the previous SECURITY DEFINER RPC, which accepted any company_id.
+-- Profile writes must remain self-scoped. This function deliberately does not
+-- accept or assign a company_id: company ownership is represented by
+-- companies.founder_id and staff access by staff_members.
 CREATE OR REPLACE FUNCTION public.update_profile_safe(
   p_full_name text DEFAULT NULL,
   p_phone text DEFAULT NULL,
@@ -24,7 +20,7 @@ CREATE OR REPLACE FUNCTION public.update_profile_safe(
 RETURNS json
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, pg_temp
 AS $$
 DECLARE
   caller_id uuid := auth.uid();
@@ -33,34 +29,18 @@ BEGIN
     RETURN json_build_object('error', 'Not authenticated');
   END IF;
 
-  -- A profile may only be associated with a company it owns or a company
-  -- for which an owner-created staff membership already exists.
-  IF p_company_id IS NOT NULL AND NOT (
-    EXISTS (
-      SELECT 1
-      FROM public.companies c
-      WHERE c.id = p_company_id
-        AND c.owner_id = caller_id
-    )
-    OR EXISTS (
-      SELECT 1
-      FROM public.staff s
-      WHERE s.company_id = p_company_id
-        AND s.profile_id = caller_id
-    )
-  ) THEN
-    RETURN json_build_object('error', 'Company membership could not be verified');
+  IF p_company_id IS NOT NULL THEN
+    RETURN json_build_object('error', 'Company membership is managed through company ownership and staff membership');
   END IF;
 
   UPDATE public.profiles
-  SET
-    full_name = COALESCE(p_full_name, full_name),
-    phone = COALESCE(p_phone, phone),
-    id_verification = COALESCE(p_id_verification, id_verification),
-    company_id = COALESCE(p_company_id, company_id),
-    updated_at = now()
-  WHERE id = caller_id;
+     SET full_name = COALESCE(p_full_name, full_name),
+         phone = COALESCE(p_phone, phone)
+   WHERE id = caller_id;
 
+  IF NOT FOUND THEN
+    RETURN json_build_object('error', 'Profile not found');
+  END IF;
   RETURN json_build_object('success', true);
 END;
 $$;
