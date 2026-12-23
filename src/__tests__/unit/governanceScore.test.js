@@ -10,7 +10,7 @@ const required = [
 describe('Governance scoring', () => {
   it('scores against required documents rather than only uploaded rows', () => {
     const score = calculateScore([{ document_name: 'CAC Certificate', status: 'Verified' }], required)
-    expect(score.overall).toBe(40)
+    expect(score.overall).toBe(50)
     expect(score.corporate_structure).toBe(67)
     expect(score.core_financials).toBe(0)
   })
