@@ -85,12 +85,34 @@ Deno.serve(async (req: Request) => {
       return { id: doc.id, label: doc.document_name, category: doc.category, status: doc.status, file_name: doc.document_name, updated_at: doc.updated_at, can_view: true, can_download: permission.can_download === true, signed_url };
     }));
     const company = { ...invite.companies, name: invite.companies.company_name };
-    const logRes = await fetch(`${url}/rest/v1/data_access_logs`, {
-      method: "POST", headers: { ...headers, Prefer: "return=minimal" },
-      body: JSON.stringify({ company_id: company.id, investor_id: user.id, action: "investor_invitation_access", user_agent: req.headers.get("user-agent") || null }),
-    });
-    if (!logRes.ok) {
-      console.error("Investor vault access could not be audited", logRes.status);
+    const auditUrl = `${url}/rest/v1/rpc/record_investor_access`;
+    const auditHeaders = { ...headers, Prefer: "return=minimal" };
+    const auditBase = {
+      p_company_id: company.id,
+      p_investor_id: user.id,
+      p_invitation_id: invite.id,
+      p_ip_address: req.headers.get("cf-connecting-ip") || null,
+      p_user_agent: req.headers.get("user-agent") || null,
+    };
+    const accessEvents = [
+      { ...auditBase, p_document_id: null, p_action: "investor_invitation_access" },
+      ...documents.filter((doc: Record<string, unknown>) => typeof doc.signed_url === "string")
+        .map((doc: Record<string, unknown>) => ({
+          ...auditBase,
+          p_document_id: doc.id,
+          p_action: "investor_document_url_issued",
+        })),
+    ];
+    const auditResults = await Promise.all(accessEvents.map((event) =>
+      fetch(auditUrl, {
+        method: "POST",
+        headers: auditHeaders,
+        body: JSON.stringify(event),
+      })
+    ));
+    const failedAudit = auditResults.find((result) => !result.ok);
+    if (failedAudit) {
+      console.error("Investor vault access could not be audited", failedAudit.status);
       return response({ error: "Vault access could not be recorded. Please try again." }, 503);
     }
     return response({ company, documents: documents.filter(Boolean), investor: { email, name: identity.display_name }, invitation: { id: invite.id, expires_at: invite.expires_at } });
