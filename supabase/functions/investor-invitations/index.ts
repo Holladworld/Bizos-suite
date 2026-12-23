@@ -45,7 +45,7 @@ Deno.serve(async (req: Request) => {
     if (operation === "list" || operation === "create" || operation === "revoke") {
       const companyId = typeof body.company_id === "string" ? body.company_id : "";
       if (!UUID_RE.test(companyId)) return json({ error: "Invalid company" }, 400);
-      const companyRes = await rest("companies", { select: "id", id: `eq.${companyId}`, owner_id: `eq.${user.id}` });
+      const companyRes = await rest("companies", { select: "id", id: `eq.${companyId}`, founder_id: `eq.${user.id}` });
       const owned = await companyRes.json();
       if (!companyRes.ok || !Array.isArray(owned) || owned.length !== 1) return json({ error: "Company access denied" }, 403);
 
@@ -68,7 +68,7 @@ Deno.serve(async (req: Request) => {
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(inviteEmail) || !documentIds.length || documentIds.length > 100) {
         return json({ error: "Provide a valid investor email and at least one document" }, 400);
       }
-      const docsRes = await rest("governance_documents", { select: "id", id: `in.(${documentIds.join(",")})`, company_id: `eq.${companyId}`, status: "eq.verified" });
+      const docsRes = await rest("governance_documents", { select: "id", id: `in.(${documentIds.join(",")})`, company_id: `eq.${companyId}`, status: "eq.Verified" });
       const docs = await docsRes.json();
       if (!docsRes.ok || !Array.isArray(docs) || docs.length !== documentIds.length) return json({ error: "Only verified documents belonging to this company can be shared" }, 400);
 
