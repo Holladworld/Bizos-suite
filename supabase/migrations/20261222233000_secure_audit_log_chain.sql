@@ -304,6 +304,224 @@ BEGIN
 END;
 $$;
 
+-- Governance document mutations are logged in the same transaction as the document change.
+CREATE OR REPLACE FUNCTION public.audit_governance_document_change()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_doc public.governance_documents%ROWTYPE;
+  v_actor_id uuid;
+  v_actor text;
+  v_action text;
+  v_details text;
+  v_before_status text;
+  v_after_status text;
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    v_doc := OLD;
+    v_action := 'document.deleted';
+    v_details := format('Deleted document: %s', OLD.document_name);
+    v_before_status := OLD.status;
+    v_after_status := NULL;
+  ELSIF TG_OP = 'INSERT' THEN
+    v_doc := NEW;
+    v_action := 'document.uploaded';
+    v_details := format('Uploaded document: %s', NEW.document_name);
+    v_before_status := NULL;
+    v_after_status := NEW.status;
+  ELSE
+    v_doc := NEW;
+    v_before_status := OLD.status;
+    v_after_status := NEW.status;
+    IF NEW.status IS DISTINCT FROM OLD.status THEN
+      v_action := CASE NEW.status
+        WHEN 'Verified' THEN 'document.verified'
+        WHEN 'Rejected' THEN 'document.rejected'
+        ELSE 'document.status_changed'
+      END;
+      v_details := format('Document status changed from %s to %s', OLD.status, NEW.status);
+    ELSE
+      v_action := 'document.updated';
+      v_details := format('Updated document: %s', NEW.document_name);
+    END IF;
+  END IF;
+
+  v_actor_id := auth.uid();
+  IF v_actor_id IS NULL THEN
+    v_actor_id := coalesce(v_doc.verified_by, v_doc.uploaded_by);
+  END IF;
+  SELECT coalesce(nullif(btrim(p.email), ''), nullif(btrim(p.full_name), ''))
+    INTO v_actor
+    FROM public.profiles p
+   WHERE p.id = v_actor_id;
+  v_actor := coalesce(v_actor, 'system');
+
+  INSERT INTO public.audit_logs(
+    company_id, document_id, action, event, actor, actor_id, target,
+    details, severity, metadata
+  ) VALUES (
+    v_doc.company_id, v_doc.id, v_action, v_action, v_actor, v_actor_id,
+    v_doc.document_name, v_details,
+    CASE WHEN v_action IN ('document.deleted', 'document.rejected') THEN 'warning' ELSE 'info' END,
+    jsonb_build_object(
+      'category', v_doc.category,
+      'status_before', v_before_status,
+      'status_after', v_after_status,
+      'uploaded_by_role', v_doc.uploaded_by_role,
+      'is_confidential', v_doc.is_confidential
+    )
+  );
+
+  IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS governance_documents_audit ON public.governance_documents;
+CREATE TRIGGER governance_documents_audit
+  AFTER INSERT OR UPDATE OR DELETE ON public.governance_documents
+  FOR EACH ROW EXECUTE FUNCTION public.audit_governance_document_change();
+
+-- Invitation lifecycle events are attributable to the owner or the verified investor.
+CREATE OR REPLACE FUNCTION public.audit_investor_invitation_change()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_invite public.investor_invitations%ROWTYPE;
+  v_actor_id uuid;
+  v_actor text;
+  v_action text;
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    v_invite := OLD;
+    v_action := 'investor.invitation_deleted';
+  ELSIF TG_OP = 'INSERT' THEN
+    v_invite := NEW;
+    v_action := 'investor.invitation_created';
+  ELSE
+    v_invite := NEW;
+    IF NEW.status IS NOT DISTINCT FROM OLD.status
+       AND NEW.investor_identity_id IS NOT DISTINCT FROM OLD.investor_identity_id THEN
+      RETURN NEW;
+    END IF;
+    v_action := CASE
+      WHEN NEW.status = 'revoked' AND OLD.status IS DISTINCT FROM 'revoked' THEN 'investor.invitation_revoked'
+      WHEN NEW.status = 'accepted' AND OLD.status IS DISTINCT FROM 'accepted' THEN 'investor.invitation_accepted'
+      ELSE 'investor.invitation_updated'
+    END;
+  END IF;
+
+  v_actor_id := coalesce(
+    auth.uid(),
+    CASE
+      WHEN v_action = 'investor.invitation_revoked' THEN v_invite.revoked_by
+      WHEN v_action = 'investor.invitation_accepted' THEN (
+        SELECT ii.user_id FROM public.investor_identities ii WHERE ii.id = v_invite.investor_identity_id
+      )
+      ELSE v_invite.invited_by
+    END
+  );
+  SELECT coalesce(nullif(btrim(p.email), ''), nullif(btrim(p.full_name), ''))
+    INTO v_actor
+    FROM public.profiles p
+   WHERE p.id = v_actor_id;
+  IF v_actor IS NULL THEN
+    SELECT ii.email INTO v_actor FROM public.investor_identities ii WHERE ii.user_id = v_actor_id;
+  END IF;
+
+  INSERT INTO public.audit_logs(
+    company_id, action, event, actor, actor_id, target, details, severity, metadata
+  ) VALUES (
+    v_invite.company_id, v_action, v_action, coalesce(v_actor, 'system'), v_actor_id,
+    v_invite.invited_email,
+    format('Investor invitation %s (%s)', v_action, v_invite.status),
+    CASE WHEN v_action = 'investor.invitation_revoked' THEN 'warning' ELSE 'info' END,
+    jsonb_build_object('invitation_id', v_invite.id, 'status', v_invite.status, 'expires_at', v_invite.expires_at)
+  );
+
+  IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS investor_invitations_audit ON public.investor_invitations;
+CREATE TRIGGER investor_invitations_audit
+  AFTER INSERT OR UPDATE OR DELETE ON public.investor_invitations
+  FOR EACH ROW EXECUTE FUNCTION public.audit_investor_invitation_change();
+
+-- Per-document investor permission changes are logged independently of invitation access.
+CREATE OR REPLACE FUNCTION public.audit_investor_document_permission_change()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_permission public.investor_document_permissions%ROWTYPE;
+  v_invite public.investor_invitations%ROWTYPE;
+  v_actor_id uuid;
+  v_actor text;
+  v_action text;
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    v_permission := OLD;
+    v_action := 'document.permission_revoked';
+  ELSIF TG_OP = 'INSERT' THEN
+    v_permission := NEW;
+    v_action := 'document.permission_granted';
+  ELSE
+    v_permission := NEW;
+    v_action := 'document.permission_updated';
+  END IF;
+
+  SELECT * INTO v_invite
+    FROM public.investor_invitations
+   WHERE id = v_permission.invitation_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Invitation not found for investor permission audit';
+  END IF;
+
+  v_actor_id := coalesce(auth.uid(), v_invite.revoked_by, v_invite.invited_by);
+  SELECT coalesce(nullif(btrim(p.email), ''), nullif(btrim(p.full_name), ''))
+    INTO v_actor
+    FROM public.profiles p
+   WHERE p.id = v_actor_id;
+
+  INSERT INTO public.audit_logs(
+    company_id, document_id, action, event, actor, actor_id, target,
+    details, severity, metadata
+  ) VALUES (
+    v_invite.company_id, v_permission.document_id, v_action, v_action,
+    coalesce(v_actor, 'system'), v_actor_id, v_permission.document_id::text,
+    format('Investor document permission %s', v_action), 'info',
+    jsonb_build_object(
+      'invitation_id', v_permission.invitation_id,
+      'permission_id', v_permission.id,
+      'can_view', CASE WHEN TG_OP = 'DELETE' THEN OLD.can_view ELSE NEW.can_view END,
+      'can_download', CASE WHEN TG_OP = 'DELETE' THEN OLD.can_download ELSE NEW.can_download END
+    )
+  );
+
+  IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS investor_document_permissions_audit ON public.investor_document_permissions;
+CREATE TRIGGER investor_document_permissions_audit
+  AFTER INSERT OR UPDATE OR DELETE ON public.investor_document_permissions
+  FOR EACH ROW EXECUTE FUNCTION public.audit_investor_document_permission_change();
+
+REVOKE ALL ON FUNCTION public.audit_governance_document_change() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.audit_investor_invitation_change() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.audit_investor_document_permission_change() FROM PUBLIC, anon, authenticated;
+
 REVOKE ALL ON FUNCTION public.bizos_audit_digest(jsonb) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.bizos_audit_set_hash() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.bizos_audit_immutable() FROM PUBLIC, anon, authenticated;
