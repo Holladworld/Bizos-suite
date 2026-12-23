@@ -115,6 +115,33 @@ export function LedgerProvider({ children, demoMode = false, companyId = null, u
     setTransactions(prev => prev.filter(t=>t.id!==id))
   }, [companyId,demoMode])
 
+  const postCorrection = useCallback(async (originalId, correction) => {
+    if (demoMode) {
+      const created = await addTransaction({
+        description: correction.description, amount: correction.amount,
+        date: correction.date, category: 'Other',
+        type: correction.amount >= 0 ? 'Income' : 'Expense',
+        reference: originalId, receipt_url: correction.receipt_url || null,
+        correctionOf: originalId, correctionType: correction.correctionType,
+        correctionReason: correction.correctionReason,
+      })
+      await lockTransaction(originalId)
+      return created
+    }
+    const { data, error } = await supabase.rpc('post_ledger_correction', {
+      p_original_id: originalId, p_amount: correction.amount,
+      p_description: correction.description, p_correction_type: correction.correctionType,
+      p_correction_reason: correction.correctionReason, p_entry_date: correction.date,
+      p_receipt_path: correction.receipt_url || null,
+    })
+    if (error) throw error
+    const row = Array.isArray(data) ? data[0] : data
+    if (!row?.id) throw new Error('Correction was not saved')
+    const created = fromRow(row)
+    setTransactions(prev => [created, ...prev.map(t => t.id===originalId ? {...t,locked:true}:t)])
+    return created
+  }, [addTransaction, demoMode, lockTransaction])
+
   const lockTransaction = useCallback(async (id) => {
     if (demoMode) { setTransactions(prev=>prev.map(t=>t.id===id?{...t,locked:true}:t)); return }
     const { data, error } = await supabase.rpc('lock_ledger_entry',{p_entry_id:id})
