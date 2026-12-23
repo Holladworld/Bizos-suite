@@ -106,6 +106,10 @@ CREATE POLICY companies_update_founder ON public.companies
   FOR UPDATE TO authenticated
   USING (founder_id = auth.uid() OR public.bizos_is_platform_admin())
   WITH CHECK (founder_id = auth.uid() OR public.bizos_is_platform_admin());
+CREATE POLICY companies_update_score_members ON public.companies
+  FOR UPDATE TO authenticated
+  USING (public.bizos_is_company_member(id) OR public.bizos_is_platform_admin())
+  WITH CHECK (public.bizos_is_company_member(id) OR public.bizos_is_platform_admin());
 CREATE POLICY companies_delete_admin ON public.companies
   FOR DELETE TO authenticated
   USING (public.bizos_is_platform_admin());
@@ -253,30 +257,146 @@ CREATE POLICY team_messages_insert_sender ON public.team_messages
     )
   );
 
--- Remove anonymous access to all application tables. Authenticated access remains
--- subject to the RLS policies above; service_role retains its bypass for server work.
+-- Remove all inherited broad privileges before granting only the operations used by BizOS.
 REVOKE ALL ON TABLE public.profiles, public.staff_members, public.agents,
   public.agent_requests, public.invoices, public.data_access_logs,
   public.companies, public.governance_documents, public.access_requests,
   public.service_tokens, public.document_permissions, public.activity_feed,
-  public.team_messages FROM PUBLIC, anon;
+  public.team_messages, public.payments, public.subscriptions, public.audit_logs
+  FROM PUBLIC, anon, authenticated;
+
+-- Public company discovery is limited to non-sensitive listing columns.
 GRANT SELECT (id, company_name, country, currency, industry, governance_score, public_visibility, created_at)
   ON public.companies TO anon;
 
+-- Profiles: users can create their own basic role and edit only approved profile fields.
 GRANT SELECT, INSERT ON public.profiles TO authenticated;
 GRANT UPDATE (full_name, phone, id_type, id_number, home_address, fund_name, stage_focus, check_size)
   ON public.profiles TO authenticated;
+
+-- Company data: subscription tier and ownership are never client-writable.
+GRANT SELECT, DELETE ON public.companies TO authenticated;
+GRANT INSERT (founder_id, company_name, business_name, website_url, logo_url, country, currency,
+  corporate_address, industry, rc_number, tin_number, scuml_number, public_visibility)
+  ON public.companies TO authenticated;
+GRANT UPDATE (company_name, business_name, website_url, logo_url, country, currency,
+  corporate_address, industry, rc_number, tin_number, scuml_number, public_visibility)
+  ON public.companies TO authenticated;
+-- Governance score is the only company field ordinary company members may update.
+GRANT UPDATE (governance_score) ON public.companies TO authenticated;
+
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.staff_members TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.agents TO authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.agent_requests TO authenticated;
+GRANT SELECT, UPDATE, DELETE ON public.agent_requests TO authenticated;
+GRANT INSERT (company_id, document_name, document_id, agent_id, founder_message, status)
+  ON public.agent_requests TO authenticated;
 GRANT SELECT ON public.invoices, public.data_access_logs TO authenticated;
-GRANT SELECT ON public.payments, public.subscriptions, public.audit_logs TO authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.companies TO authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.governance_documents TO authenticated;
+
+-- Documents: uploads cannot choose their own verification state or uploader identity.
+GRANT SELECT, DELETE ON public.governance_documents TO authenticated;
+GRANT INSERT (company_id, document_name, category, tier, file_url, is_template_locked,
+  is_critical, is_confidential, expected_completion_date)
+  ON public.governance_documents TO authenticated;
+GRANT UPDATE (document_name, category, tier, file_url, status, reject_reason,
+  verified_by, verified_at, founder_approved_at, founder_rejected_at, updated_at,
+  is_template_locked, is_critical, is_confidential, expected_completion_date)
+  ON public.governance_documents TO authenticated;
+
 GRANT SELECT, INSERT, UPDATE ON public.access_requests TO authenticated;
+GRANT INSERT (investor_id, company_id) ON public.access_requests TO authenticated;
 GRANT SELECT ON public.service_tokens TO authenticated;
 GRANT SELECT, INSERT, DELETE ON public.document_permissions TO authenticated;
 GRANT SELECT, INSERT ON public.activity_feed, public.team_messages TO authenticated;
+GRANT SELECT ON public.payments, public.subscriptions, public.audit_logs TO authenticated;
+
+-- Staff uploads are recorded as pending founder review; only platform admins can verify.
+CREATE OR REPLACE FUNCTION public.guard_governance_document_write()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_staff_role text;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RETURN NEW;
+  END IF;
+
+  IF TG_OP = 'INSERT' THEN
+    NEW.uploaded_by := auth.uid();
+    NEW.verified_by := NULL;
+    NEW.verified_at := NULL;
+    NEW.founder_approved_at := NULL;
+    NEW.founder_rejected_at := NULL;
+
+    IF public.bizos_is_platform_admin() THEN
+      NEW.uploaded_by_role := 'admin';
+      NEW.status := 'Uploaded';
+    ELSIF public.bizos_is_company_owner(NEW.company_id) THEN
+      NEW.uploaded_by_role := 'founder';
+      NEW.status := 'Uploaded';
+    ELSE
+      SELECT sm.role INTO v_staff_role
+        FROM public.staff_members sm
+       WHERE sm.company_id = NEW.company_id AND sm.user_id = auth.uid()
+       LIMIT 1;
+      IF v_staff_role IS NULL THEN
+        RAISE EXCEPTION 'Company membership required to upload a document';
+      END IF;
+      NEW.uploaded_by_role := v_staff_role;
+      NEW.status := 'Draft Pending Review';
+    END IF;
+    RETURN NEW;
+  END IF;
+
+  IF TG_OP = 'UPDATE' THEN
+    IF public.bizos_is_platform_admin() THEN
+      RETURN NEW;
+    END IF;
+    IF NOT public.bizos_is_company_owner(OLD.company_id) OR NEW.company_id <> OLD.company_id THEN
+      RAISE EXCEPTION 'Only the company owner or platform admin can update this document';
+    END IF;
+    IF NEW.status = 'Verified' AND OLD.status IS DISTINCT FROM 'Verified' THEN
+      RAISE EXCEPTION 'Only a platform admin can verify a document';
+    END IF;
+    NEW.uploaded_by := OLD.uploaded_by;
+    NEW.uploaded_by_role := OLD.uploaded_by_role;
+    NEW.verified_by := OLD.verified_by;
+    NEW.verified_at := OLD.verified_at;
+    RETURN NEW;
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS governance_documents_write_guard ON public.governance_documents;
+CREATE TRIGGER governance_documents_write_guard
+  BEFORE INSERT OR UPDATE ON public.governance_documents
+  FOR EACH ROW EXECUTE FUNCTION public.guard_governance_document_write();
+
+-- Agent requests are opened by the company; assignment/completion timestamps are set by owners/admins.
+CREATE OR REPLACE FUNCTION public.guard_agent_request_insert()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = public, pg_temp
+AS $$
+BEGIN
+  IF auth.uid() IS NOT NULL THEN
+    NEW.status := 'open';
+    NEW.assigned_at := NULL;
+    NEW.draft_uploaded_at := NULL;
+    NEW.client_approved_at := NULL;
+    NEW.completed_at := NULL;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+DROP TRIGGER IF EXISTS agent_request_insert_guard ON public.agent_requests;
+CREATE TRIGGER agent_request_insert_guard
+  BEFORE INSERT ON public.agent_requests
+  FOR EACH ROW EXECUTE FUNCTION public.guard_agent_request_insert();
 
 -- Private company document storage. The existing client upload helper uses this bucket
 -- and stores object paths as company UUID/category/filename.
