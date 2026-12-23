@@ -19,8 +19,11 @@ const ALLOWED_ACTIONS = new Set([
 ]);
 
 const ADMIN_ONLY = new Set([
+  "user.created", "user.updated", "user.deleted", "user.role_changed",
+  "company.verified", "api_key.created", "api_key.revoked",
 ]);
 const OWNER_OR_ADMIN_ONLY = new Set([
+  "company.updated",
   "subscription.upgraded", "subscription.downgraded", "subscription.cancelled",
   "transaction.created", "transaction.updated", "transaction.deleted",
   "token.generated", "token.revoked", "token.accessed",
