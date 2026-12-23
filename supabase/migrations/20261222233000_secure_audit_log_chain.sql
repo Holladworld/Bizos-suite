@@ -1,4 +1,9 @@
+-- Integrity-protected, append-only audit trail for BizOS.
+-- Every audit field that can affect interpretation is included in the digest.
+-- A per-company sequence, protected by an advisory transaction lock, defines chain order.
+
 CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
+
 ALTER TABLE public.audit_logs
   ADD COLUMN IF NOT EXISTS document_id uuid REFERENCES public.governance_documents(id) ON DELETE SET NULL,
   ADD COLUMN IF NOT EXISTS event text,
@@ -8,65 +13,297 @@ ALTER TABLE public.audit_logs
   ADD COLUMN IF NOT EXISTS user_agent text,
   ADD COLUMN IF NOT EXISTS metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
   ADD COLUMN IF NOT EXISTS prev_hash text,
-  ADD COLUMN IF NOT EXISTS hash text;
-UPDATE public.audit_logs SET event = action WHERE event IS NULL;
+  ADD COLUMN IF NOT EXISTS hash text,
+  ADD COLUMN IF NOT EXISTS sequence_no bigint;
 
-CREATE OR REPLACE FUNCTION public.bizos_audit_digest(
-  p_id uuid, p_company_id uuid, p_created_at timestamptz, p_action text,
-  p_actor_id uuid, p_details text, p_metadata jsonb, p_prev_hash text
-) RETURNS text LANGUAGE sql IMMUTABLE SET search_path = public, extensions, pg_temp
+UPDATE public.audit_logs
+   SET event = coalesce(event, action),
+       metadata = coalesce(metadata, '{}'::jsonb),
+       severity = coalesce(severity, 'info');
+
+CREATE OR REPLACE FUNCTION public.bizos_audit_digest(p_payload jsonb)
+RETURNS text
+LANGUAGE sql
+IMMUTABLE
+SET search_path = public, extensions, pg_temp
 AS $$
- SELECT encode(extensions.digest(convert_to(jsonb_build_object(
-  'id',p_id,'company_id',p_company_id,'created_at',p_created_at,'action',p_action,
-  'actor_id',p_actor_id,'details',p_details,'metadata',coalesce(p_metadata,'{}'::jsonb),
-  'prev_hash',p_prev_hash)::text,'UTF8'),'sha256'),'hex');
+  SELECT encode(
+    extensions.digest(convert_to(coalesce(p_payload, '{}'::jsonb)::text, 'UTF8'), 'sha256'),
+    'hex'
+  );
 $$;
 
-CREATE OR REPLACE FUNCTION public.bizos_audit_set_hash()
-RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions, pg_temp
-AS $$
-DECLARE v_previous text;
+-- Backfill a deterministic sequence and hash chain for any rows that predate this migration.
+DROP TRIGGER IF EXISTS audit_logs_set_hash ON public.audit_logs;
+DROP TRIGGER IF EXISTS audit_logs_immutable ON public.audit_logs;
+
+DO $$
+DECLARE
+  v_company record;
+  v_row record;
+  v_previous text;
+  v_sequence bigint;
+  v_hash text;
 BEGIN
- PERFORM pg_advisory_xact_lock(hashtextextended(coalesce(NEW.company_id::text,'platform'),0));
- SELECT l.hash INTO v_previous FROM public.audit_logs l
-  WHERE l.company_id IS NOT DISTINCT FROM NEW.company_id
-  ORDER BY l.created_at DESC,l.id DESC LIMIT 1;
- NEW.event := coalesce(NEW.event,NEW.action);
- NEW.prev_hash := v_previous;
- NEW.hash := public.bizos_audit_digest(NEW.id,NEW.company_id,NEW.created_at,NEW.action,
-  NEW.actor_id,NEW.details,NEW.metadata,NEW.prev_hash);
- RETURN NEW;
+  FOR v_company IN
+    SELECT DISTINCT company_id FROM public.audit_logs
+  LOOP
+    v_previous := NULL;
+    v_sequence := 0;
+    FOR v_row IN
+      SELECT * FROM public.audit_logs
+       WHERE company_id IS NOT DISTINCT FROM v_company.company_id
+       ORDER BY created_at ASC, id ASC
+    LOOP
+      v_sequence := v_sequence + 1;
+      v_hash := public.bizos_audit_digest(jsonb_build_object(
+        'id', v_row.id,
+        'company_id', v_row.company_id,
+        'document_id', v_row.document_id,
+        'created_at_epoch', extract(epoch FROM v_row.created_at),
+        'action', v_row.action,
+        'event', coalesce(v_row.event, v_row.action),
+        'actor', v_row.actor,
+        'actor_id', v_row.actor_id,
+        'target', v_row.target,
+        'details', v_row.details,
+        'severity', coalesce(v_row.severity, 'info'),
+        'ip_address', v_row.ip_address,
+        'user_agent', v_row.user_agent,
+        'metadata', coalesce(v_row.metadata, '{}'::jsonb),
+        'sequence_no', v_sequence,
+        'prev_hash', v_previous
+      ));
+      UPDATE public.audit_logs
+         SET sequence_no = v_sequence,
+             event = coalesce(event, action),
+             metadata = coalesce(metadata, '{}'::jsonb),
+             severity = coalesce(severity, 'info'),
+             prev_hash = v_previous,
+             hash = v_hash
+       WHERE id = v_row.id;
+      v_previous := v_hash;
+    END LOOP;
+  END LOOP;
+END;
+$$;
+
+ALTER TABLE public.audit_logs
+  ALTER COLUMN sequence_no SET NOT NULL,
+  ALTER COLUMN event SET NOT NULL,
+  ALTER COLUMN metadata SET DEFAULT '{}'::jsonb,
+  ALTER COLUMN metadata SET NOT NULL;
+
+CREATE UNIQUE INDEX IF NOT EXISTS audit_logs_company_sequence_uidx
+  ON public.audit_logs(company_id, sequence_no)
+  WHERE company_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS audit_logs_platform_sequence_uidx
+  ON public.audit_logs(sequence_no)
+  WHERE company_id IS NULL;
+CREATE INDEX IF NOT EXISTS audit_logs_company_sequence_desc_idx
+  ON public.audit_logs(company_id, sequence_no DESC);
+
+CREATE OR REPLACE FUNCTION public.bizos_audit_set_hash()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions, pg_temp
+AS $$
+DECLARE
+  v_previous text;
+  v_sequence bigint;
+BEGIN
+  PERFORM pg_advisory_xact_lock(
+    hashtextextended(coalesce(NEW.company_id::text, 'platform'), 0)
+  );
+
+  SELECT coalesce(max(l.sequence_no), 0) + 1
+    INTO v_sequence
+    FROM public.audit_logs l
+   WHERE l.company_id IS NOT DISTINCT FROM NEW.company_id;
+
+  SELECT l.hash
+    INTO v_previous
+    FROM public.audit_logs l
+   WHERE l.company_id IS NOT DISTINCT FROM NEW.company_id
+   ORDER BY l.sequence_no DESC
+   LIMIT 1;
+
+  NEW.created_at := clock_timestamp();
+  NEW.event := coalesce(nullif(btrim(NEW.event), ''), NEW.action);
+  NEW.metadata := coalesce(NEW.metadata, '{}'::jsonb);
+  NEW.severity := coalesce(NEW.severity, 'info');
+  NEW.actor := coalesce(nullif(btrim(NEW.actor), ''), 'system');
+  NEW.sequence_no := v_sequence;
+  NEW.prev_hash := v_previous;
+  NEW.hash := public.bizos_audit_digest(jsonb_build_object(
+    'id', NEW.id,
+    'company_id', NEW.company_id,
+    'document_id', NEW.document_id,
+    'created_at_epoch', extract(epoch FROM NEW.created_at),
+    'action', NEW.action,
+    'event', NEW.event,
+    'actor', NEW.actor,
+    'actor_id', NEW.actor_id,
+    'target', NEW.target,
+    'details', NEW.details,
+    'severity', NEW.severity,
+    'ip_address', NEW.ip_address,
+    'user_agent', NEW.user_agent,
+    'metadata', NEW.metadata,
+    'sequence_no', NEW.sequence_no,
+    'prev_hash', NEW.prev_hash
+  ));
+  RETURN NEW;
 END;
 $$;
 
 CREATE OR REPLACE FUNCTION public.bizos_audit_immutable()
-RETURNS trigger LANGUAGE plpgsql AS $$
-BEGIN RAISE EXCEPTION 'Audit log entries are append-only'; END;
-$$;
-DROP TRIGGER IF EXISTS audit_logs_set_hash ON public.audit_logs;
-CREATE TRIGGER audit_logs_set_hash BEFORE INSERT ON public.audit_logs
- FOR EACH ROW EXECUTE FUNCTION public.bizos_audit_set_hash();
-DROP TRIGGER IF EXISTS audit_logs_immutable ON public.audit_logs;
-CREATE TRIGGER audit_logs_immutable BEFORE UPDATE OR DELETE ON public.audit_logs
- FOR EACH ROW EXECUTE FUNCTION public.bizos_audit_immutable();
-
-CREATE OR REPLACE FUNCTION public.verify_audit_chain(p_company_id uuid)
-RETURNS boolean LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, extensions, pg_temp
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = public, pg_temp
 AS $$
-DECLARE r public.audit_logs%ROWTYPE; v_previous text := NULL; v_expected text;
 BEGIN
- IF NOT (public.bizos_is_company_owner(p_company_id) OR public.bizos_is_platform_admin()) THEN RETURN false; END IF;
- FOR r IN SELECT * FROM public.audit_logs WHERE company_id=p_company_id ORDER BY created_at ASC,id ASC LOOP
-  IF r.prev_hash IS DISTINCT FROM v_previous THEN RETURN false; END IF;
-  v_expected := public.bizos_audit_digest(r.id,r.company_id,r.created_at,r.action,r.actor_id,r.details,r.metadata,r.prev_hash);
-  IF r.hash IS DISTINCT FROM v_expected THEN RETURN false; END IF;
-  v_previous := r.hash;
- END LOOP;
- RETURN true;
+  RAISE EXCEPTION 'Audit log entries are append-only';
 END;
 $$;
-REVOKE ALL ON FUNCTION public.bizos_audit_digest(uuid,uuid,timestamptz,text,uuid,text,jsonb,text) FROM PUBLIC,anon,authenticated;
-REVOKE ALL ON FUNCTION public.bizos_audit_set_hash() FROM PUBLIC,anon,authenticated;
-REVOKE ALL ON FUNCTION public.bizos_audit_immutable() FROM PUBLIC,anon,authenticated;
-REVOKE ALL ON FUNCTION public.verify_audit_chain(uuid) FROM PUBLIC,anon;
+
+CREATE TRIGGER audit_logs_set_hash
+  BEFORE INSERT ON public.audit_logs
+  FOR EACH ROW EXECUTE FUNCTION public.bizos_audit_set_hash();
+CREATE TRIGGER audit_logs_immutable
+  BEFORE UPDATE OR DELETE ON public.audit_logs
+  FOR EACH ROW EXECUTE FUNCTION public.bizos_audit_immutable();
+
+CREATE OR REPLACE FUNCTION public.verify_audit_chain(p_company_id uuid)
+RETURNS boolean
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public, extensions, pg_temp
+AS $$
+DECLARE
+  r public.audit_logs%ROWTYPE;
+  v_previous text := NULL;
+  v_expected text;
+  v_sequence bigint := 0;
+BEGIN
+  IF p_company_id IS NULL
+     OR NOT (public.bizos_is_company_owner(p_company_id) OR public.bizos_is_platform_admin()) THEN
+    RETURN false;
+  END IF;
+
+  FOR r IN
+    SELECT * FROM public.audit_logs
+     WHERE company_id = p_company_id
+     ORDER BY sequence_no ASC
+  LOOP
+    v_sequence := v_sequence + 1;
+    IF r.sequence_no <> v_sequence OR r.prev_hash IS DISTINCT FROM v_previous THEN
+      RETURN false;
+    END IF;
+
+    v_expected := public.bizos_audit_digest(jsonb_build_object(
+      'id', r.id,
+      'company_id', r.company_id,
+      'document_id', r.document_id,
+      'created_at_epoch', extract(epoch FROM r.created_at),
+      'action', r.action,
+      'event', r.event,
+      'actor', r.actor,
+      'actor_id', r.actor_id,
+      'target', r.target,
+      'details', r.details,
+      'severity', r.severity,
+      'ip_address', r.ip_address,
+      'user_agent', r.user_agent,
+      'metadata', r.metadata,
+      'sequence_no', r.sequence_no,
+      'prev_hash', r.prev_hash
+    ));
+    IF r.hash IS DISTINCT FROM v_expected THEN
+      RETURN false;
+    END IF;
+    v_previous := r.hash;
+  END LOOP;
+  RETURN true;
+END;
+$$;
+
+-- Record investor vault access in both the access-specific table and the unified audit log.
+CREATE OR REPLACE FUNCTION public.record_investor_access(
+  p_company_id uuid,
+  p_investor_id uuid,
+  p_document_id uuid,
+  p_action text,
+  p_invitation_id uuid,
+  p_user_agent text
+)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_document_id uuid := p_document_id;
+  v_investor_profile_id uuid;
+BEGIN
+  IF p_company_id IS NULL OR p_investor_id IS NULL
+     OR p_action NOT IN ('investor_invitation_access', 'investor_document_url_issued') THEN
+    RAISE EXCEPTION 'Invalid investor access event';
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM public.companies WHERE id = p_company_id) THEN
+    RAISE EXCEPTION 'Company not found';
+  END IF;
+
+  IF p_action = 'investor_invitation_access' AND v_document_id IS NOT NULL THEN
+    RAISE EXCEPTION 'Invitation access event cannot reference a document';
+  END IF;
+  IF p_action = 'investor_document_url_issued' AND (
+    v_document_id IS NULL OR NOT EXISTS (
+      SELECT 1 FROM public.governance_documents
+       WHERE id = v_document_id AND company_id = p_company_id
+    )
+  ) THEN
+    RAISE EXCEPTION 'Document does not belong to company';
+  END IF;
+
+  SELECT id INTO v_investor_profile_id
+    FROM public.profiles
+   WHERE id = p_investor_id;
+
+  INSERT INTO public.data_access_logs(
+    company_id, investor_id, document_id, action, user_agent
+  ) VALUES (
+    p_company_id, v_investor_profile_id, v_document_id, p_action, p_user_agent
+  );
+
+  INSERT INTO public.audit_logs(
+    company_id, document_id, action, event, actor, actor_id, target,
+    details, severity, user_agent, metadata
+  ) VALUES (
+    p_company_id, v_document_id, p_action, p_action,
+    'Investor', p_investor_id,
+    coalesce(v_document_id::text, 'company vault'),
+    CASE WHEN v_document_id IS NULL
+      THEN 'Investor opened a company invitation'
+      ELSE 'A signed document URL was issued to an invited investor'
+    END,
+    'info', p_user_agent,
+    jsonb_build_object('invitation_id', p_invitation_id)
+  );
+
+  RETURN true;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.bizos_audit_digest(jsonb) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.bizos_audit_set_hash() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.bizos_audit_immutable() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.verify_audit_chain(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.verify_audit_chain(uuid) TO authenticated;
+REVOKE ALL ON FUNCTION public.record_investor_access(uuid,uuid,uuid,text,uuid,text)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.record_investor_access(uuid,uuid,uuid,text,uuid,text)
+  TO service_role;
