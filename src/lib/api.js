@@ -1122,8 +1122,9 @@ export const profilesApi = {
     const { data, error } = await supabase.rpc('update_profile_safe', {
       p_full_name: payload.full_name ?? null,
       p_phone: payload.phone ?? null,
-      p_id_verification: payload.id_verification ?? null,
-      p_company_id: payload.company_id ?? null,
+      p_id_type: payload.id_type ?? null,
+      p_id_number: payload.id_number ?? null,
+      p_home_address: payload.home_address ?? null,
     })
     if (error) throw error
     if (data?.error) throw new Error(data.error)
