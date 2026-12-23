@@ -527,6 +527,61 @@ REVOKE ALL ON FUNCTION public.audit_governance_document_change() FROM PUBLIC, an
 REVOKE ALL ON FUNCTION public.audit_investor_invitation_change() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.audit_investor_document_permission_change() FROM PUBLIC, anon, authenticated;
 
+-- Payment lifecycle records are written by the database in the same transaction as payment state.
+CREATE OR REPLACE FUNCTION public.audit_payment_change()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_actor text;
+  v_action text;
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    v_action := 'payment.initiated';
+  ELSIF NEW.status IS DISTINCT FROM OLD.status THEN
+    v_action := CASE NEW.status
+      WHEN 'success' THEN 'payment.success'
+      WHEN 'failed' THEN 'payment.failed'
+      WHEN 'cancelled' THEN 'payment.cancelled'
+      ELSE 'payment.status_changed'
+    END;
+  ELSE
+    RETURN NEW;
+  END IF;
+
+  SELECT coalesce(nullif(btrim(p.email), ''), nullif(btrim(p.full_name), ''))
+    INTO v_actor
+    FROM public.profiles p
+   WHERE p.id = NEW.user_id;
+
+  INSERT INTO public.audit_logs(
+    company_id, action, event, actor, actor_id, target, details, severity, metadata
+  ) VALUES (
+    NEW.company_id, v_action, v_action, coalesce(v_actor, 'user:' || NEW.user_id::text),
+    NEW.user_id, NEW.reference,
+    format('Payment %s: %s %s for %s plan', v_action, NEW.amount, NEW.currency, NEW.plan),
+    CASE WHEN NEW.status IN ('failed', 'cancelled') THEN 'warning' ELSE 'info' END,
+    jsonb_build_object(
+      'payment_id', NEW.id,
+      'reference', NEW.reference,
+      'plan', NEW.plan,
+      'amount', NEW.amount,
+      'currency', NEW.currency,
+      'status', NEW.status
+    )
+  );
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS payments_audit ON public.payments;
+CREATE TRIGGER payments_audit
+  AFTER INSERT OR UPDATE OF status ON public.payments
+  FOR EACH ROW EXECUTE FUNCTION public.audit_payment_change();
+REVOKE ALL ON FUNCTION public.audit_payment_change() FROM PUBLIC, anon, authenticated;
+
 REVOKE ALL ON FUNCTION public.bizos_audit_digest(jsonb) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.bizos_audit_set_hash() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.bizos_audit_immutable() FROM PUBLIC, anon, authenticated;
