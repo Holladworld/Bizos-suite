@@ -67,6 +67,9 @@ ALTER TABLE public.team_messages ENABLE ROW LEVEL SECURITY;
 -- Remove broad or recursive policies before installing explicit authenticated policies.
 DROP POLICY IF EXISTS "Platform Admins read all profiles" ON public.profiles;
 DROP POLICY IF EXISTS "Founders manage own company profile" ON public.companies;
+DROP POLICY IF EXISTS "company_members_view_permissions" ON public.document_permissions;
+DROP POLICY IF EXISTS "founders_grant_permissions" ON public.document_permissions;
+DROP POLICY IF EXISTS "founders_revoke_permissions" ON public.document_permissions;
 DROP POLICY IF EXISTS "authenticated_insert_activity" ON public.activity_feed;
 DROP POLICY IF EXISTS "company_members_view_activity" ON public.activity_feed;
 DROP POLICY IF EXISTS "authenticated_insert_messages" ON public.team_messages;
@@ -314,7 +317,7 @@ CREATE POLICY company_documents_update_owner ON storage.objects
   WITH CHECK (
     bucket_id = 'company_documents'
     AND public.bizos_is_company_owner(
-      CASE WHEN split_part(name, '/', 1) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{12}$'
+      CASE WHEN split_part(name, '/', 1) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
         THEN split_part(name, '/', 1)::uuid ELSE NULL END
     )
   );
@@ -323,7 +326,7 @@ CREATE POLICY company_documents_delete_owner ON storage.objects
   USING (
     bucket_id = 'company_documents'
     AND public.bizos_is_company_owner(
-      CASE WHEN split_part(name, '/', 1) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{12}$'
+      CASE WHEN split_part(name, '/', 1) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
         THEN split_part(name, '/', 1)::uuid ELSE NULL END
     )
   );
