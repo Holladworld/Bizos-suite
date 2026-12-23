@@ -28,6 +28,7 @@ export default function Billing({ currentPlan = 'seed', onNavigateBilling, compa
   const [renewalDate, setRenewalDate] = useState('—')
   const [subStatus, setSubStatus] = useState('Inactive')
   const [upgrading, setUpgrading] = useState(false)
+  const [hasActiveSubscription, setHasActiveSubscription] = useState(false)
   const { toast } = useToast()
 
   // ✅ Safety check for PLANS
@@ -39,9 +40,13 @@ export default function Billing({ currentPlan = 'seed', onNavigateBilling, compa
     ;(async () => {
       const { data: sub } = await subscriptionsApi.get(companyId)
       if (!mounted) return
+      const isActive = sub?.status === 'active' && !!sub?.renewal_date && new Date(sub.renewal_date) >= new Date(new Date().toDateString())
+      setHasActiveSubscription(isActive)
       if (sub?.plan) setPlan(sub.plan)
+      else setPlan(currentPlan || 'seed')
       if (sub?.renewal_date) setRenewalDate(sub.renewal_date)
-      if (sub?.status) setSubStatus(sub.status.charAt(0).toUpperCase() + sub.status.slice(1))
+      else setRenewalDate('—')
+      setSubStatus(isActive ? 'Active' : (sub?.status ? sub.status.charAt(0).toUpperCase() + sub.status.slice(1) : 'Inactive'))
       const { data: wallet } = await tokensApi.getWallet(companyId)
       if (!mounted) return
       if (wallet?.available != null) setTokens(wallet.available)
@@ -58,13 +63,13 @@ export default function Billing({ currentPlan = 'seed', onNavigateBilling, compa
       }
     })()
     return () => { mounted = false }
-  }, [companyId])
+  }, [companyId, currentPlan])
 
   // ✅ Safety check for getPlan
   const activePlan = plans.length > 0 ? getPlan(plan) : { name: 'Seed', price: 15000 }
 
   const handleUpgrade = async (newPlan) => {
-    if (newPlan === plan) return
+    if (newPlan === plan && hasActiveSubscription) return
     if (!companyId) {
       toast('Company context is unavailable. Please refresh and try again.', 'error')
       return
@@ -84,6 +89,7 @@ export default function Billing({ currentPlan = 'seed', onNavigateBilling, compa
         return
       }
       setPlan(subscription.plan)
+      setHasActiveSubscription(true)
       if (subscription.renewal_date) setRenewalDate(subscription.renewal_date)
       if (subscription.status) setSubStatus(subscription.status.charAt(0).toUpperCase() + subscription.status.slice(1))
       toast('Your payment was confirmed and the subscription is active.', 'success')
@@ -172,7 +178,7 @@ export default function Billing({ currentPlan = 'seed', onNavigateBilling, compa
         <h3 className="text-sm font-semibold uppercase tracking-[0.14em] text-neutral-500 mb-4">Subscription Tiers</h3>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
           {plans.map((p) => {
-            const isCurrent = p.id === plan
+            const isCurrent = p.id === plan && hasActiveSubscription
             return (
               <div
                 key={p.id}
@@ -201,6 +207,8 @@ export default function Billing({ currentPlan = 'seed', onNavigateBilling, compa
                     ? 'Current Plan'
                     : upgrading
                       ? 'Processing…'
+                      : !hasActiveSubscription
+                      ? <>Subscribe <ArrowRight size={12} /></>
                       : getPlanRank(p.id) < getPlanRank(plan)
                         ? 'Downgrade'
                         : <>Upgrade <ArrowRight size={12} /></>}
