@@ -496,7 +496,7 @@ REVOKE ALL ON FUNCTION public.guard_agent_request_company_scope()
 ALTER TABLE public.agents
   ADD COLUMN IF NOT EXISTS user_id uuid REFERENCES auth.users(id) ON DELETE SET NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS agents_user_id_uidx
-  ON public.agents(user_id) WHERE user_id IS NOT NULL;
+  ON public.agents(user_id);
 
 DROP POLICY IF EXISTS agents_admin_only ON public.agents;
 DROP POLICY IF EXISTS agents_select_admin_or_self ON public.agents;
