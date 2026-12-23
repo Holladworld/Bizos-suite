@@ -547,3 +547,22 @@ CREATE POLICY agent_requests_company_members ON public.agent_requests
         AND a.status = 'active'
     )
   );
+
+
+-- Explicit deny policies document the intentional service-role-only access
+-- model and prevent "RLS enabled, no policy" lint warnings. Browser roles
+-- remain unable to access these tables; service_role bypasses RLS.
+DROP POLICY IF EXISTS investor_identities_deny_browser ON public.investor_identities;
+CREATE POLICY investor_identities_deny_browser
+  ON public.investor_identities FOR ALL TO anon, authenticated
+  USING (false) WITH CHECK (false);
+
+DROP POLICY IF EXISTS investor_invitations_deny_browser ON public.investor_invitations;
+CREATE POLICY investor_invitations_deny_browser
+  ON public.investor_invitations FOR ALL TO anon, authenticated
+  USING (false) WITH CHECK (false);
+
+DROP POLICY IF EXISTS investor_document_permissions_deny_browser ON public.investor_document_permissions;
+CREATE POLICY investor_document_permissions_deny_browser
+  ON public.investor_document_permissions FOR ALL TO anon, authenticated
+  USING (false) WITH CHECK (false);
