@@ -125,7 +125,7 @@ export const documentsApi = {
     const { data, error } = await supabase
       .from('governance_documents')
       .select('*, companies!inner(company_name)')
-      .order('requested_at', { ascending: false })
+      .order('updated_at', { ascending: false })
     return error ? handleError(error) : { data, error: null }
   },
 
@@ -782,7 +782,7 @@ export const agentRequestsApi = {
   async list() {
     const { data, error } = await supabase
       .from('agent_requests')
-      .select('*, companies!inner(company_name), agents(full_name)')
+      .select('*, companies!inner(company_name)')
       .order('created_at', { ascending: false })
     return error ? handleError(error) : { data, error: null }
   },
@@ -1021,7 +1021,7 @@ export const subscriptionsApi = {
     const { data, error } = await supabase
       .from('subscriptions')
       .select('*, companies!inner(company_name)')
-      .order('requested_at', { ascending: false })
+      .order('created_at', { ascending: false })
     return error ? handleError(error) : { data, error: null }
   },
 }
