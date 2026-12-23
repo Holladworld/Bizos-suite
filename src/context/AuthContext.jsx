@@ -84,10 +84,8 @@ export function AuthProvider({ children }) {
         setUser(session.user)
         const p = await fetchProfile(session.user.id)
         setProfile(p)
-        if (p?.company_id) {
-          const c = await fetchCompany(p.company_id)
-          setCompany(c)
-        }
+        const c = await fetchCompany(session.user.id)
+        setCompany(c)
       })()
     })
 
