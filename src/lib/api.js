@@ -988,33 +988,12 @@ export const subscriptionsApi = {
     return error ? handleError(error) : { data, error: null }
   },
 
-  async createOrUpgrade(companyId, plan) {
-    const { data: existing } = await supabase.from('subscriptions').select('id').eq('company_id', companyId).maybeSingle()
-    if (existing) {
-      const { data, error } = await supabase
-        .from('subscriptions')
-        .update({ plan, status: 'active', renewal_date: new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0] })
-        .eq('id', existing.id)
-        .select()
-        .single()
-      return error ? handleError(error) : { data, error: null }
-    }
-    const { data, error } = await supabase
-      .from('subscriptions')
-      .insert({ company_id: companyId, plan, status: 'active', renewal_date: new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0] })
-      .select()
-      .single()
-    return error ? handleError(error) : { data, error: null }
+  async createOrUpgrade() {
+    return handleError({ message: 'Subscriptions are activated only after verified payment. Start checkout to change plans.' })
   },
 
-  async cancel(id) {
-    const { data, error } = await supabase
-      .from('subscriptions')
-      .update({ status: 'cancelled' })
-      .eq('id', id)
-      .select()
-      .single()
-    return error ? handleError(error) : { data, error: null }
+  async cancel() {
+    return handleError({ message: 'Subscription cancellation is not available in the current billing workflow. Contact support.' })
   },
 
   async list() {
