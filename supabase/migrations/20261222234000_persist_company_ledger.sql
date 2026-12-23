@@ -60,7 +60,7 @@ RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp
 AS $$
 DECLARE v_row public.ledger_entries%ROWTYPE;
 BEGIN
- v_row := CASE WHEN TG_OP='DELETE' THEN OLD ELSE NEW END;
+ IF TG_OP='DELETE' THEN v_row := OLD; ELSE v_row := NEW; END IF;
  INSERT INTO public.audit_logs(company_id,action,actor,actor_id,details,metadata)
  VALUES (v_row.company_id,
    CASE WHEN TG_OP='INSERT' THEN 'ledger.entry_created'
