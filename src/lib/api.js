@@ -1173,21 +1173,21 @@ export const countryApi = {
 
 export const agentMarketplaceApi = {
   async getAvailableAgents() {
-    const { data, error } = await supabase.from('agents').select('*').eq('status', 'active').order('full_name')
+    const { data, error } = await supabase.from('public_agent_directory')
+      .select('id,full_name,country,status,created_at')
+      .eq('status', 'active')
+      .order('full_name')
     return error ? handleError(error) : { data, error: null }
   },
   async register(payload) {
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) return handleError({ message: 'Not authenticated' })
-    const { data, error } = await supabase.from('agents').insert({
-      full_name: payload.full_name || payload.name || user.user_metadata?.full_name || user.email,
-      email: payload.email || user.email,
-      phone: payload.phone,
-      country: payload.country || 'Nigeria',
-      commission_rate: payload.commission_rate ?? 20,
-      status: 'active',
-    }).select().single()
-    return error ? handleError(error) : { data, error: null }
+    const { data, error } = await supabase.functions.invoke('agent-application', {
+      body: {
+        full_name: payload.full_name || payload.name,
+        phone: payload.phone,
+        country: payload.country || 'Nigeria',
+      },
+    })
+    return error ? handleError(error) : { data: data?.agent || null, error: null }
   },
   async applyToProject(agentId, companyId, documentName, message) {
     const { data, error } = await supabase.from('agent_requests').insert({
@@ -1214,7 +1214,11 @@ export const agentMarketplaceApi = {
     return handleError({ message: 'Agent reviews are not supported by the current BizOS schema.' })
   },
   async getAgentDetails(agentId) {
-    const { data, error } = await supabase.from('agents').select('*').eq('id', agentId).maybeSingle()
+    const { data, error } = await supabase.from('public_agent_directory')
+      .select('id,full_name,country,status,created_at')
+      .eq('id', agentId)
+      .eq('status', 'active')
+      .maybeSingle()
     return error ? handleError(error) : { data, error: null }
   },
 }
