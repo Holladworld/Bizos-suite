@@ -32,7 +32,7 @@ export const companiesApi = {
   async listPublic() {
     const { data, error } = await supabase
       .from('companies')
-      .select('id, name, slug, country, currency, industry, governance_score, readiness_score')
+      .select('id, company_name, country, currency, industry, governance_score, public_visibility')
       .eq('public_visibility', true)
       .order('created_at', { ascending: false })
     return error ? handleError(error) : { data, error: null }
@@ -58,7 +58,7 @@ export const companiesApi = {
     if (!user) return handleError({ message: 'Not authenticated' })
     const { data, error } = await supabase
       .from('companies')
-      .insert({ ...payload, owner_id: user.id })
+      .insert({ company_name: payload.company_name || payload.name, founder_id: user.id, business_name: payload.business_name || null, website_url: payload.website_url || null, logo_url: payload.logo_url || null, country: payload.country || 'Nigeria', currency: payload.currency || 'NGN', corporate_address: payload.corporate_address || null, industry: payload.industry || null, rc_number: payload.rc_number || null, tin_number: payload.tin_number || null, scuml_number: payload.scuml_number || null })
       .select()
       .single()
     return error ? handleError(error) : { data, error: null }
@@ -67,7 +67,7 @@ export const companiesApi = {
   async update(id, payload) {
     const { data, error } = await supabase
       .from('companies')
-      .update({ ...payload, updated_at: new Date().toISOString() })
+      .update({ company_name: payload.company_name || payload.name, business_name: payload.business_name, website_url: payload.website_url, logo_url: payload.logo_url, country: payload.country, currency: payload.currency, corporate_address: payload.corporate_address, industry: payload.industry, rc_number: payload.rc_number, tin_number: payload.tin_number, scuml_number: payload.scuml_number, public_visibility: payload.public_visibility })
       .eq('id', id)
       .select()
       .single()
@@ -79,7 +79,7 @@ export const companiesApi = {
     const newVal = !current?.public_visibility
     const { data, error } = await supabase
       .from('companies')
-      .update({ public_visibility: newVal, updated_at: new Date().toISOString() })
+      .update({ public_visibility: newVal })
       .eq('id', id)
       .select()
       .single()
@@ -1083,7 +1083,7 @@ export const invoicesApi = {
 export const staffApi = {
   async list(companyId) {
     const { data, error } = await supabase
-      .from('staff')
+      .from('staff_members')
       .select('*')
       .eq('company_id', companyId)
       .order('created_at', { ascending: false })
@@ -1091,17 +1091,20 @@ export const staffApi = {
   },
 
   async create(payload) {
-    const { data, error } = await supabase.from('staff').insert(payload).select().single()
+    const { profile_id, ...rest } = payload
+    const { data, error } = await supabase.from('staff_members')
+      .insert({ ...rest, user_id: payload.user_id || profile_id })
+      .select().single()
     return error ? handleError(error) : { data, error: null }
   },
 
   async update(id, payload) {
-    const { data, error } = await supabase.from('staff').update(payload).eq('id', id).select().single()
+    const { data, error } = await supabase.from('staff_members').update(payload).eq('id', id).select().single()
     return error ? handleError(error) : { data, error: null }
   },
 
   async remove(id) {
-    const { error } = await supabase.from('staff').delete().eq('id', id)
+    const { error } = await supabase.from('staff_members').delete().eq('id', id)
     return error ? handleError(error) : { error: null }
   },
 }
