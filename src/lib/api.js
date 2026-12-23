@@ -66,6 +66,13 @@ export const companiesApi = {
       .eq('id', id)
       .select()
       .single()
+    if (!error && data && (payload.country !== undefined || payload.industry !== undefined)) {
+      try {
+        await recalculateScore(id)
+      } catch (scoreError) {
+        console.error('Governance score recalculation failed after company profile update:', scoreError)
+      }
+    }
     return error ? handleError(error) : { data, error: null }
   },
 
@@ -278,13 +285,6 @@ export const documentsApi = {
       .eq('id', user?.id)
       .maybeSingle()
 
-    // ✅ Set status based on role
-    // Staff uploads → 'pending_founder_review'
-    // Founder uploads → 'uploaded'
-    const status = profile?.role === 'staff'
-      ? 'Draft Pending Review'
-      : 'Uploaded'
-
     // Sanitize file name
     const sanitizedName = (file?.name || `${label.toLowerCase().replace(/\s+/g, '-')}.pdf`)
       .replace(/[^a-zA-Z0-9.\s-]/g, '')
@@ -305,10 +305,7 @@ export const documentsApi = {
           company_id,
           document_name: label,
           category,
-          status,
           file_url: path,
-          uploaded_by: user?.id,
-          uploaded_by_role: profile?.role || 'founder',
         })
         .select()
         .single()
