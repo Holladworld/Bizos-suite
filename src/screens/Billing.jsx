@@ -65,23 +65,35 @@ export default function Billing({ currentPlan = 'seed', onNavigateBilling, compa
 
   const handleUpgrade = async (newPlan) => {
     if (newPlan === plan) return
-    setUpgrading(true)
-    if (companyId) {
-      const callbackUrl = window.location.origin + '?view=billing&payment=return'
-      const { data, error } = await paymentsApi.initialize(newPlan, companyId, callbackUrl)
-      setUpgrading(false)
-      if (error) {
-        toast('Upgrade failed: ' + error, 'error')
-        return
-      }
-      if (data?.authorization_url) {
-        window.location.href = data.authorization_url
-        return
-      }
+    if (!companyId) {
+      toast('Company context is unavailable. Please refresh and try again.', 'error')
+      return
     }
-    setPlan(newPlan)
+    setUpgrading(true)
+    const callbackUrl = window.location.origin + '?view=billing&payment=return'
+    const { data, error } = await paymentsApi.initialize(newPlan, companyId, callbackUrl)
     setUpgrading(false)
-    toast(`Workspace upgraded to ${getPlan(newPlan).name}.`, 'success')
+    if (error) {
+      toast('Upgrade failed: ' + error, 'error')
+      return
+    }
+    if (data?.already_paid) {
+      const { data: subscription, error: subscriptionError } = await subscriptionsApi.get(companyId)
+      if (subscriptionError || !subscription?.plan) {
+        toast('Payment was confirmed. Refresh billing to load the updated subscription.', 'success')
+        return
+      }
+      setPlan(subscription.plan)
+      if (subscription.renewal_date) setRenewalDate(subscription.renewal_date)
+      if (subscription.status) setSubStatus(subscription.status.charAt(0).toUpperCase() + subscription.status.slice(1))
+      toast('Your payment was confirmed and the subscription is active.', 'success')
+      return
+    }
+    if (data?.authorization_url) {
+      window.location.href = data.authorization_url
+      return
+    }
+    toast('The payment provider did not return a checkout link. Please retry.', 'error')
   }
 
   return (
