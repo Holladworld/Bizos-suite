@@ -32,14 +32,14 @@ export function AuthProvider({ children }) {
       .select('*')
       .eq('founder_id', userId)
       .maybeSingle()
-    if (owned) return owned
+    if (owned) return { ...owned, name: owned.company_name }
     const { data: membership } = await supabase
       .from('staff_members')
       .select('companies(*)')
       .eq('user_id', userId)
       .limit(1)
       .maybeSingle()
-    return membership?.companies || null
+    return membership?.companies ? { ...membership.companies, name: membership.companies.company_name } : null
   }, [])
 
   const refreshProfile = useCallback(async () => {
