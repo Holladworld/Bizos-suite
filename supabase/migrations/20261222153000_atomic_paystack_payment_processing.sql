@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS public.payments (
   plan text NOT NULL CHECK (plan IN ('seed','growth','enterprise')),
   status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','success','failed','cancelled')),
   paystack_access_code text,
+  authorization_url text,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
@@ -63,13 +64,24 @@ AS $$
 DECLARE
   v_payment public.payments%ROWTYPE;
   v_subscription_id uuid;
-  v_renewal_date date := (CURRENT_DATE + interval '1 year')::date;
+  v_owner uuid;
+  v_company_currency text;
+  v_renewal_date date := (CURRENT_DATE + interval '1 month')::date;
 BEGIN
   IF p_reference IS NULL OR p_company_id IS NULL OR p_user_id IS NULL
      OR p_plan IS NULL OR p_plan NOT IN ('seed', 'growth', 'enterprise')
      OR p_amount IS NULL OR p_amount <= 0
      OR p_currency IS NULL OR p_currency <> 'NGN' THEN
     RETURN jsonb_build_object('status', 'invalid_payload');
+  END IF;
+
+  -- Lock the company before the payment row; checkout reservation uses the same order.
+  SELECT founder_id, currency INTO v_owner, v_company_currency
+    FROM public.companies
+   WHERE id = p_company_id
+   FOR UPDATE;
+  IF NOT FOUND OR v_owner <> p_user_id OR v_company_currency <> 'NGN' THEN
+    RETURN jsonb_build_object('status', 'payment_mismatch');
   END IF;
 
   SELECT * INTO v_payment
@@ -88,7 +100,8 @@ BEGIN
   IF v_payment.status = 'success' THEN
     RETURN jsonb_build_object('status', 'already_processed');
   END IF;
-  IF v_payment.status <> 'pending' THEN
+  -- A verified Paystack success may recover a checkout marked failed after a timeout.
+  IF v_payment.status NOT IN ('pending', 'failed') THEN
     RETURN jsonb_build_object('status', 'invalid_payment_state');
   END IF;
 
