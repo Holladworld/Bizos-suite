@@ -237,6 +237,7 @@ CREATE OR REPLACE FUNCTION public.record_investor_access(
   p_document_id uuid,
   p_action text,
   p_invitation_id uuid,
+  p_ip_address text,
   p_user_agent text
 )
 RETURNS boolean
@@ -274,14 +275,14 @@ BEGIN
    WHERE id = p_investor_id;
 
   INSERT INTO public.data_access_logs(
-    company_id, investor_id, document_id, action, user_agent
+    company_id, investor_id, document_id, action, ip_address, user_agent
   ) VALUES (
-    p_company_id, v_investor_profile_id, v_document_id, p_action, p_user_agent
+    p_company_id, v_investor_profile_id, v_document_id, p_action, p_ip_address, p_user_agent
   );
 
   INSERT INTO public.audit_logs(
     company_id, document_id, action, event, actor, actor_id, target,
-    details, severity, user_agent, metadata
+    details, severity, ip_address, user_agent, metadata
   ) VALUES (
     p_company_id, v_document_id, p_action, p_action,
     'Investor', p_investor_id,
@@ -290,7 +291,7 @@ BEGIN
       THEN 'Investor opened a company invitation'
       ELSE 'A signed document URL was issued to an invited investor'
     END,
-    'info', p_user_agent,
+    'info', p_ip_address, p_user_agent,
     jsonb_build_object('invitation_id', p_invitation_id)
   );
 
@@ -303,7 +304,7 @@ REVOKE ALL ON FUNCTION public.bizos_audit_set_hash() FROM PUBLIC, anon, authenti
 REVOKE ALL ON FUNCTION public.bizos_audit_immutable() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.verify_audit_chain(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.verify_audit_chain(uuid) TO authenticated;
-REVOKE ALL ON FUNCTION public.record_investor_access(uuid,uuid,uuid,text,uuid,text)
+REVOKE ALL ON FUNCTION public.record_investor_access(uuid,uuid,uuid,text,uuid,text,text)
   FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.record_investor_access(uuid,uuid,uuid,text,uuid,text)
   TO service_role;
