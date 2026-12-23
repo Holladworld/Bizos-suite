@@ -48,6 +48,7 @@ jobs:
           deno check supabase/functions/investor-invitations/index.ts
           deno check supabase/functions/vault-access/index.ts
           deno check supabase/functions/audit-event/index.ts
+          deno check supabase/functions/agent-application/index.ts
 
   build:
     name: Production build
