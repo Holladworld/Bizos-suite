@@ -302,8 +302,9 @@ GRANT UPDATE (document_name, category, tier, file_url, status, reject_reason,
   is_template_locked, is_critical, is_confidential, expected_completion_date)
   ON public.governance_documents TO authenticated;
 
-GRANT SELECT, INSERT, UPDATE ON public.access_requests TO authenticated;
+GRANT SELECT ON public.access_requests TO authenticated;
 GRANT INSERT (investor_id, company_id) ON public.access_requests TO authenticated;
+GRANT UPDATE (status) ON public.access_requests TO authenticated;
 GRANT SELECT ON public.service_tokens TO authenticated;
 GRANT SELECT, INSERT, DELETE ON public.document_permissions TO authenticated;
 GRANT SELECT, INSERT ON public.activity_feed, public.team_messages TO authenticated;
