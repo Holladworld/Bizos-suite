@@ -151,6 +151,17 @@ CREATE POLICY invoices_select_company_owner ON public.invoices
   FOR SELECT TO authenticated
   USING (public.bizos_is_company_owner(company_id) OR public.bizos_is_platform_admin());
 
+-- Payment records and subscriptions are server-written but owner-readable.
+CREATE POLICY payments_select_company_owner ON public.payments
+  FOR SELECT TO authenticated
+  USING (public.bizos_is_company_owner(company_id) OR public.bizos_is_platform_admin());
+CREATE POLICY subscriptions_select_company_owner ON public.subscriptions
+  FOR SELECT TO authenticated
+  USING (public.bizos_is_company_owner(company_id) OR public.bizos_is_platform_admin());
+CREATE POLICY audit_logs_select_company_owner ON public.audit_logs
+  FOR SELECT TO authenticated
+  USING (company_id IS NOT NULL AND (public.bizos_is_company_owner(company_id) OR public.bizos_is_platform_admin()));
+
 -- Access requests: investors manage their own requests; company owners review requests for their company.
 CREATE POLICY access_requests_select_scoped ON public.access_requests
   FOR SELECT TO authenticated
@@ -255,6 +266,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.staff_members TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.agents TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.agent_requests TO authenticated;
 GRANT SELECT ON public.invoices, public.data_access_logs TO authenticated;
+GRANT SELECT ON public.payments, public.subscriptions, public.audit_logs TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.companies TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.governance_documents TO authenticated;
 GRANT SELECT, INSERT, UPDATE ON public.access_requests TO authenticated;
