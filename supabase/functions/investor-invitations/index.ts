@@ -55,7 +55,7 @@ Deno.serve(async (req: Request) => {
       if (operation === "revoke") {
         const id = typeof body.invitation_id === "string" ? body.invitation_id : "";
         if (!UUID_RE.test(id)) return json({ error: "Invalid invitation" }, 400);
-        const revokeRes = await rest("investor_invitations", { id: `eq.${id}`, company_id: `eq.${companyId}`, status: "in.(pending,accepted)" }, { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify({ status: "revoked", revoked_at: new Date().toISOString() }) });
+        const revokeRes = await rest("investor_invitations", { id: `eq.${id}`, company_id: `eq.${companyId}`, status: "in.(pending,accepted)" }, { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify({ status: "revoked", revoked_at: new Date().toISOString(), revoked_by: user.id }) });
         const rows = await revokeRes.json();
         return revokeRes.ok && Array.isArray(rows) && rows.length ? json({ invitation: rows[0] }) : json({ error: "Invitation not found or already inactive" }, 404);
       }
