@@ -18,8 +18,6 @@ CREATE INDEX IF NOT EXISTS companies_founder_id_idx
   ON public.companies (founder_id);
 CREATE INDEX IF NOT EXISTS data_access_logs_company_id_idx
   ON public.data_access_logs (company_id);
-CREATE INDEX IF NOT EXISTS data_access_logs_document_id_idx
-  ON public.data_access_logs (document_id);
 CREATE INDEX IF NOT EXISTS data_access_logs_investor_id_idx
   ON public.data_access_logs (investor_id);
 CREATE INDEX IF NOT EXISTS document_permissions_granted_by_idx
