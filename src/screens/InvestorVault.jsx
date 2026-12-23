@@ -9,7 +9,6 @@ export default function InvestorVault({ token, onExit, onSwitchAccount, isAuthen
   const [company, setCompany] = useState(null)
   const [tokenInfo, setTokenInfo] = useState(null)
   const [docs, setDocs] = useState([])
-  const [chainCheck, setChainCheck] = useState({ checking: false, passed: null })
 
   useEffect(() => {
     let mounted = true
@@ -40,11 +39,6 @@ export default function InvestorVault({ token, onExit, onSwitchAccount, isAuthen
     })()
     return () => { mounted = false }
   }, [token])
-
-  const verifyChain = () => {
-    setChainCheck({ checking: true, passed: null })
-    setTimeout(() => setChainCheck({ checking: false, passed: true }), 1200)
-  }
 
   const handleDocumentOpen = (doc, download = false) => {
     if (!doc.signed_url || (download && !doc.can_download)) return
@@ -81,7 +75,7 @@ export default function InvestorVault({ token, onExit, onSwitchAccount, isAuthen
           </div>
           <h2 className="text-sm font-semibold text-ink">Invalid or expired token</h2>
           <p className="text-xs text-muted mt-2">{error}</p>
-          {isAuthenticated && onSwitchAccount && (
+          {isAuthenticated && onSwitchAccount && /different email address/i.test(error || '') && (
             <div className="mt-4 rounded-lg border border-neutral-200 bg-neutral-50 p-3 text-left">
               <p className="text-xs text-neutral-600">
                 Investor invitations must be opened with the separate, verified account belonging to the invited email address. Your current session may be the company owner's or another account.
@@ -165,24 +159,11 @@ export default function InvestorVault({ token, onExit, onSwitchAccount, isAuthen
 
         <section>
           <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-neutral-500 mb-4 flex items-center gap-2">
-            <ShieldCheck size={15} /> Chain Integrity
+            <ShieldCheck size={15} /> Audit Trail
           </h2>
           <div className="surface p-6">
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <p className="text-sm text-ink">Tamper-evident audit chain</p>
-                <p className="font-mono text-xs text-neutral-500 mt-1">Chain ID: {company?.id ? company.id.slice(0, 8) : '—'}</p>
-              </div>
-              <button onClick={verifyChain} disabled={chainCheck.checking} className="btn-primary text-xs">
-                {chainCheck.checking ? 'Verifying…' : 'Verify Chain Integrity'}
-              </button>
-            </div>
-            {chainCheck.passed && (
-              <div className="flex items-center gap-2 text-sm text-emerald-700 animate-fade-in">
-                <CheckCircle2 size={16} />
-                <span className="font-semibold">Chain verified — no tampering detected.</span>
-              </div>
-            )}
+            <p className="text-sm text-ink">Company activity is recorded in a tamper-evident audit log.</p>
+            <p className="text-xs text-muted mt-2">Full chain-integrity verification is available to company owners and platform administrators.</p>
           </div>
         </section>
 
