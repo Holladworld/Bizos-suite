@@ -307,7 +307,11 @@ GRANT INSERT (investor_id, company_id) ON public.access_requests TO authenticate
 GRANT UPDATE (status) ON public.access_requests TO authenticated;
 GRANT SELECT ON public.service_tokens TO authenticated;
 GRANT SELECT, INSERT, DELETE ON public.document_permissions TO authenticated;
-GRANT SELECT, INSERT ON public.activity_feed, public.team_messages TO authenticated;
+GRANT SELECT ON public.activity_feed, public.team_messages TO authenticated;
+GRANT INSERT (company_id, actor_id, actor_name, actor_role, action_type, action_details, entity_type, entity_id, target_id)
+  ON public.activity_feed TO authenticated;
+GRANT INSERT (company_id, document_id, sender_id, sender_name, sender_role, message, is_public)
+  ON public.team_messages TO authenticated;
 GRANT SELECT ON public.payments, public.subscriptions, public.audit_logs TO authenticated;
 
 -- Staff uploads are recorded as pending founder review; only platform admins can verify.
@@ -398,6 +402,9 @@ DROP TRIGGER IF EXISTS agent_request_insert_guard ON public.agent_requests;
 CREATE TRIGGER agent_request_insert_guard
   BEFORE INSERT ON public.agent_requests
   FOR EACH ROW EXECUTE FUNCTION public.guard_agent_request_insert();
+
+REVOKE ALL ON FUNCTION public.guard_governance_document_write() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.guard_agent_request_insert() FROM PUBLIC, anon, authenticated;
 
 -- Private company document storage. The existing client upload helper uses this bucket
 -- and stores object paths as company UUID/category/filename.
