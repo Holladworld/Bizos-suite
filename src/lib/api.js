@@ -529,7 +529,7 @@ export const documentsApi = {
         actionDetails: `Approved ${data.document_name} for platform verification`,
         entityType: 'document',
         entityId: id,
-        targetId: data.uploaded_by_id,
+        targetId: data.uploaded_by,
       })
     }
     return error ? handleError(error) : { data, error: null }
@@ -560,7 +560,7 @@ export const documentsApi = {
         actionDetails: `Rejected ${data.document_name}: ${reason}`,
         entityType: 'document',
         entityId: id,
-        targetId: data.uploaded_by_id,
+        targetId: data.uploaded_by,
       })
     }
     return error ? handleError(error) : { data, error: null }
@@ -782,7 +782,7 @@ export const agentRequestsApi = {
   async list() {
     const { data, error } = await supabase
       .from('agent_requests')
-      .select('*, companies!inner(name), lawyers(name)')
+      .select('*, companies!inner(company_name), agents(full_name)')
       .order('created_at', { ascending: false })
     return error ? handleError(error) : { data, error: null }
   },
@@ -1131,27 +1131,27 @@ export const profilesApi = {
 
 export const agentsLegacyApi = {
   async list() {
-    const { data, error } = await supabase.from('lawyers').select('*').order('created_at', { ascending: false })
+    const { data, error } = await supabase.from('agents').select('*').order('created_at', { ascending: false })
     return error ? handleError(error) : { data, error: null }
   },
-
   async invite(payload) {
-    const { data: { user } } = await supabase.auth.getUser()
-    const { data, error } = await supabase
-      .from('lawyers')
-      .insert({ ...payload, invited_by: user?.id, status: 'invited' })
-      .select()
-      .single()
+    const { data, error } = await supabase.from('agents').insert({
+      full_name: payload.full_name || payload.name,
+      email: payload.email,
+      phone: payload.phone,
+      country: payload.country,
+      commission_rate: payload.commission_rate ?? 20,
+      status: 'active',
+    }).select().single()
     return error ? handleError(error) : { data, error: null }
   },
-
   async update(id, payload) {
-    const { data, error } = await supabase.from('lawyers').update(payload).eq('id', id).select().single()
+    const allowed = Object.fromEntries(['full_name','email','phone','country','commission_rate','status'].filter((key) => payload[key] !== undefined).map((key) => [key, payload[key]]))
+    const { data, error } = await supabase.from('agents').update(allowed).eq('id', id).select().single()
     return error ? handleError(error) : { data, error: null }
   },
-
   async remove(id) {
-    const { error } = await supabase.from('lawyers').delete().eq('id', id)
+    const { error } = await supabase.from('agents').delete().eq('id', id)
     return error ? handleError(error) : { error: null }
   },
 }
@@ -1207,260 +1207,71 @@ export const paymentsApi = {
 // ============================================================
 
 export const countryApi = {
-  // Get country-specific documents
-  async getCountryDocuments(country) {
-    const { data, error } = await supabase
-      .from('country_documents')
-      .select('*')
-      .eq('country', country)
-      .order('category', { ascending: true })
-    return error ? handleError(error) : { data, error: null }
+  async getCountryDocuments() {
+    return { data: [], error: null }
   },
-
-  // Get user's country
   async getUserCountry(userId) {
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('country')
-      .eq('id', userId)
-      .maybeSingle()
-    return error ? handleError(error) : { data: data?.country || 'Nigeria', error: null }
+    const { data: owned, error: ownerError } = await supabase.from('companies').select('country').eq('founder_id', userId).maybeSingle()
+    if (ownerError) return handleError(ownerError)
+    if (owned) return { data: owned.country || 'Nigeria', error: null }
+    const { data: membership, error } = await supabase.from('staff_members').select('companies(country)').eq('user_id', userId).limit(1).maybeSingle()
+    if (error) return handleError(error)
+    return { data: membership?.companies?.country || 'Nigeria', error: null }
   },
-
-  // Update user's country
   async updateUserCountry(userId, country) {
-    const { data, error } = await supabase
-      .from('profiles')
-      .update({ country })
-      .eq('id', userId)
-      .select()
-      .single()
+    const { data, error } = await supabase.from('companies').update({ country }).eq('founder_id', userId).select().maybeSingle()
     return error ? handleError(error) : { data, error: null }
   },
 }
-
-// Add this after the existing APIs in src/lib/api.js
 
 // ============================================================
 // AGENT MARKETPLACE API
 // ============================================================
 
 export const agentMarketplaceApi = {
-  // ✅ Get all available agents (for founders)
-  async getAvailableAgents(country = null, specialty = null) {
-    let query = supabase
-      .from('lawyers')
-      .select('*')
-      .eq('is_available', true)
-      .eq('verification_status', 'verified')
-      .order('rating', { ascending: false })
-
-    if (country) {
-      query = query.contains('countries', [country])
-    }
-    if (specialty) {
-      query = query.contains('specialties', [specialty])
-    }
-
-    const { data, error } = await query
+  async getAvailableAgents() {
+    const { data, error } = await supabase.from('agents').select('*').eq('status', 'active').order('full_name')
     return error ? handleError(error) : { data, error: null }
   },
-
-  // ✅ Register as an agent (lawyer)
   async register(payload) {
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return handleError({ message: 'Not authenticated' })
-
-    const { data, error } = await supabase
-      .from('lawyers')
-      .insert({
-        name: payload.name,
-        email: payload.email,
-        phone: payload.phone,
-        country: payload.country,
-        countries: payload.countries || [payload.country],
-        languages: payload.languages || ['English'],
-        bio: payload.bio,
-        experience_years: parseInt(payload.experience_years) || 0,
-        specialties: payload.specialties || [],
-        hourly_rate: parseFloat(payload.hourly_rate) || 50,
-        currency: payload.currency || 'USD',
-        verification_documents: payload.verification_documents || {},
-        invited_by: user.id,
-        status: 'invited',
-        verification_status: 'pending',
-        is_available: true,
-      })
-      .select()
-      .single()
+    const { data, error } = await supabase.from('agents').insert({
+      full_name: payload.full_name || payload.name || user.user_metadata?.full_name || user.email,
+      email: payload.email || user.email,
+      phone: payload.phone,
+      country: payload.country || 'Nigeria',
+      commission_rate: payload.commission_rate ?? 20,
+      status: 'active',
+    }).select().single()
     return error ? handleError(error) : { data, error: null }
   },
-
-  // ✅ Apply for a project (agent applies to company)
-  async applyToProject(lawyerId, companyId, documentName, message) {
-    const { data, error } = await supabase
-      .from('agent_applications')
-      .insert({
-        lawyer_id: lawyerId,
-        company_id: companyId,
-        document_name: documentName,
-        message,
-        status: 'pending',
-      })
-      .select()
-      .single()
+  async applyToProject(agentId, companyId, documentName, message) {
+    const { data, error } = await supabase.from('agent_requests').insert({
+      agent_id: agentId, company_id: companyId, document_name: documentName, founder_message: message || null, status: 'open',
+    }).select().single()
     return error ? handleError(error) : { data, error: null }
   },
-
-  // ✅ Company reviews applications
-  async reviewApplication(applicationId, status, reviewedBy) {
-    const { data, error } = await supabase
-      .from('agent_applications')
-      .update({
-        status,
-        reviewed_at: new Date().toISOString(),
-        reviewed_by: reviewedBy,
-      })
-      .eq('id', applicationId)
-      .select()
-      .single()
+  async reviewApplication() {
+    return handleError({ message: 'Agent applications are not a separate table in the current BizOS schema.' })
+  },
+  async assignAgentToProject(agentRequestId, agentId) {
+    const { data, error } = await supabase.from('agent_requests').update({
+      agent_id: agentId, status: 'assigned', assigned_at: new Date().toISOString(),
+    }).eq('id', agentRequestId).select().single()
     return error ? handleError(error) : { data, error: null }
   },
-
-  // ✅ Assign agent to a project (prevents double-booking)
-  async assignAgentToProject(agentRequestId, lawyerId) {
-    // Check if agent is available
-    const { data: lawyer } = await supabase
-      .from('lawyers')
-      .select('is_available, current_project_id')
-      .eq('id', lawyerId)
-      .single()
-
-    if (!lawyer || !lawyer.is_available) {
-      return { data: null, error: { message: 'Agent is not available' } }
-    }
-
-    // Mark agent as busy
-    await supabase
-      .from('lawyers')
-      .update({
-        is_available: false,
-        current_project_id: agentRequestId,
-      })
-      .eq('id', lawyerId)
-
-    // Assign to agent request
-    const { data, error } = await supabase
-      .from('agent_requests')
-      .update({
-        lawyer_id: lawyerId,
-        status: 'Assigned',
-        assigned_date: new Date().toISOString(),
-      })
-      .eq('id', agentRequestId)
-      .select()
-      .single()
-
-    // Log availability
-    await supabase
-      .from('agent_availability_log')
-      .insert({
-        lawyer_id: lawyerId,
-        status: 'busy',
-        reason: `Assigned to project ${agentRequestId}`,
-      })
-
+  async completeProject(agentRequestId) {
+    const { data, error } = await supabase.from('agent_requests').update({
+      status: 'completed', completed_at: new Date().toISOString(),
+    }).eq('id', agentRequestId).select().single()
     return error ? handleError(error) : { data, error: null }
   },
-
-  // ✅ Complete project (agent becomes available again)
-  async completeProject(agentRequestId, lawyerId) {
-    // Mark agent as available
-    await supabase
-      .from('lawyers')
-      .update({
-        is_available: true,
-        current_project_id: null,
-      })
-      .eq('id', lawyerId)
-
-    // Increment total completed
-    const { data: lawyer } = await supabase
-      .from('lawyers')
-      .select('total_completed')
-      .eq('id', lawyerId)
-      .single()
-    
-    if (lawyer) {
-      await supabase
-        .from('lawyers')
-        .update({ total_completed: (lawyer.total_completed || 0) + 1 })
-        .eq('id', lawyerId)
-    }
-
-    // Log availability
-    await supabase
-      .from('agent_availability_log')
-      .insert({
-        lawyer_id: lawyerId,
-        status: 'available',
-        reason: `Completed project ${agentRequestId}`,
-      })
-
-    // Update agent request
-    const { data, error } = await supabase
-      .from('agent_requests')
-      .update({
-        status: 'Finalized',
-        client_approved_date: new Date().toISOString(),
-      })
-      .eq('id', agentRequestId)
-      .select()
-      .single()
-
-    return error ? handleError(error) : { data, error: null }
+  async reviewAgent() {
+    return handleError({ message: 'Agent reviews are not supported by the current BizOS schema.' })
   },
-
-  // ✅ Leave a review for agent
-  async reviewAgent(agentRequestId, lawyerId, companyId, rating, comment) {
-    const { data, error } = await supabase
-      .from('agent_reviews')
-      .insert({
-        lawyer_id: lawyerId,
-        company_id: companyId,
-        agent_request_id: agentRequestId,
-        rating,
-        comment,
-      })
-      .select()
-      .single()
-
-    // Update agent rating
-    if (!error) {
-      const { data: reviews } = await supabase
-        .from('agent_reviews')
-        .select('rating')
-        .eq('lawyer_id', lawyerId)
-
-      if (reviews && reviews.length > 0) {
-        const avgRating = reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length
-        await supabase
-          .from('lawyers')
-          .update({ rating: avgRating })
-          .eq('id', lawyerId)
-      }
-    }
-
-    return error ? handleError(error) : { data, error: null }
-  },
-
-  // ✅ Get agent details
-  async getAgentDetails(lawyerId) {
-    const { data, error } = await supabase
-      .from('lawyers')
-      .select('*, agent_reviews(rating, comment, created_at)')
-      .eq('id', lawyerId)
-      .single()
+  async getAgentDetails(agentId) {
+    const { data, error } = await supabase.from('agents').select('*').eq('id', agentId).maybeSingle()
     return error ? handleError(error) : { data, error: null }
   },
 }
