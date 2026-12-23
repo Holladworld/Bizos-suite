@@ -4,6 +4,10 @@
 
 CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
 
+-- Keep historical document IDs in access logs without blocking document deletion.
+ALTER TABLE public.data_access_logs
+  DROP CONSTRAINT IF EXISTS data_access_logs_document_id_fkey;
+
 ALTER TABLE public.audit_logs
   ADD COLUMN IF NOT EXISTS document_id uuid,
   ADD COLUMN IF NOT EXISTS event text,
@@ -484,7 +488,8 @@ BEGIN
     FROM public.investor_invitations
    WHERE id = v_permission.invitation_id;
   IF NOT FOUND THEN
-    RAISE EXCEPTION 'Invitation not found for investor permission audit';
+    IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
+    RETURN NEW;
   END IF;
 
   v_actor_id := coalesce(auth.uid(), v_invite.revoked_by, v_invite.invited_by);
