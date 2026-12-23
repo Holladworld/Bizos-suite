@@ -93,6 +93,9 @@ CREATE POLICY profiles_update_self ON public.profiles
 CREATE POLICY companies_select_members ON public.companies
   FOR SELECT TO authenticated
   USING (public.bizos_is_company_member(id) OR public.bizos_is_platform_admin());
+CREATE POLICY companies_select_public_listing ON public.companies
+  FOR SELECT TO anon, authenticated
+  USING (public_visibility = true);
 CREATE POLICY companies_insert_founder ON public.companies
   FOR INSERT TO authenticated
   WITH CHECK (founder_id = auth.uid());
@@ -239,6 +242,8 @@ REVOKE ALL ON TABLE public.profiles, public.staff_members, public.agents,
   public.companies, public.governance_documents, public.access_requests,
   public.service_tokens, public.document_permissions, public.activity_feed,
   public.team_messages FROM anon;
+GRANT SELECT (id, company_name, country, currency, industry, governance_score, public_visibility)
+  ON public.companies TO anon;
 
 GRANT SELECT, INSERT ON public.profiles TO authenticated;
 GRANT UPDATE (full_name, phone, id_type, id_number, home_address, fund_name, stage_focus, check_size)
