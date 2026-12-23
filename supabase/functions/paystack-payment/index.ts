@@ -125,6 +125,7 @@ Deno.serve(async (req: Request) => {
     }
     if (reservation?.status === 'company_access_denied') return json({ error: 'Company access denied' }, 403, origin)
     if (reservation?.status === 'already_subscribed') return json({ error: 'Company is already subscribed to this plan' }, 409, origin)
+    if (reservation?.status === 'unsupported_currency') return json({ error: 'Paystack checkout is currently available for NGN subscriptions only.' }, 400, origin)
     if (reservation?.status !== 'reserved') return json({ error: 'Invalid checkout request' }, 400, origin)
 
     let callbackUrl = 'https://bizos.vobels.com.ng/billing'
