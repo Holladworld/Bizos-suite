@@ -3,7 +3,7 @@ import { ArrowLeft, ShieldCheck, FileText, Download, Lock, CheckCircle2, AlertTr
 import { formatCurrency } from '../lib/format'
 import { vaultApi } from '../lib/api'
 
-export default function InvestorVault({ token, onExit }) {
+export default function InvestorVault({ token, onExit, onSwitchAccount, isAuthenticated = false }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [company, setCompany] = useState(null)
@@ -22,7 +22,7 @@ export default function InvestorVault({ token, onExit }) {
       const { data, error: vErr } = await vaultApi.validateToken(token)
       if (!mounted) return
       if (vErr || !data) {
-        setError('Invalid or expired token.')
+        setError(vErr || 'Invalid or expired invitation.')
         setLoading(false)
         return
       }
@@ -80,9 +80,19 @@ export default function InvestorVault({ token, onExit }) {
             <AlertTriangle size={22} className="text-rose-600" />
           </div>
           <h2 className="text-sm font-semibold text-ink">Invalid or expired token</h2>
-          <p className="text-xs text-muted mt-2">{error} Please request a new access link from the company.</p>
+          <p className="text-xs text-muted mt-2">{error}</p>
+          {isAuthenticated && onSwitchAccount && (
+            <div className="mt-4 rounded-lg border border-neutral-200 bg-neutral-50 p-3 text-left">
+              <p className="text-xs text-neutral-600">
+                Investor invitations must be opened with the separate, verified account belonging to the invited email address. Your current session may be the company owner's or another account.
+              </p>
+              <button onClick={onSwitchAccount} className="btn-primary text-xs mt-3 w-full">
+                Sign out and sign in as the invited investor
+              </button>
+            </div>
+          )}
           {onExit && (
-            <button onClick={onExit} className="btn-secondary text-xs mt-5">Go Back</button>
+            <button onClick={onExit} className="btn-secondary text-xs mt-3">Exit invitation</button>
           )}
         </div>
       </div>
