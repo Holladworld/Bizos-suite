@@ -26,7 +26,7 @@ const LEGACY_DOCUMENT_ACTIONS = {
 
 function normalizeAction(action) {
   if (LEGACY_DOCUMENT_ACTIONS[action]) return LEGACY_DOCUMENT_ACTIONS[action]
-  if (typeof action === 'string' && /^Status changed to (Uploaded|Pending Review|Verified|Rejected)$/.test(action)) {
+  if (typeof action === 'string' && /^Status changed to .{1,80}$/.test(action)) {
     return 'document.status_changed'
   }
   return action
@@ -74,7 +74,6 @@ export async function logAuditEvent({ company_id, document_id, action, actor, ac
     metadata: {
       ...metadata,
       legacy_actor_label: actor || null,
-      legacy_actor_id_hint: actor_id || null,
     },
   })
 }
