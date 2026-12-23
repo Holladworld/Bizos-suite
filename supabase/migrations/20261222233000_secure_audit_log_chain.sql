@@ -311,5 +311,5 @@ REVOKE ALL ON FUNCTION public.verify_audit_chain(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.verify_audit_chain(uuid) TO authenticated;
 REVOKE ALL ON FUNCTION public.record_investor_access(uuid,uuid,uuid,text,uuid,text,text)
   FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.record_investor_access(uuid,uuid,uuid,text,uuid,text)
+GRANT EXECUTE ON FUNCTION public.record_investor_access(uuid,uuid,uuid,text,uuid,text,text)
   TO service_role;
