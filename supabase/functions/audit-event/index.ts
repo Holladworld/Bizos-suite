@@ -18,8 +18,6 @@ const ADMIN_ONLY = new Set([
   "user.created", "user.updated", "user.deleted", "user.role_changed",
   "api_key.created", "api_key.revoked",
 ]);
-const OWNER_OR_ADMIN_ONLY = new Set([]);
-
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function headers(origin: string) {
@@ -104,10 +102,6 @@ Deno.serve(async (req: Request) => {
     }
 
     if (ADMIN_ONLY.has(action) && !isAdmin) return json({ error: "Platform administrator access required" }, 403, origin);
-    if (OWNER_OR_ADMIN_ONLY.has(action) && !isAdmin && !isOwner) {
-      return json({ error: "Company owner access required" }, 403, origin);
-    }
-
     if (documentId && action !== "document.deleted") {
       const docUrl = new URL(`${url}/rest/v1/governance_documents`);
       docUrl.searchParams.set("id", `eq.${documentId}`);
