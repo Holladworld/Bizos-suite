@@ -412,9 +412,9 @@ CREATE POLICY team_messages_insert_sender ON public.team_messages
     )
   );
 
--- Investor invitation and permission tables intentionally have RLS enabled with
--- no browser policies: the investor-invitations and vault-access Edge Functions
--- access them only through the service role after verifying the caller's identity.
+-- Investor invitation and permission tables are service-role-only. Explicit
+-- deny policies for anon/authenticated document that browser access is forbidden;
+-- the Edge Functions access these tables only after verifying caller identity.
 
 -- Accept invitations atomically. This closes the race where a concurrent revoke
 -- could otherwise be overwritten by the vault Edge Function after its initial read.
