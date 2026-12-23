@@ -416,7 +416,7 @@ const handleProfileClick = () => {
             {publicPage === 'demo' && <Demo onNavigate={handleSwitchView} onGetStarted={() => { setPublicPage(null); setDevView('login') }} />}
           </>
         ) : (
-          <LedgerProvider demoMode={demoMode}>
+          <LedgerProvider demoMode={demoMode} companyId={authCompany?.id} userId={user?.id}>
             {effectiveView === 'login' && <Login onOnboarded={handleOnboarded} />}
 
             {effectiveView === 'verify-email' && (
