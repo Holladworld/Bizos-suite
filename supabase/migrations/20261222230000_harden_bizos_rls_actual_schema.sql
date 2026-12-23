@@ -240,7 +240,9 @@ REVOKE ALL ON TABLE public.profiles, public.staff_members, public.agents,
   public.service_tokens, public.document_permissions, public.activity_feed,
   public.team_messages FROM anon;
 
-GRANT SELECT, INSERT, UPDATE ON public.profiles TO authenticated;
+GRANT SELECT, INSERT ON public.profiles TO authenticated;
+GRANT UPDATE (full_name, phone, id_type, id_number, home_address, fund_name, stage_focus, check_size)
+  ON public.profiles TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.staff_members TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.agents TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.agent_requests TO authenticated;
