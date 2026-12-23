@@ -79,8 +79,8 @@ export const rules = {
 }
 
 // Validate a single field
-export function validateField(value, validators) {
-  const results = validators.map(fn => fn(value))
+export function validateField(value, validators, values = {}) {
+  const results = validators.map(fn => fn(value, values))
   const error = results.find(r => !r.valid)
   return {
     valid: !error,
