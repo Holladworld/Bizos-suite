@@ -83,7 +83,7 @@ CREATE POLICY profiles_select_self_or_admin ON public.profiles
   USING (id = auth.uid() OR public.bizos_is_platform_admin());
 CREATE POLICY profiles_insert_self ON public.profiles
   FOR INSERT TO authenticated
-  WITH CHECK (id = auth.uid());
+  WITH CHECK (id = auth.uid() AND role IN ('founder', 'investor', 'agent'));
 CREATE POLICY profiles_update_self ON public.profiles
   FOR UPDATE TO authenticated
   USING (id = auth.uid())
