@@ -1,7 +1,3 @@
-// ============================================================
-// CORS CONFIGURATION (UNIFIED)
-// ============================================================
-
 const ALLOWED_ORIGINS = [
   'https://bizos.vobels.com.ng',
   'https://bizossuite.com',
@@ -9,285 +5,133 @@ const ALLOWED_ORIGINS = [
   'http://localhost:5173',
   'http://localhost:5174',
 ]
-
-function getCorsHeaders(origin: string = '') {
-  const allowedOrigin = ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0]
+const PLAN_PRICES: Record<string, { amount: number; label: string }> = {
+  seed: { amount: 15000, label: 'Seed' },
+  growth: { amount: 45000, label: 'Growth' },
+  enterprise: { amount: 150000, label: 'Enterprise' },
+}
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+function cors(origin: string) {
   return {
-    "Access-Control-Allow-Origin": allowedOrigin,
-    "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Client-Info, Apikey",
-    "Access-Control-Allow-Credentials": "true",
-    "Vary": "Origin",
-    "Content-Type": "application/json",
+    'Access-Control-Allow-Origin': ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0],
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Client-Info, Apikey',
+    'Vary': 'Origin',
+    'Content-Type': 'application/json',
+    'Cache-Control': 'no-store',
   }
 }
-
-// ============================================================
-// PLAN PRICES
-// ============================================================
-
-const PLAN_PRICES: Record<string, { amount: number; label: string }> = {
-  seed: { amount: 15000, label: "Seed" },
-  growth: { amount: 45000, label: "Growth" },
-  enterprise: { amount: 150000, label: "Enterprise" },
-};
-
-function generateReference(userId: string, plan: string, companyId: string): string {
-  const timestamp = Date.now();
-  const random = Math.random().toString(36).slice(2, 8);
-  return `bizos-${plan}-${companyId.slice(0, 8)}-${timestamp}-${random}`;
+function json(body: unknown, status: number, origin: string) {
+  return new Response(JSON.stringify(body), { status, headers: cors(origin) })
 }
-
-// ============================================================
-// HANDLER
-// ============================================================
+function generateReference(userId: string, plan: string, companyId: string) {
+  return `bizos-${plan}-${companyId.slice(0,8)}-${Date.now()}-${crypto.randomUUID().slice(0,8)}`
+}
+async function rpc(url: string, key: string, name: string, body: Record<string, unknown>) {
+  return fetch(`${url}/rest/v1/rpc/${name}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', apikey: key, Authorization: `Bearer ${key}` },
+    body: JSON.stringify(body),
+  })
+}
 
 Deno.serve(async (req: Request) => {
-  const origin = req.headers.get('origin') || '';
-  const corsHeaders = getCorsHeaders(origin);
-
-  // Handle OPTIONS (CORS preflight)
-  if (req.method === "OPTIONS") {
-    return new Response(null, { status: 200, headers: corsHeaders });
-  }
-
+  const origin = req.headers.get('origin') || ''
+  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(origin) })
+  if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405, origin)
   try {
-    // 1. AUTHENTICATION
-    const authHeader = req.headers.get("Authorization");
-    if (!authHeader || !authHeader.startsWith("Bearer ")) {
-      return new Response(
-        JSON.stringify({ error: "Authentication required" }),
-        { status: 401, headers: corsHeaders }
-      );
+    const supabaseUrl = Deno.env.get('SUPABASE_URL')
+    const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
+    const anonKey = Deno.env.get('SUPABASE_ANON_KEY')
+    const paystackKey = Deno.env.get('PAYSTACK_SECRET_KEY')
+    const auth = req.headers.get('Authorization') || ''
+    if (!supabaseUrl || !serviceKey || !anonKey || !paystackKey) {
+      console.error('Payment function is missing server configuration')
+      return json({ error: 'Payment service is not configured' }, 500, origin)
+    }
+    if (!auth.startsWith('Bearer ')) return json({ error: 'Authentication required' }, 401, origin)
+    const userRes = await fetch(`${supabaseUrl}/auth/v1/user`, { headers: { apikey: anonKey, Authorization: auth } })
+    if (!userRes.ok) return json({ error: 'Invalid session' }, 401, origin)
+    const user = await userRes.json()
+    const body = await req.json().catch(() => ({}))
+    const plan = typeof body.plan === 'string' ? body.plan : ''
+    const companyId = typeof body.company_id === 'string' ? body.company_id : ''
+    if (!UUID_RE.test(companyId) || !PLAN_PRICES[plan]) return json({ error: 'A valid company and plan are required' }, 400, origin)
+
+    const reference = generateReference(user.id, plan, companyId)
+    const reserveRes = await rpc(supabaseUrl, serviceKey, 'reserve_paystack_checkout', {
+      p_company_id: companyId, p_user_id: user.id, p_plan: plan,
+      p_amount: PLAN_PRICES[plan].amount, p_reference: reference,
+    })
+    if (!reserveRes.ok) {
+      console.error('Checkout reservation failed', reserveRes.status)
+      return json({ error: 'Unable to reserve checkout. Please try again.' }, 503, origin)
+    }
+    const reservation = await reserveRes.json()
+    if (reservation?.status === 'pending_exists') {
+      return json({ error: 'A payment is already pending for this company. Complete it or contact support before starting another.', reference: reservation.reference }, 409, origin)
+    }
+    if (reservation?.status === 'company_access_denied') return json({ error: 'Company access denied' }, 403, origin)
+    if (reservation?.status === 'already_subscribed') return json({ error: 'Company is already subscribed to this plan' }, 409, origin)
+    if (reservation?.status !== 'reserved') return json({ error: 'Invalid checkout request' }, 400, origin)
+
+    let callbackUrl = 'https://bizos.vobels.com.ng/billing'
+    if (typeof body.callback_url === 'string') {
+      try {
+        const candidate = new URL(body.callback_url)
+        if (ALLOWED_ORIGINS.includes(candidate.origin)) callbackUrl = candidate.toString()
+      } catch { /* use the fixed BizOS billing return URL */ }
     }
 
-    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
-    const paystackKey = Deno.env.get("PAYSTACK_SECRET_KEY");
-
-    if (!paystackKey) {
-      console.error("PAYSTACK_SECRET_KEY not configured");
-      return new Response(
-        JSON.stringify({ error: "Payment service not configured" }),
-        { status: 500, headers: corsHeaders }
-      );
-    }
-
-    const userToken = authHeader.replace("Bearer ", "");
-
-    // Get authenticated user
-    const userRes = await fetch(`${supabaseUrl}/auth/v1/user`, {
-      headers: { apikey: anonKey, Authorization: `Bearer ${userToken}` },
-    });
-
-    if (!userRes.ok) {
-      return new Response(
-        JSON.stringify({ error: "Invalid session" }),
-        { status: 401, headers: corsHeaders }
-      );
-    }
-
-    const user = await userRes.json();
-    const { plan, company_id, callback_url } = await req.json();
-
-    // 2. VALIDATION
-    if (!plan || !company_id) {
-      return new Response(
-        JSON.stringify({ error: "Plan and company_id are required" }),
-        { status: 400, headers: corsHeaders }
-      );
-    }
-
-    if (!PLAN_PRICES[plan]) {
-      return new Response(
-        JSON.stringify({ error: "Invalid plan selected" }),
-        { status: 400, headers: corsHeaders }
-      );
-    }
-
-    const priceInfo = PLAN_PRICES[plan];
-
-    // 3. COMPANY VERIFICATION
-    const companyRes = await fetch(
-      `${supabaseUrl}/rest/v1/companies?id=eq.${company_id}&select=founder_id,company_name,subscription_tier`,
-      {
-        headers: {
-          "Content-Type": "application/json",
-          apikey: serviceKey,
-          Authorization: `Bearer ${serviceKey}`,
-        },
-      }
-    );
-
-    if (!companyRes.ok) {
-      return new Response(
-        JSON.stringify({ error: "Company not found" }),
-        { status: 404, headers: corsHeaders }
-      );
-    }
-
-    const companies = await companyRes.json();
-    if (!companies || companies.length === 0) {
-      return new Response(
-        JSON.stringify({ error: "Company not found" }),
-        { status: 404, headers: corsHeaders }
-      );
-    }
-
-    if (companies[0].founder_id !== user.id) {
-      return new Response(
-        JSON.stringify({ error: "You do not own this company" }),
-        { status: 403, headers: corsHeaders }
-      );
-    }
-
-    // 4. DUPLICATE PREVENTION
-    if (companies[0].subscription_tier === plan) {
-      return new Response(
-        JSON.stringify({ 
-          error: `Already on the ${plan} plan. Upgrade to a different plan.` 
-        }),
-        { status: 400, headers: corsHeaders }
-      );
-    }
-
-    const pendingCheck = await fetch(
-      `${supabaseUrl}/rest/v1/payments?company_id=eq.${company_id}&plan=eq.${plan}&status=eq.pending&select=reference,created_at`,
-      {
-        headers: {
-          "Content-Type": "application/json",
-          apikey: serviceKey,
-          Authorization: `Bearer ${serviceKey}`,
-        },
-      }
-    );
-    const pendingPayments = await pendingCheck.json();
-    
-    if (pendingPayments && pendingPayments.length > 0) {
-      const pending = pendingPayments[0];
-      const elapsed = Date.now() - new Date(pending.created_at).getTime();
-      const tenMinutes = 10 * 60 * 1000;
-      
-      if (elapsed < tenMinutes) {
-        return new Response(
-          JSON.stringify({ 
-            error: "A pending payment already exists. Please wait or contact support.",
-            reference: pending.reference,
-          }),
-          { status: 400, headers: corsHeaders }
-        );
-      }
-    }
-
-    // 5. CREATE PAYMENT
-    const reference = generateReference(user.id, plan, company_id);
-
-    const paystackRes = await fetch("https://api.paystack.co/transaction/initialize", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${paystackKey}`,
-      },
+    const paystackRes = await fetch('https://api.paystack.co/transaction/initialize', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${paystackKey}` },
       body: JSON.stringify({
         email: user.email,
-        amount: priceInfo.amount * 100,
-        currency: "NGN",
+        amount: PLAN_PRICES[plan].amount * 100,
+        currency: 'NGN',
         reference,
-        callback_url: callback_url || `${supabaseUrl}/functions/v1/paystack-payment`,
-        metadata: {
-          company_id,
-          plan,
-          user_id: user.id,
-          environment: Deno.env.get("ENVIRONMENT") || "production",
-          timestamp: new Date().toISOString(),
-        },
+        callback_url: callbackUrl,
+        metadata: { company_id: companyId, plan, user_id: user.id },
       }),
-    });
-
+    })
     if (!paystackRes.ok) {
-      const errBody = await paystackRes.text();
-      console.error("Paystack error:", errBody);
-      return new Response(
-        JSON.stringify({ error: "Payment initialization failed. Please try again." }),
-        { status: 502, headers: corsHeaders }
-      );
+      const errorText = await paystackRes.text()
+      console.error('Paystack initialization failed', paystackRes.status, errorText.slice(0,500))
+      await rpc(supabaseUrl, serviceKey, 'release_paystack_checkout', { p_reference: reference, p_user_id: user.id }).catch(() => null)
+      return json({ error: 'Payment initialization failed. Please try again.' }, 502, origin)
+    }
+    const paystackData = await paystackRes.json()
+    if (paystackData?.status !== true || typeof paystackData?.data?.authorization_url !== 'string') {
+      await rpc(supabaseUrl, serviceKey, 'release_paystack_checkout', { p_reference: reference, p_user_id: user.id }).catch(() => null)
+      return json({ error: 'Invalid response from payment provider' }, 502, origin)
     }
 
-    const paystackData = await paystackRes.json();
-
-    if (!paystackData.status || !paystackData.data?.authorization_url) {
-      console.error("Paystack invalid response:", paystackData);
-      return new Response(
-        JSON.stringify({ error: "Invalid response from payment provider" }),
-        { status: 502, headers: corsHeaders }
-      );
+    const stored = await fetch(`${supabaseUrl}/rest/v1/payments?reference=eq.${encodeURIComponent(reference)}&status=eq.pending`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, Prefer: 'return=minimal' },
+      body: JSON.stringify({ paystack_access_code: paystackData.data.access_code || null, updated_at: new Date().toISOString() }),
+    })
+    if (!stored.ok) {
+      console.error('Checkout access code could not be persisted', stored.status)
+      return json({ error: 'Payment checkout could not be prepared. Please contact support with your payment reference.', reference }, 502, origin)
     }
 
-    // 6. STORE PAYMENT BEFORE RETURNING THE CHECKOUT URL.
-    // The webhook only activates a subscription for a matching pending row.
-    const storePayment = await fetch(`${supabaseUrl}/rest/v1/payments`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        apikey: serviceKey,
-        Authorization: `Bearer ${serviceKey}`,
-        Prefer: "return=minimal",
-      },
-      body: JSON.stringify({
-        company_id,
-        user_id: user.id,
-        reference,
-        amount: priceInfo.amount,
-        currency: "NGN",
-        plan,
-        status: "pending",
-        paystack_access_code: paystackData?.data?.access_code || null,
-        created_at: new Date().toISOString(),
-      }),
-    });
-
-    if (!storePayment.ok) {
-      console.error("Could not persist pending payment record", storePayment.status);
-      return new Response(
-        JSON.stringify({ error: "Could not prepare the payment. Please try again." }),
-        { status: 502, headers: corsHeaders }
-      );
-    }
-
-    // ✅ Log audit event
     await fetch(`${supabaseUrl}/rest/v1/audit_logs`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        apikey: serviceKey,
-        Authorization: `Bearer ${serviceKey}`,
-      },
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: serviceKey, Authorization: `Bearer ${serviceKey}` },
       body: JSON.stringify({
-        company_id,
-        action: "payment.initiated",
-        actor: user.email || user.id,
-        actor_id: user.id,
-        details: `Plan: ${plan}, Reference: ${reference}, Amount: ${priceInfo.amount}`,
+        company_id: companyId, action: 'payment.initiated', actor: user.email || user.id,
+        actor_id: user.id, details: `Plan: ${plan}, Reference: ${reference}, Amount: ${PLAN_PRICES[plan].amount}`,
       }),
-    }).catch(() => {});
+    }).catch(() => null)
 
-    return new Response(
-      JSON.stringify({
-        success: true,
-        authorization_url: paystackData.data.authorization_url,
-        reference,
-        amount: priceInfo.amount,
-        plan: priceInfo.label,
-      }),
-      { status: 200, headers: corsHeaders }
-    );
-    
-  } catch (err) {
-    console.error("Payment initialization error:", err);
-    return new Response(
-      JSON.stringify({ error: err.message || "Payment initialization failed" }),
-      { status: 500, headers: getCorsHeaders(req.headers.get('origin') || '') }
-    );
+    return json({
+      success: true, authorization_url: paystackData.data.authorization_url,
+      reference, amount: PLAN_PRICES[plan].amount, plan: PLAN_PRICES[plan].label,
+    }, 200, origin)
+  } catch (error) {
+    console.error('Payment initialization error', error)
+    return json({ error: 'Payment initialization failed' }, 500, origin)
   }
-});
+})
