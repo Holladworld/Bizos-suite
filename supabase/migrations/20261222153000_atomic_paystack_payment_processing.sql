@@ -30,10 +30,10 @@ CREATE INDEX IF NOT EXISTS subscriptions_company_created_idx
 
 CREATE TABLE IF NOT EXISTS public.audit_logs (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  company_id uuid REFERENCES public.companies(id) ON DELETE SET NULL,
+  company_id uuid REFERENCES public.companies(id) ON DELETE RESTRICT,
   action text NOT NULL,
   actor text NOT NULL,
-  actor_id uuid REFERENCES auth.users(id) ON DELETE SET NULL,
+  actor_id uuid REFERENCES auth.users(id) ON DELETE RESTRICT,
   details text,
   created_at timestamptz NOT NULL DEFAULT now()
 );
