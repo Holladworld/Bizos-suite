@@ -37,7 +37,7 @@ Deno.serve(async (req: Request) => {
 
     const headers = { "Content-Type": "application/json", apikey: key, Authorization: `Bearer ${key}` };
     const query = new URL(`${url}/rest/v1/investor_invitations`);
-    query.searchParams.set("select", "id,company_id,invited_email,expires_at,status,companies!inner(id,name,country,currency,industry,governance_score,readiness_score)");
+    query.searchParams.set("select", "id,company_id,invited_email,expires_at,status,companies!inner(id,company_name,country,currency,industry,governance_score)");
     query.searchParams.set("token_hash", `eq.${await digest(token)}`);
     query.searchParams.set("status", "in.(pending,accepted)");
     query.searchParams.set("expires_at", `gt.${new Date().toISOString()}`);
@@ -64,7 +64,7 @@ Deno.serve(async (req: Request) => {
     if (!acceptRes.ok) return response({ error: "Unable to accept invitation" }, 500);
 
     const permissionsUrl = new URL(`${url}/rest/v1/investor_document_permissions`);
-    permissionsUrl.searchParams.set("select", "can_view,can_download,governance_documents!inner(id,label,category,status,file_name,file_url,created_at,updated_at)");
+    permissionsUrl.searchParams.set("select", "can_view,can_download,governance_documents!inner(id,document_name,category,status,file_url,updated_at)");
     permissionsUrl.searchParams.set("invitation_id", `eq.${invite.id}`);
     permissionsUrl.searchParams.set("can_view", "eq.true");
     const permissionRes = await fetch(permissionsUrl, { headers });
@@ -72,7 +72,7 @@ Deno.serve(async (req: Request) => {
     const permissions = await permissionRes.json();
     const documents = await Promise.all((Array.isArray(permissions) ? permissions : []).map(async (permission: Record<string, any>) => {
       const doc = permission.governance_documents;
-      if (!doc || doc.status !== "verified") return null;
+      if (!doc || doc.status !== "Verified") return null;
       const path = typeof doc.file_url === "string" ? doc.file_url : "";
       let signed_url: string | null = null;
       if (path && path.startsWith(`${invite.company_id}/`) && !path.includes("..") && !path.startsWith("/") && !/^https?:\/\//i.test(path)) {
@@ -84,9 +84,9 @@ Deno.serve(async (req: Request) => {
           if (typeof signed.signedURL === "string") signed_url = new URL(signed.signedURL, url).toString();
         }
       }
-      return { id: doc.id, label: doc.label, category: doc.category, status: doc.status, file_name: doc.file_name, created_at: doc.created_at, updated_at: doc.updated_at, can_view: true, can_download: permission.can_download === true, signed_url };
+      return { id: doc.id, label: doc.document_name, category: doc.category, status: doc.status, file_name: doc.document_name, updated_at: doc.updated_at, can_view: true, can_download: permission.can_download === true, signed_url };
     }));
-    const company = invite.companies;
+    const company = { ...invite.companies, name: invite.companies.company_name };
     const logRes = await fetch(`${url}/rest/v1/data_access_logs`, {
       method: "POST", headers: { ...headers, Prefer: "return=minimal" },
       body: JSON.stringify({ company_id: company.id, action: "investor_invitation_access", user_agent: req.headers.get("user-agent") || null }),
