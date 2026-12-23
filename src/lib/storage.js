@@ -38,35 +38,19 @@ const MAGIC_BYTES = {
   gif: [0x47, 0x49, 0x46, 0x38],
 }
 
-function validateMagicBytes(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = (e) => {
-      const bytes = new Uint8Array(e.target.result)
-      let isValid = false
-      for (const [type, signature] of Object.entries(MAGIC_BYTES)) {
-        let match = true
-        for (let i = 0; i < signature.length; i++) {
-          if (bytes[i] !== signature[i]) { match = false; break }
-        }
-        if (match) { isValid = true; break }
-      }
-      if (!isValid) {
-        const isText = bytes.every(b => b >= 32 && b <= 126 || b === 10 || b === 13)
-        if (isText) isValid = true
-      }
-      resolve(isValid)
-    }
-    reader.onerror = () => reject(new Error('Failed to read file'))
-    reader.readAsArrayBuffer(file.slice(0, 16))
-  })
+async function validateMagicBytes(file) {
+  const bytes = new Uint8Array(await file.slice(0, 16).arrayBuffer())
+  for (const signature of Object.values(MAGIC_BYTES)) {
+    if (signature.every((byte, index) => bytes[index] === byte)) return true
+  }
+  return bytes.length > 0 && bytes.every(byte => byte >= 32 && byte <= 126 || byte === 10 || byte === 13)
 }
 
 // ============================================================
 // FILE VALIDATION
 // ============================================================
 
-async function validateFile(file) {
+export async function validateFile(file) {
   if (!file) throw new Error('No file provided')
   if (file.size > STORAGE_LIMITS.MAX_FILE_SIZE) {
     throw new Error(`File size exceeds ${STORAGE_LIMITS.MAX_FILE_SIZE_MB}MB limit`)

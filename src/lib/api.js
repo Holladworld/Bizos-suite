@@ -1,6 +1,5 @@
 import { supabase } from '../lib/supabase'
 import { recalculateScore } from '../lib/governanceScore'
-import { logAuditEvent } from '../lib/audit'
 import { uploadFile, STORAGE_LIMITS } from '../lib/storage'
 
 // src/lib/api.js - Add rate limiting wrapper
@@ -32,7 +31,7 @@ export const companiesApi = {
   async listPublic() {
     const { data, error } = await supabase
       .from('companies')
-      .select('id, name, slug, country, currency, industry, governance_score, readiness_score')
+      .select('id, company_name, country, currency, industry, governance_score, public_visibility')
       .eq('public_visibility', true)
       .order('created_at', { ascending: false })
     return error ? handleError(error) : { data, error: null }
@@ -43,14 +42,9 @@ export const companiesApi = {
     return error ? handleError(error) : { data, error: null }
   },
 
-  async getBySlug(slug) {
-    const { data, error } = await supabase
-      .from('companies')
-      .select('id, name, slug, country, currency, industry, governance_score, readiness_score')
-      .eq('slug', slug)
-      .eq('public_visibility', true)
-      .maybeSingle()
-    return error ? handleError(error) : { data, error: null }
+  // Live companies have no slug or readiness_score columns.
+  async getBySlug() {
+    return handleError({ message: 'Public company slugs are not configured in the BizOS database yet.' })
   },
 
   async create(payload) {
@@ -58,7 +52,7 @@ export const companiesApi = {
     if (!user) return handleError({ message: 'Not authenticated' })
     const { data, error } = await supabase
       .from('companies')
-      .insert({ ...payload, owner_id: user.id })
+      .insert({ company_name: payload.company_name || payload.name, founder_id: user.id, business_name: payload.business_name || null, website_url: payload.website_url || null, logo_url: payload.logo_url || null, country: payload.country || 'Nigeria', currency: payload.currency || 'NGN', corporate_address: payload.corporate_address || null, industry: payload.industry || null, rc_number: payload.rc_number || null, tin_number: payload.tin_number || null, scuml_number: payload.scuml_number || null })
       .select()
       .single()
     return error ? handleError(error) : { data, error: null }
@@ -67,10 +61,17 @@ export const companiesApi = {
   async update(id, payload) {
     const { data, error } = await supabase
       .from('companies')
-      .update({ ...payload, updated_at: new Date().toISOString() })
+      .update({ company_name: payload.company_name || payload.name, business_name: payload.business_name, website_url: payload.website_url, logo_url: payload.logo_url, country: payload.country, currency: payload.currency, corporate_address: payload.corporate_address, industry: payload.industry, rc_number: payload.rc_number, tin_number: payload.tin_number, scuml_number: payload.scuml_number, public_visibility: payload.public_visibility })
       .eq('id', id)
       .select()
       .single()
+    if (!error && data && (payload.country !== undefined || payload.industry !== undefined)) {
+      try {
+        await recalculateScore(id)
+      } catch (scoreError) {
+        console.error('Governance score recalculation failed after company profile update:', scoreError)
+      }
+    }
     return error ? handleError(error) : { data, error: null }
   },
 
@@ -79,7 +80,7 @@ export const companiesApi = {
     const newVal = !current?.public_visibility
     const { data, error } = await supabase
       .from('companies')
-      .update({ public_visibility: newVal, updated_at: new Date().toISOString() })
+      .update({ public_visibility: newVal })
       .eq('id', id)
       .select()
       .single()
@@ -102,19 +103,15 @@ export const documentsApi = {
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) throw new Error('Not authenticated')
     
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('company_id')
-      .eq('id', user.id)
-      .single()
-    
-    // Admin can access all
+    const { data: profile, error: profileError } = await supabase.from('profiles').select('role').eq('id', user.id).maybeSingle()
+    if (profileError) throw profileError
     if (profile?.role === 'admin') return true
-    
-    // Check if user belongs to this company
-    if (profile?.company_id !== companyId) {
-      throw new Error('Unauthorized access to this company\'s documents')
-    }
+    const { data: owned, error: ownerError } = await supabase.from('companies').select('id').eq('id', companyId).eq('founder_id', user.id).maybeSingle()
+    if (ownerError) throw ownerError
+    if (owned) return true
+    const { data: membership, error: membershipError } = await supabase.from('staff_members').select('id').eq('company_id', companyId).eq('user_id', user.id).maybeSingle()
+    if (membershipError) throw membershipError
+    if (!membership) throw new Error("Unauthorized access to this company's documents")
     return true
   },
 
@@ -133,8 +130,8 @@ export const documentsApi = {
   async queue() {
     const { data, error } = await supabase
       .from('governance_documents')
-      .select('*, companies!inner(name)')
-      .order('created_at', { ascending: false })
+      .select('*, companies!inner(company_name)')
+      .order('updated_at', { ascending: false })
     return error ? handleError(error) : { data, error: null }
   },
 
@@ -287,13 +284,6 @@ export const documentsApi = {
       .eq('id', user?.id)
       .maybeSingle()
 
-    // ✅ Set status based on role
-    // Staff uploads → 'pending_founder_review'
-    // Founder uploads → 'uploaded'
-    const status = profile?.role === 'staff' 
-      ? 'pending_founder_review' 
-      : 'uploaded'
-
     // Sanitize file name
     const sanitizedName = (file?.name || `${label.toLowerCase().replace(/\s+/g, '-')}.pdf`)
       .replace(/[^a-zA-Z0-9.\s-]/g, '')
@@ -312,14 +302,9 @@ export const documentsApi = {
         .from('governance_documents')
         .insert({
           company_id,
-          label,
-          category,
-          status: status, // ✅ Dynamic status based on role
+          document_name: label,
+          category: String(category),
           file_url: path,
-          file_name: sanitizedName,
-          uploaded_by: uploaded_by || profile?.full_name || 'Founder',
-          uploaded_by_id: user?.id,
-          uploaded_by_role: profile?.role || 'founder', // ✅ Track who uploaded
         })
         .select()
         .single()
@@ -338,15 +323,6 @@ export const documentsApi = {
           entityType: 'document',
           entityId: data.id,
           targetId: company_id,
-        })
-
-        await logAuditEvent({ 
-          company_id, 
-          document_id: data.id, 
-          action: 'Uploaded', 
-          actor: uploaded_by || 'Founder', 
-          actor_id: user?.id,
-          details: `File: ${sanitizedName}, Size: ${(file.size / 1024).toFixed(1)}KB`
         })
       }
       
@@ -371,12 +347,6 @@ export const documentsApi = {
       .single()
     if (!error && data?.company_id) {
       await recalculateScore(data.company_id)
-      await logAuditEvent({ 
-        company_id: data.company_id, 
-        document_id: id, 
-        action: `Status changed to ${status}`, 
-        details: extra.reject_reason 
-      })
       
       // ✅ Add activity stamp for status change
       await activityApi.addActivity({
@@ -399,7 +369,7 @@ export const documentsApi = {
     const { data, error } = await supabase
       .from('governance_documents')
       .update({ 
-        status: 'verified', 
+        status: 'Verified', 
         verified_by: user?.id, 
         verified_at: new Date().toISOString(), 
         updated_at: new Date().toISOString() 
@@ -409,13 +379,6 @@ export const documentsApi = {
       .single()
     if (!error && data?.company_id) {
       await recalculateScore(data.company_id)
-      await logAuditEvent({ 
-        company_id: data.company_id, 
-        document_id: id, 
-        action: 'Platform Verified', 
-        actor: 'Platform Admin', 
-        actor_id: user?.id 
-      })
       
       await activityApi.addActivity({
         companyId: data.company_id,
@@ -423,7 +386,7 @@ export const documentsApi = {
         actorName: 'Platform Admin',
         actorRole: 'admin',
         actionType: 'document_approved',
-        actionDetails: `Verified ${data.label}`,
+        actionDetails: `Verified ${data.document_name}`,
         entityType: 'document',
         entityId: id,
         targetId: data.company_id,
@@ -436,7 +399,7 @@ export const documentsApi = {
     const { data, error } = await supabase
       .from('governance_documents')
       .update({ 
-        status: 'rejected', 
+        status: 'Rejected', 
         reject_reason: reason, 
         updated_at: new Date().toISOString() 
       })
@@ -445,12 +408,6 @@ export const documentsApi = {
       .single()
     if (!error && data?.company_id) {
       await recalculateScore(data.company_id)
-      await logAuditEvent({ 
-        company_id: data.company_id, 
-        document_id: id, 
-        action: 'Rejected', 
-        details: reason 
-      })
       
       await activityApi.addActivity({
         companyId: data.company_id,
@@ -458,7 +415,7 @@ export const documentsApi = {
         actorName: 'Platform Admin',
         actorRole: 'admin',
         actionType: 'document_rejected',
-        actionDetails: `Rejected ${data.label}: ${reason}`,
+        actionDetails: `Rejected ${data.document_name}: ${reason}`,
         entityType: 'document',
         entityId: id,
         targetId: data.company_id,
@@ -472,11 +429,6 @@ export const documentsApi = {
     const { error } = await supabase.from('governance_documents').delete().eq('id', id)
     if (!error && data?.company_id) {
       await recalculateScore(data.company_id)
-      await logAuditEvent({ 
-        company_id: data.company_id, 
-        document_id: id, 
-        action: 'Deleted' 
-      })
     }
     return error ? handleError(error) : { error: null }
   },
@@ -492,7 +444,7 @@ export const documentsApi = {
       .from('governance_documents')
       .select('*')
       .eq('company_id', companyId)
-      .eq('status', 'pending_founder_review')
+      .in('status', ['Pending Review', 'Draft Pending Review'])
       .order('created_at', { ascending: false })
     return error ? handleError(error) : { data, error: null }
   },
@@ -503,7 +455,7 @@ export const documentsApi = {
       .from('governance_documents')
       .select('*')
       .eq('company_id', companyId)
-      .eq('uploaded_by_id', userId)
+      .eq('uploaded_by', userId)
       .order('created_at', { ascending: false })
     return error ? handleError(error) : { data, error: null }
   },
@@ -514,7 +466,7 @@ export const documentsApi = {
     const { data, error } = await supabase
       .from('governance_documents')
       .update({ 
-        status: 'uploaded', 
+        status: 'Uploaded', 
         founder_approved_at: new Date().toISOString(),
         updated_at: new Date().toISOString() 
       })
@@ -524,12 +476,6 @@ export const documentsApi = {
       
     if (!error && data?.company_id) {
       await recalculateScore(data.company_id)
-      await logAuditEvent({ 
-        company_id: data.company_id, 
-        document_id: id, 
-        action: 'Founder Approved Staff Upload',
-        details: `Document approved by founder for verification`
-      })
       
       await activityApi.addActivity({
         companyId: data.company_id,
@@ -537,10 +483,10 @@ export const documentsApi = {
         actorName: 'Founder',
         actorRole: 'founder',
         actionType: 'document_approved',
-        actionDetails: `Approved ${data.label} for platform verification`,
+        actionDetails: `Approved ${data.document_name} for platform verification`,
         entityType: 'document',
         entityId: id,
-        targetId: data.uploaded_by_id,
+        targetId: data.uploaded_by,
       })
     }
     return error ? handleError(error) : { data, error: null }
@@ -552,7 +498,7 @@ export const documentsApi = {
     const { data, error } = await supabase
       .from('governance_documents')
       .update({ 
-        status: 'rejected', 
+        status: 'Rejected', 
         reject_reason: reason,
         founder_rejected_at: new Date().toISOString(),
         updated_at: new Date().toISOString() 
@@ -568,10 +514,10 @@ export const documentsApi = {
         actorName: 'Founder',
         actorRole: 'founder',
         actionType: 'document_rejected',
-        actionDetails: `Rejected ${data.label}: ${reason}`,
+        actionDetails: `Rejected ${data.document_name}: ${reason}`,
         entityType: 'document',
         entityId: id,
-        targetId: data.uploaded_by_id,
+        targetId: data.uploaded_by,
       })
     }
     return error ? handleError(error) : { data, error: null }
@@ -600,7 +546,7 @@ export const documentPermissionsApi = {
       // Get document details for activity
       const { data: doc } = await supabase
         .from('governance_documents')
-        .select('company_id, label')
+        .select('company_id, document_name')
         .eq('id', documentId)
         .single()
       
@@ -618,7 +564,7 @@ export const documentPermissionsApi = {
           actorName: 'Founder',
           actorRole: 'founder',
           actionType: 'permission_granted',
-          actionDetails: `Granted ${permissionType} permission to ${staff?.full_name || staffId} for ${doc.label}`,
+          actionDetails: `Granted ${permissionType} permission to ${staff?.full_name || staffId} for ${doc.document_name}`,
           entityType: 'document',
           entityId: documentId,
           targetId: staffId,
@@ -770,17 +716,17 @@ export const teamChatApi = {
 
 export const agentsApi = {
   async list() {
-    const { data, error } = await supabase.from('agent_partners').select('*').order('created_at', { ascending: false })
+    const { data, error } = await supabase.from('agents').select('*').order('created_at', { ascending: false })
     return error ? handleError(error) : { data, error: null }
   },
-
   async create(payload) {
-    const { data, error } = await supabase.from('agent_partners').insert(payload).select().single()
+    const allowed = Object.fromEntries(['full_name','email','phone','country','commission_rate','status'].filter((key) => payload[key] !== undefined).map((key) => [key, payload[key]]))
+    const { data, error } = await supabase.from('agents').insert(allowed).select().single()
     return error ? handleError(error) : { data, error: null }
   },
-
   async update(id, payload) {
-    const { data, error } = await supabase.from('agent_partners').update(payload).eq('id', id).select().single()
+    const allowed = Object.fromEntries(['full_name','email','phone','country','commission_rate','status'].filter((key) => payload[key] !== undefined).map((key) => [key, payload[key]]))
+    const { data, error } = await supabase.from('agents').update(allowed).eq('id', id).select().single()
     return error ? handleError(error) : { data, error: null }
   },
 }
@@ -793,7 +739,7 @@ export const agentRequestsApi = {
   async list() {
     const { data, error } = await supabase
       .from('agent_requests')
-      .select('*, companies!inner(name), lawyers(name)')
+      .select('*, companies!inner(company_name)')
       .order('created_at', { ascending: false })
     return error ? handleError(error) : { data, error: null }
   },
@@ -820,7 +766,7 @@ export const agentRequestsApi = {
   async assign(id, agentId) {
     const { data, error } = await supabase
       .from('agent_requests')
-      .update({ agent_id: agentId, status: 'Assigned', assigned_date: new Date().toISOString() })
+      .update({ agent_id: agentId, status: 'assigned', assigned_at: new Date().toISOString() })
       .eq('id', id)
       .select()
       .single()
@@ -830,7 +776,7 @@ export const agentRequestsApi = {
   async uploadDraft(id) {
     const { data, error } = await supabase
       .from('agent_requests')
-      .update({ status: 'Client Review', draft_uploaded_date: new Date().toISOString() })
+      .update({ status: 'client_review', draft_uploaded_at: new Date().toISOString() })
       .eq('id', id)
       .select()
       .single()
@@ -840,7 +786,7 @@ export const agentRequestsApi = {
   async approve(id) {
     const { data, error } = await supabase
       .from('agent_requests')
-      .update({ status: 'Finalized', client_approved_date: new Date().toISOString() })
+      .update({ status: 'completed', client_approved_at: new Date().toISOString(), completed_at: new Date().toISOString() })
       .eq('id', id)
       .select()
       .single()
@@ -858,15 +804,15 @@ export const accessRequestsApi = {
       .from('access_requests')
       .select('*')
       .eq('company_id', companyId)
-      .order('created_at', { ascending: false })
+      .order('requested_at', { ascending: false })
     return error ? handleError(error) : { data, error: null }
   },
 
   async listAll() {
     const { data, error } = await supabase
       .from('access_requests')
-      .select('*, companies!inner(name)')
-      .order('created_at', { ascending: false })
+      .select('*, companies!inner(company_name)')
+      .order('requested_at', { ascending: false })
     return error ? handleError(error) : { data, error: null }
   },
 
@@ -878,7 +824,7 @@ export const accessRequestsApi = {
   async approve(id) {
     const { data, error } = await supabase
       .from('access_requests')
-      .update({ status: 'Approved', updated_at: new Date().toISOString() })
+      .update({ status: 'Approved' })
       .eq('id', id)
       .select()
       .single()
@@ -888,7 +834,7 @@ export const accessRequestsApi = {
   async deny(id) {
     const { data, error } = await supabase
       .from('access_requests')
-      .update({ status: 'Denied', updated_at: new Date().toISOString() })
+      .update({ status: 'Denied' })
       .eq('id', id)
       .select()
       .single()
@@ -897,7 +843,7 @@ export const accessRequestsApi = {
 
   async setStatus(id, status, accountStatus) {
     const payload = { status }
-    if (accountStatus) payload.account_status = accountStatus
+    
     const { data, error } = await supabase
       .from('access_requests')
       .update(payload)
@@ -914,51 +860,85 @@ export const accessRequestsApi = {
 
 export const vaultApi = {
   async listTokens(companyId) {
-    const { data, error } = await supabase
-      .from('investor_tokens')
-      .select('*')
-      .eq('company_id', companyId)
-      .order('created_at', { ascending: false })
-    return error ? handleError(error) : { data, error: null }
+    const { data, error } = await supabase.functions.invoke('investor-invitations', {
+      body: { operation: 'list', company_id: companyId },
+    })
+    if (error) return handleError(error)
+    return { data: (data?.invitations || []).map((invite) => ({
+      id: invite.id,
+      investor_email: invite.invited_email,
+      status: invite.status,
+      expires_at: invite.expires_at,
+      created_at: invite.created_at,
+      permissions: invite.investor_document_permissions || [],
+      view_count: 0,
+    })), error: null }
   },
 
-  async createToken(companyId, investorEmail, investorName) {
-    const { data, error } = await supabase
-      .from('investor_tokens')
-      .insert({ company_id: companyId, investor_email: investorEmail, investor_name: investorName })
-      .select()
-      .single()
-    return error ? handleError(error) : { data, error: null }
+  async createToken(companyId, investorEmail, investorName, documentIds = [], downloadDocumentIds = []) {
+    if (!Array.isArray(documentIds) || documentIds.length === 0) {
+      return handleError({ message: 'Select at least one verified document to share.' })
+    }
+    const { data, error } = await supabase.functions.invoke('investor-invitations', {
+      body: {
+        operation: 'create',
+        company_id: companyId,
+        email: investorEmail,
+        document_ids: documentIds,
+        download_document_ids: downloadDocumentIds,
+        expires_in_days: 7,
+      },
+    })
+    if (error) return handleError(error)
+    if (!data?.invitation || !data?.token) return handleError({ message: 'Invitation could not be created.' })
+    return {
+      data: {
+        ...data.invitation,
+        id: data.invitation.id,
+        token: data.token,
+        invite_url: `${window.location.origin}/investor/vault/${data.token}`,
+        investor_email: data.invitation.invited_email,
+      },
+      error: null,
+    }
   },
 
-  async revokeToken(id) {
-    const { data, error } = await supabase
-      .from('investor_tokens')
-      .update({ status: 'revoked' })
-      .eq('id', id)
-      .select()
-      .single()
-    return error ? handleError(error) : { data, error: null }
+  async revokeToken(id, companyId) {
+    const { data, error } = await supabase.functions.invoke('investor-invitations', {
+      body: { operation: 'revoke', company_id: companyId, invitation_id: id },
+    })
+    return error ? handleError(error) : { data: data?.invitation || null, error: null }
   },
 
   async validateToken(token) {
-    const { data, error } = await supabase
-      .from('investor_tokens')
-      .select('*, companies(*)')
-      .eq('token', token)
-      .eq('status', 'active')
-      .maybeSingle()
-    return error ? handleError(error) : { data, error: null }
-  },
-
-  async getVerifiedDocs(companyId) {
-    const { data, error } = await supabase
-      .from('governance_documents')
-      .select('*')
-      .eq('company_id', companyId)
-      .in('status', ['verified', 'awaiting'])
-      .order('category', { ascending: true })
-    return error ? handleError(error) : { data, error: null }
+    if (!token || !/^[a-f0-9]{64}$/i.test(token)) {
+      return handleError({ message: 'Invalid or expired invitation' })
+    }
+    const { data, error } = await supabase.functions.invoke('vault-access', { body: { token } })
+    if (error) {
+      // Supabase FunctionsHttpError carries the Edge Function Response in context.
+      // Preserve its safe, user-facing reason so a wrong signed-in account can switch.
+      let message = error.message || 'Unable to validate investor invitation'
+      try {
+        const responseBody = await error.context?.json()
+        if (typeof responseBody?.error === 'string' && responseBody.error.trim()) {
+          message = responseBody.error
+        }
+      } catch {
+        // Keep the SDK message when the response body is unavailable or already consumed.
+      }
+      return handleError({ message })
+    }
+    if (!data?.company) return handleError({ message: 'Invalid or expired invitation' })
+    return {
+      data: {
+        companies: data.company,
+        investor_email: data.investor?.email || null,
+        expires_at: data.invitation?.expires_at || null,
+        documents: data.documents || [],
+      },
+      error: null,
+    }
   },
 }
 
@@ -978,39 +958,18 @@ export const subscriptionsApi = {
     return error ? handleError(error) : { data, error: null }
   },
 
-  async createOrUpgrade(companyId, plan) {
-    const { data: existing } = await supabase.from('subscriptions').select('id').eq('company_id', companyId).maybeSingle()
-    if (existing) {
-      const { data, error } = await supabase
-        .from('subscriptions')
-        .update({ plan, status: 'active', renewal_date: new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0] })
-        .eq('id', existing.id)
-        .select()
-        .single()
-      return error ? handleError(error) : { data, error: null }
-    }
-    const { data, error } = await supabase
-      .from('subscriptions')
-      .insert({ company_id: companyId, plan, status: 'active', renewal_date: new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0] })
-      .select()
-      .single()
-    return error ? handleError(error) : { data, error: null }
+  async createOrUpgrade() {
+    return handleError({ message: 'Subscriptions are activated only after verified payment. Start checkout to change plans.' })
   },
 
-  async cancel(id) {
-    const { data, error } = await supabase
-      .from('subscriptions')
-      .update({ status: 'canceled' })
-      .eq('id', id)
-      .select()
-      .single()
-    return error ? handleError(error) : { data, error: null }
+  async cancel() {
+    return handleError({ message: 'Subscription cancellation is not available in the current billing workflow. Contact support.' })
   },
 
   async list() {
     const { data, error } = await supabase
       .from('subscriptions')
-      .select('*, companies!inner(name)')
+      .select('*, companies!inner(company_name)')
       .order('created_at', { ascending: false })
     return error ? handleError(error) : { data, error: null }
   },
@@ -1023,22 +982,16 @@ export const subscriptionsApi = {
 export const tokensApi = {
   async getWallet(companyId) {
     const { data, error } = await supabase
-      .from('token_purchases')
-      .select('token_count, status')
+      .from('service_tokens')
+      .select('quantity, used')
       .eq('company_id', companyId)
-      .eq('status', 'completed')
+      .maybeSingle()
     if (error) return handleError(error)
-    const available = data?.reduce((sum, r) => sum + r.token_count, 0) || 0
-    return { data: { available }, error: null }
+    return { data: { available: Math.max(0, (data?.quantity || 0) - (data?.used || 0)) }, error: null }
   },
 
-  async purchase(companyId, tokenCount, amount) {
-    const { data, error } = await supabase
-      .from('token_purchases')
-      .insert({ company_id: companyId, token_count: tokenCount, amount, status: 'completed' })
-      .select()
-      .single()
-    return error ? handleError(error) : { data, error: null }
+  async purchase() {
+    return handleError({ message: 'Token purchases are not enabled in the current BizOS database.' })
   },
 }
 
@@ -1064,7 +1017,7 @@ export const invoicesApi = {
 export const staffApi = {
   async list(companyId) {
     const { data, error } = await supabase
-      .from('staff')
+      .from('staff_members')
       .select('*')
       .eq('company_id', companyId)
       .order('created_at', { ascending: false })
@@ -1072,17 +1025,20 @@ export const staffApi = {
   },
 
   async create(payload) {
-    const { data, error } = await supabase.from('staff').insert(payload).select().single()
+    const { profile_id, ...rest } = payload
+    const { data, error } = await supabase.from('staff_members')
+      .insert({ ...rest, user_id: payload.user_id || profile_id })
+      .select().single()
     return error ? handleError(error) : { data, error: null }
   },
 
   async update(id, payload) {
-    const { data, error } = await supabase.from('staff').update(payload).eq('id', id).select().single()
+    const { data, error } = await supabase.from('staff_members').update(payload).eq('id', id).select().single()
     return error ? handleError(error) : { data, error: null }
   },
 
   async remove(id) {
-    const { error } = await supabase.from('staff').delete().eq('id', id)
+    const { error } = await supabase.from('staff_members').delete().eq('id', id)
     return error ? handleError(error) : { error: null }
   },
 }
@@ -1101,12 +1057,15 @@ export const profilesApi = {
     const { data, error } = await supabase.rpc('update_profile_safe', {
       p_full_name: payload.full_name ?? null,
       p_phone: payload.phone ?? null,
-      p_id_verification: payload.id_verification ?? null,
-      p_company_id: payload.company_id ?? null,
+      p_id_type: payload.id_type ?? null,
+      p_id_number: payload.id_number ?? null,
+      p_home_address: payload.home_address ?? null,
     })
-    if (error) return handleError(error)
+    if (error) throw error
+    if (data?.error) throw new Error(data.error)
     const { data: fresh, error: fetchErr } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle()
-    return fetchErr ? handleError(fetchErr) : { data: fresh, error: null }
+    if (fetchErr) throw fetchErr
+    return { data: fresh, error: null }
   },
 
   async create(payload) {
@@ -1121,27 +1080,27 @@ export const profilesApi = {
 
 export const agentsLegacyApi = {
   async list() {
-    const { data, error } = await supabase.from('lawyers').select('*').order('created_at', { ascending: false })
+    const { data, error } = await supabase.from('agents').select('*').order('created_at', { ascending: false })
     return error ? handleError(error) : { data, error: null }
   },
-
   async invite(payload) {
-    const { data: { user } } = await supabase.auth.getUser()
-    const { data, error } = await supabase
-      .from('lawyers')
-      .insert({ ...payload, invited_by: user?.id, status: 'invited' })
-      .select()
-      .single()
+    const { data, error } = await supabase.from('agents').insert({
+      full_name: payload.full_name || payload.name,
+      email: payload.email,
+      phone: payload.phone,
+      country: payload.country,
+      commission_rate: payload.commission_rate ?? 20,
+      status: 'active',
+    }).select().single()
     return error ? handleError(error) : { data, error: null }
   },
-
   async update(id, payload) {
-    const { data, error } = await supabase.from('lawyers').update(payload).eq('id', id).select().single()
+    const allowed = Object.fromEntries(['full_name','email','phone','country','commission_rate','status'].filter((key) => payload[key] !== undefined).map((key) => [key, payload[key]]))
+    const { data, error } = await supabase.from('agents').update(allowed).eq('id', id).select().single()
     return error ? handleError(error) : { data, error: null }
   },
-
   async remove(id) {
-    const { error } = await supabase.from('lawyers').delete().eq('id', id)
+    const { error } = await supabase.from('agents').delete().eq('id', id)
     return error ? handleError(error) : { error: null }
   },
 }
@@ -1151,14 +1110,8 @@ export const agentsLegacyApi = {
 // ============================================================
 
 export const companiesVerificationApi = {
-  async setStatus(companyId, status) {
-    const { data, error } = await supabase
-      .from('companies')
-      .update({ verification_status: status, updated_at: new Date().toISOString() })
-      .eq('id', companyId)
-      .select()
-      .single()
-    return error ? handleError(error) : { data, error: null }
+  async setStatus() {
+    return handleError({ message: 'Company verification status is not a field in the current BizOS database.' })
   },
 }
 
@@ -1203,260 +1156,82 @@ export const paymentsApi = {
 // ============================================================
 
 export const countryApi = {
-  // Get country-specific documents
-  async getCountryDocuments(country) {
-    const { data, error } = await supabase
-      .from('country_documents')
-      .select('*')
-      .eq('country', country)
-      .order('category', { ascending: true })
-    return error ? handleError(error) : { data, error: null }
+  async getCountryDocuments() {
+    return { data: [], error: null }
   },
-
-  // Get user's country
   async getUserCountry(userId) {
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('country')
-      .eq('id', userId)
-      .maybeSingle()
-    return error ? handleError(error) : { data: data?.country || 'Nigeria', error: null }
+    const { data: owned, error: ownerError } = await supabase.from('companies').select('country').eq('founder_id', userId).maybeSingle()
+    if (ownerError) return handleError(ownerError)
+    if (owned) return { data: owned.country || 'Nigeria', error: null }
+    const { data: membership, error } = await supabase.from('staff_members').select('companies(country)').eq('user_id', userId).limit(1).maybeSingle()
+    if (error) return handleError(error)
+    return { data: membership?.companies?.country || 'Nigeria', error: null }
   },
-
-  // Update user's country
   async updateUserCountry(userId, country) {
-    const { data, error } = await supabase
-      .from('profiles')
-      .update({ country })
-      .eq('id', userId)
-      .select()
-      .single()
+    const { data, error } = await supabase.from('companies').update({ country }).eq('founder_id', userId).select().maybeSingle()
+    if (!error && data?.id) {
+      try {
+        await recalculateScore(data.id)
+      } catch (scoreError) {
+        console.error('Governance score recalculation failed after country update:', scoreError)
+      }
+    }
     return error ? handleError(error) : { data, error: null }
   },
 }
-
-// Add this after the existing APIs in src/lib/api.js
 
 // ============================================================
 // AGENT MARKETPLACE API
 // ============================================================
 
 export const agentMarketplaceApi = {
-  // ✅ Get all available agents (for founders)
-  async getAvailableAgents(country = null, specialty = null) {
-    let query = supabase
-      .from('lawyers')
-      .select('*')
-      .eq('is_available', true)
-      .eq('verification_status', 'verified')
-      .order('rating', { ascending: false })
-
-    if (country) {
-      query = query.contains('countries', [country])
-    }
-    if (specialty) {
-      query = query.contains('specialties', [specialty])
-    }
-
-    const { data, error } = await query
+  async getAvailableAgents() {
+    const { data, error } = await supabase.from('public_agent_directory')
+      .select('id,full_name,country,status,created_at')
+      .eq('status', 'active')
+      .order('full_name')
     return error ? handleError(error) : { data, error: null }
   },
-
-  // ✅ Register as an agent (lawyer)
   async register(payload) {
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) return handleError({ message: 'Not authenticated' })
-
-    const { data, error } = await supabase
-      .from('lawyers')
-      .insert({
-        name: payload.name,
-        email: payload.email,
+    const { data, error } = await supabase.functions.invoke('agent-application', {
+      body: {
+        full_name: payload.full_name || payload.name,
         phone: payload.phone,
-        country: payload.country,
-        countries: payload.countries || [payload.country],
-        languages: payload.languages || ['English'],
-        bio: payload.bio,
-        experience_years: parseInt(payload.experience_years) || 0,
-        specialties: payload.specialties || [],
-        hourly_rate: parseFloat(payload.hourly_rate) || 50,
-        currency: payload.currency || 'USD',
-        verification_documents: payload.verification_documents || {},
-        invited_by: user.id,
-        status: 'invited',
-        verification_status: 'pending',
-        is_available: true,
-      })
-      .select()
-      .single()
+        country: payload.country || 'Nigeria',
+      },
+    })
+    return error ? handleError(error) : { data: data?.agent || null, error: null }
+  },
+  async applyToProject(agentId, companyId, documentName, message) {
+    const { data, error } = await supabase.from('agent_requests').insert({
+      agent_id: agentId, company_id: companyId, document_name: documentName, founder_message: message || null, status: 'open',
+    }).select().single()
     return error ? handleError(error) : { data, error: null }
   },
-
-  // ✅ Apply for a project (agent applies to company)
-  async applyToProject(lawyerId, companyId, documentName, message) {
-    const { data, error } = await supabase
-      .from('agent_applications')
-      .insert({
-        lawyer_id: lawyerId,
-        company_id: companyId,
-        document_name: documentName,
-        message,
-        status: 'pending',
-      })
-      .select()
-      .single()
+  async reviewApplication() {
+    return handleError({ message: 'Agent applications are not a separate table in the current BizOS schema.' })
+  },
+  async assignAgentToProject(agentRequestId, agentId) {
+    const { data, error } = await supabase.from('agent_requests').update({
+      agent_id: agentId, status: 'assigned', assigned_at: new Date().toISOString(),
+    }).eq('id', agentRequestId).select().single()
     return error ? handleError(error) : { data, error: null }
   },
-
-  // ✅ Company reviews applications
-  async reviewApplication(applicationId, status, reviewedBy) {
-    const { data, error } = await supabase
-      .from('agent_applications')
-      .update({
-        status,
-        reviewed_at: new Date().toISOString(),
-        reviewed_by: reviewedBy,
-      })
-      .eq('id', applicationId)
-      .select()
-      .single()
+  async completeProject(agentRequestId) {
+    const { data, error } = await supabase.from('agent_requests').update({
+      status: 'completed', completed_at: new Date().toISOString(),
+    }).eq('id', agentRequestId).select().single()
     return error ? handleError(error) : { data, error: null }
   },
-
-  // ✅ Assign agent to a project (prevents double-booking)
-  async assignAgentToProject(agentRequestId, lawyerId) {
-    // Check if agent is available
-    const { data: lawyer } = await supabase
-      .from('lawyers')
-      .select('is_available, current_project_id')
-      .eq('id', lawyerId)
-      .single()
-
-    if (!lawyer || !lawyer.is_available) {
-      return { data: null, error: { message: 'Agent is not available' } }
-    }
-
-    // Mark agent as busy
-    await supabase
-      .from('lawyers')
-      .update({
-        is_available: false,
-        current_project_id: agentRequestId,
-      })
-      .eq('id', lawyerId)
-
-    // Assign to agent request
-    const { data, error } = await supabase
-      .from('agent_requests')
-      .update({
-        lawyer_id: lawyerId,
-        status: 'Assigned',
-        assigned_date: new Date().toISOString(),
-      })
-      .eq('id', agentRequestId)
-      .select()
-      .single()
-
-    // Log availability
-    await supabase
-      .from('agent_availability_log')
-      .insert({
-        lawyer_id: lawyerId,
-        status: 'busy',
-        reason: `Assigned to project ${agentRequestId}`,
-      })
-
-    return error ? handleError(error) : { data, error: null }
+  async reviewAgent() {
+    return handleError({ message: 'Agent reviews are not supported by the current BizOS schema.' })
   },
-
-  // ✅ Complete project (agent becomes available again)
-  async completeProject(agentRequestId, lawyerId) {
-    // Mark agent as available
-    await supabase
-      .from('lawyers')
-      .update({
-        is_available: true,
-        current_project_id: null,
-      })
-      .eq('id', lawyerId)
-
-    // Increment total completed
-    const { data: lawyer } = await supabase
-      .from('lawyers')
-      .select('total_completed')
-      .eq('id', lawyerId)
-      .single()
-    
-    if (lawyer) {
-      await supabase
-        .from('lawyers')
-        .update({ total_completed: (lawyer.total_completed || 0) + 1 })
-        .eq('id', lawyerId)
-    }
-
-    // Log availability
-    await supabase
-      .from('agent_availability_log')
-      .insert({
-        lawyer_id: lawyerId,
-        status: 'available',
-        reason: `Completed project ${agentRequestId}`,
-      })
-
-    // Update agent request
-    const { data, error } = await supabase
-      .from('agent_requests')
-      .update({
-        status: 'Finalized',
-        client_approved_date: new Date().toISOString(),
-      })
-      .eq('id', agentRequestId)
-      .select()
-      .single()
-
-    return error ? handleError(error) : { data, error: null }
-  },
-
-  // ✅ Leave a review for agent
-  async reviewAgent(agentRequestId, lawyerId, companyId, rating, comment) {
-    const { data, error } = await supabase
-      .from('agent_reviews')
-      .insert({
-        lawyer_id: lawyerId,
-        company_id: companyId,
-        agent_request_id: agentRequestId,
-        rating,
-        comment,
-      })
-      .select()
-      .single()
-
-    // Update agent rating
-    if (!error) {
-      const { data: reviews } = await supabase
-        .from('agent_reviews')
-        .select('rating')
-        .eq('lawyer_id', lawyerId)
-
-      if (reviews && reviews.length > 0) {
-        const avgRating = reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length
-        await supabase
-          .from('lawyers')
-          .update({ rating: avgRating })
-          .eq('id', lawyerId)
-      }
-    }
-
-    return error ? handleError(error) : { data, error: null }
-  },
-
-  // ✅ Get agent details
-  async getAgentDetails(lawyerId) {
-    const { data, error } = await supabase
-      .from('lawyers')
-      .select('*, agent_reviews(rating, comment, created_at)')
-      .eq('id', lawyerId)
-      .single()
+  async getAgentDetails(agentId) {
+    const { data, error } = await supabase.from('public_agent_directory')
+      .select('id,full_name,country,status,created_at')
+      .eq('id', agentId)
+      .eq('status', 'active')
+      .maybeSingle()
     return error ? handleError(error) : { data, error: null }
   },
 }

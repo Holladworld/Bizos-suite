@@ -154,7 +154,11 @@ function AppInner() {
 
   // ✅ Handle user authentication state
   useEffect(() => {
-    if (investorToken || demoMode) return
+    if (demoMode) return
+    if (investorToken) {
+      setView(user ? 'investor' : 'login')
+      return
+    }
     if (window.location.pathname === '/auth/recovery') return
     if (window.location.pathname === '/auth/verify') return
     if (window.location.pathname === '/demo') return
@@ -293,10 +297,24 @@ function AppInner() {
     window.history.pushState({}, '', '/')
   }
 
+  // Keep the invitation URL while replacing an existing owner/staff session
+  // with the investor's own verified Auth account.
+  const switchToInvestorAccount = async () => {
+    await signOut()
+    setDevView(null)
+    setPublicPage(null)
+    setView('login')
+  }
+
   if (view === 'investor' && investorToken) {
     return (
       <ToastProvider>
-        <InvestorVault token={investorToken} onExit={exitInvestor} />
+        <InvestorVault
+          token={investorToken}
+          onExit={exitInvestor}
+          onSwitchAccount={switchToInvestorAccount}
+          isAuthenticated={Boolean(user)}
+        />
       </ToastProvider>
     )
   }
@@ -412,7 +430,7 @@ const handleProfileClick = () => {
             {publicPage === 'demo' && <Demo onNavigate={handleSwitchView} onGetStarted={() => { setPublicPage(null); setDevView('login') }} />}
           </>
         ) : (
-          <LedgerProvider demoMode={demoMode}>
+          <LedgerProvider demoMode={demoMode} companyId={authCompany?.id} userId={user?.id}>
             {effectiveView === 'login' && <Login onOnboarded={handleOnboarded} />}
 
             {effectiveView === 'verify-email' && (

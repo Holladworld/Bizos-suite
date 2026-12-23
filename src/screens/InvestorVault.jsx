@@ -2,15 +2,13 @@ import { useState, useEffect } from 'react'
 import { ArrowLeft, ShieldCheck, FileText, Download, Lock, CheckCircle2, AlertTriangle, Eye, Loader2, Building2 } from 'lucide-react'
 import { formatCurrency } from '../lib/format'
 import { vaultApi } from '../lib/api'
-import { getSignedUrlByPath } from '../lib/storage'
 
-export default function InvestorVault({ token, onExit }) {
+export default function InvestorVault({ token, onExit, onSwitchAccount, isAuthenticated = false }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [company, setCompany] = useState(null)
   const [tokenInfo, setTokenInfo] = useState(null)
   const [docs, setDocs] = useState([])
-  const [chainCheck, setChainCheck] = useState({ checking: false, passed: null })
 
   useEffect(() => {
     let mounted = true
@@ -23,7 +21,7 @@ export default function InvestorVault({ token, onExit }) {
       const { data, error: vErr } = await vaultApi.validateToken(token)
       if (!mounted) return
       if (vErr || !data) {
-        setError('Invalid or expired token.')
+        setError(vErr || 'Invalid or expired invitation.')
         setLoading(false)
         return
       }
@@ -35,25 +33,26 @@ export default function InvestorVault({ token, onExit }) {
       }
       setCompany(comp)
       setTokenInfo({ investor_email: data.investor_email, expires_at: data.expires_at })
-      const { data: vDocs } = await vaultApi.getVerifiedDocs(comp.id)
       if (!mounted) return
-      setDocs(vDocs || [])
+      setDocs(data.documents || [])
       setLoading(false)
     })()
     return () => { mounted = false }
   }, [token])
 
-  const verifyChain = () => {
-    setChainCheck({ checking: true, passed: null })
-    setTimeout(() => setChainCheck({ checking: false, passed: true }), 1200)
-  }
-
-  const handleDownload = async (doc) => {
-    if (!doc.file_url) return
-    try {
-      const url = await getSignedUrlByPath(doc.file_url, 60)
-      if (url) window.open(url, '_blank', 'noopener,noreferrer')
-    } catch {}
+  const handleDocumentOpen = (doc, download = false) => {
+    if (!doc.signed_url || (download && !doc.can_download)) return
+    if (download) {
+      const link = document.createElement('a')
+      link.href = doc.signed_url
+      link.download = doc.file_name || 'shared-document'
+      link.rel = 'noopener noreferrer'
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      return
+    }
+    window.open(doc.signed_url, '_blank', 'noopener,noreferrer')
   }
 
   if (loading) {
@@ -75,9 +74,19 @@ export default function InvestorVault({ token, onExit }) {
             <AlertTriangle size={22} className="text-rose-600" />
           </div>
           <h2 className="text-sm font-semibold text-ink">Invalid or expired token</h2>
-          <p className="text-xs text-muted mt-2">{error} Please request a new access link from the company.</p>
+          <p className="text-xs text-muted mt-2">{error}</p>
+          {isAuthenticated && onSwitchAccount && /different email address/i.test(error || '') && (
+            <div className="mt-4 rounded-lg border border-neutral-200 bg-neutral-50 p-3 text-left">
+              <p className="text-xs text-neutral-600">
+                Investor invitations must be opened with the separate, verified account belonging to the invited email address. Your current session may be the company owner's or another account.
+              </p>
+              <button onClick={onSwitchAccount} className="btn-primary text-xs mt-3 w-full">
+                Sign out and sign in as the invited investor
+              </button>
+            </div>
+          )}
           {onExit && (
-            <button onClick={onExit} className="btn-secondary text-xs mt-5">Go Back</button>
+            <button onClick={onExit} className="btn-secondary text-xs mt-3">Exit invitation</button>
           )}
         </div>
       </div>
@@ -150,24 +159,11 @@ export default function InvestorVault({ token, onExit }) {
 
         <section>
           <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-neutral-500 mb-4 flex items-center gap-2">
-            <ShieldCheck size={15} /> Chain Integrity
+            <ShieldCheck size={15} /> Audit Trail
           </h2>
           <div className="surface p-6">
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <p className="text-sm text-ink">Tamper-evident audit chain</p>
-                <p className="font-mono text-xs text-neutral-500 mt-1">Chain ID: {company?.id ? company.id.slice(0, 8) : '—'}</p>
-              </div>
-              <button onClick={verifyChain} disabled={chainCheck.checking} className="btn-primary text-xs">
-                {chainCheck.checking ? 'Verifying…' : 'Verify Chain Integrity'}
-              </button>
-            </div>
-            {chainCheck.passed && (
-              <div className="flex items-center gap-2 text-sm text-emerald-700 animate-fade-in">
-                <CheckCircle2 size={16} />
-                <span className="font-semibold">Chain verified — no tampering detected.</span>
-              </div>
-            )}
+            <p className="text-sm text-ink">Company activity is recorded in a tamper-evident audit log.</p>
+            <p className="text-xs text-muted mt-2">Full chain-integrity verification is available to company owners and platform administrators.</p>
           </div>
         </section>
 
@@ -189,10 +185,10 @@ export default function InvestorVault({ token, onExit }) {
                     </div>
                   </div>
                   <div className="flex gap-1 mt-auto pt-4 border-t border-neutral-200">
-                    <button onClick={() => handleDownload(doc)} className="btn-ghost text-xs flex items-center gap-1 flex-1 justify-center" title="View">
+                    <button onClick={() => handleDocumentOpen(doc, false)} disabled={!doc.signed_url} className="btn-ghost text-xs flex items-center gap-1 flex-1 justify-center disabled:opacity-30" title="View">
                       <Eye size={12} /> View
                     </button>
-                    <button onClick={() => handleDownload(doc)} className="btn-ghost text-xs flex items-center gap-1 flex-1 justify-center" title="Download">
+                    <button onClick={() => handleDocumentOpen(doc, true)} disabled={!doc.can_download || !doc.signed_url} className="btn-ghost text-xs flex items-center gap-1 flex-1 justify-center disabled:opacity-30" title="Download">
                       <Download size={12} /> Download
                     </button>
                   </div>

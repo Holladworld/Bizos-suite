@@ -43,7 +43,7 @@ export const rules = {
   }),
   
   url: (value) => ({
-    valid: patterns.url.test(String(value)),
+    valid: value == null || String(value).trim() === '' || patterns.url.test(String(value)),
     message: 'Please enter a valid URL',
   }),
   
@@ -73,14 +73,14 @@ export const rules = {
   }),
   
   confirmed: (field) => (value, values) => ({
-    valid: value === values[field],
+    valid: value === values?.[field],
     message: `Does not match ${field}`,
   }),
 }
 
 // Validate a single field
-export function validateField(value, validators) {
-  const results = validators.map(fn => fn(value))
+export function validateField(value, validators, values = {}) {
+  const results = validators.map(fn => fn(value, values))
   const error = results.find(r => !r.valid)
   return {
     valid: !error,
@@ -95,7 +95,7 @@ export function validateForm(values, schema) {
 
   Object.keys(schema).forEach((field) => {
     const validators = schema[field]
-    const result = validateField(values[field], validators)
+    const result = validateField(values[field], validators, values)
     if (!result.valid) {
       errors[field] = result.error
       isValid = false

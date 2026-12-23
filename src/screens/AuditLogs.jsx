@@ -17,23 +17,28 @@ const fmtTime = (iso) => {
 
 export default function AuditLogs({ onNavigate }) {
   const [expanded, setExpanded] = useState(null)
-  const [verified, setVerified] = useState(true)
+  const [verified, setVerified] = useState(null)
   const [checking, setChecking] = useState(false)
+  const [verificationError, setVerificationError] = useState(null)
   const [query, setQuery] = useState('')
   const [logs, setLogs] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(null)
   const { company } = useAuth()
   const companyId = company?.id
 
   useEffect(() => {
     if (!companyId) { setLoading(false); return }
     let mounted = true
+    setLoading(true)
+    setLoadError(null)
     ;(async () => {
       try {
         const data = await fetchAuditLogs(companyId)
         if (mounted) setLogs(data)
       } catch (e) {
         console.error('Failed to load audit logs:', e)
+        if (mounted) setLoadError(e?.message || 'Unable to load audit records')
       }
       if (mounted) setLoading(false)
     })()
@@ -44,7 +49,7 @@ export default function AuditLogs({ onNavigate }) {
     const q = query.trim().toLowerCase()
     if (!q) return logs
     return logs.filter((l) =>
-      [l.actor, l.action, l.details, l.document_id]
+      [l.actor, l.event, l.action, l.target, l.severity, l.details, l.document_id, JSON.stringify(l.metadata || {})]
         .join(' ')
         .toLowerCase()
         .includes(q),
@@ -53,22 +58,17 @@ export default function AuditLogs({ onNavigate }) {
 
   const handleVerify = async () => {
     setChecking(true)
-    setVerified(false)
+    setVerified(null)
+    setVerificationError(null)
     try {
-      const { data } = await supabase
-        .from('audit_logs')
-        .select('id, prev_hash, hash')
-        .eq('company_id', companyId)
-        .order('created_at', { ascending: true })
-      let chainValid = true
-      if (data && data.length > 1) {
-        for (let i = 1; i < data.length; i++) {
-          if (data[i].prev_hash !== data[i - 1].hash) { chainValid = false; break }
-        }
-      }
-      setVerified(chainValid)
-    } catch {
-      setVerified(true)
+      if (!companyId) throw new Error('Company is unavailable')
+      const { data, error } = await supabase.rpc('verify_audit_chain', { p_company_id: companyId })
+      if (error) throw error
+      if (typeof data !== 'boolean') throw new Error('The audit verifier returned an invalid response')
+      setVerified(data)
+    } catch (error) {
+      console.error('Audit chain verification could not run:', error)
+      setVerificationError(error?.message || 'Verification service is unavailable')
     }
     setChecking(false)
   }
@@ -81,13 +81,21 @@ export default function AuditLogs({ onNavigate }) {
           <p className="text-sm text-muted mt-1">Immutable chain of every governance-critical action.</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          {verified ? (
+          {verificationError ? (
+            <span className="inline-flex items-center gap-2 px-3 py-1.5 border border-neutral-300 bg-neutral-50 text-neutral-600 text-xs font-semibold" title={verificationError}>
+              <ShieldAlert size={14} /> Verification unavailable
+            </span>
+          ) : verified === true ? (
             <span className="inline-flex items-center gap-2 px-3 py-1.5 border border-emerald-300 bg-emerald-50 text-emerald-700 text-xs font-semibold">
               <ShieldCheck size={14} /> Chain Integrity: VERIFIED
             </span>
-          ) : (
+          ) : verified === false ? (
             <span className="inline-flex items-center gap-2 px-3 py-1.5 border border-amber-300 bg-amber-50 text-amber-700 text-xs font-semibold">
-              <ShieldAlert size={14} /> Verifying chain…
+              <ShieldAlert size={14} /> Chain integrity not verified
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-2 px-3 py-1.5 border border-neutral-300 text-neutral-600 text-xs font-semibold">
+              Chain not checked
             </span>
           )}
           <div className="relative group">
@@ -128,8 +136,11 @@ export default function AuditLogs({ onNavigate }) {
           {loading && (
             <div className="px-6 py-10 text-center text-sm text-muted">Loading audit logs…</div>
           )}
-          {!loading && filtered.length === 0 && (
-            <div className="px-6 py-10 text-center text-sm text-muted">No audit log entries yet. Actions like document uploads and status changes will appear here automatically.</div>
+          {!loading && loadError && (
+            <div className="px-6 py-10 text-center text-sm text-rose-700">Audit results could not be loaded. {loadError}</div>
+          )}
+          {!loading && !loadError && filtered.length === 0 && (
+            <div className="px-6 py-10 text-center text-sm text-muted">{query.trim() ? 'No audit records match your search.' : 'No audit log entries yet. Actions like document uploads and status changes will appear here automatically.'}</div>
           )}
           {!loading && filtered.map((log) => {
             const isOpen = expanded === log.id
@@ -142,7 +153,7 @@ export default function AuditLogs({ onNavigate }) {
                 >
                   <div className="col-span-2 font-mono text-xs text-neutral-600">{fmtTime(log.created_at)}</div>
                   <div className="col-span-2 text-ink">{log.actor || 'System'}</div>
-                  <div className="col-span-2 font-mono text-xs text-brand">{log.action}</div>
+                  <div className="col-span-2 font-mono text-xs text-brand">{log.event || log.action}</div>
                   <div className="col-span-5 text-ink">{log.details || '—'}</div>
                   <div className="col-span-1 flex justify-end">
                     <ChevronRight size={16} className={`text-neutral-400 transition-transform ${isOpen ? 'rotate-90' : ''}`} />
@@ -157,7 +168,7 @@ export default function AuditLogs({ onNavigate }) {
                     <span className="font-mono text-xs text-neutral-600">{fmtTime(log.created_at)}</span>
                     <ChevronRight size={16} className={`text-neutral-400 transition-transform ${isOpen ? 'rotate-90' : ''}`} />
                   </div>
-                  <p className="text-sm font-medium text-ink">{log.action}</p>
+                  <p className="text-sm font-medium text-ink">{log.event || log.action}</p>
                   <p className="text-xs text-muted mt-0.5">by {log.actor || 'System'}</p>
                   {log.details && <p className="text-xs text-neutral-600 mt-1">{log.details}</p>}
                 </button>
@@ -166,6 +177,9 @@ export default function AuditLogs({ onNavigate }) {
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-1">
                       <JsonBlock title="Document ID" data={log.document_id} />
                       <JsonBlock title="Actor ID" data={log.actor_id} />
+                      <JsonBlock title="Target" data={log.target} />
+                      <JsonBlock title="Severity" data={log.severity} />
+                      <JsonBlock title="Sequence" data={log.sequence_no} />
                     </div>
                     <div className="flex flex-wrap gap-x-8 gap-y-1 mt-4 text-xs font-mono text-neutral-500">
                       <span>Hash: <span className="text-ink">{log.hash || '—'}</span></span>

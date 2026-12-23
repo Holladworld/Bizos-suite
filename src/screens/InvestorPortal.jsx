@@ -49,9 +49,10 @@ export default function InvestorPortal({ compliance, profileComplete, isPremium,
       const { data, error } = await vaultApi.listTokens(companyId)
       if (!mounted || error || !data) return
       setTokens(data.map((t) => ({
-        id: t.token,
+        id: t.id,
         recipient: t.investor_email,
-        scope: 'view_summary',
+        scope: (t.permissions || []).length + ' selected documents',
+        link: null,
         created: (t.created_at || '').split('T')[0],
         expires: (t.expires_at || '').split('T')[0],
         lastAccessed: t.last_accessed ? formatDate(t.last_accessed) : '—',
@@ -92,13 +93,24 @@ export default function InvestorPortal({ compliance, profileComplete, isPremium,
     if (companyId) {
       const email = prompt('Enter investor email:')
       if (!email) return
-      const { data, error } = await vaultApi.createToken(companyId, email, 'Investor')
+      const verifiedDocs = docs.filter((doc) => doc.status === 'verified' && doc.uploaded)
+      if (!verifiedDocs.length) { toast('There are no verified documents available to share yet.', 'error'); return }
+      const choices = verifiedDocs.map((doc, index) => `${index + 1}. ${doc.label}`).join('\n')
+      const selected = prompt(`Choose documents to share by entering their numbers separated by commas.\n\n${choices}`)
+      if (!selected) return
+      const selectedIndexes = [...new Set(selected.split(',').map((value) => Number(value.trim()) - 1).filter((index) => Number.isInteger(index) && index >= 0 && index < verifiedDocs.length))]
+      const selectedDocs = selectedIndexes.map((index) => verifiedDocs[index])
+      if (!selectedDocs.length) { toast('Select at least one listed document.', 'error'); return }
+      const downloadChoice = prompt('Enter the numbers of documents investors may download, separated by commas. Leave blank to allow viewing only.') || ''
+      const downloadIds = [...new Set(downloadChoice.split(',').map((value) => Number(value.trim()) - 1).filter((index) => Number.isInteger(index) && index >= 0 && index < selectedDocs.length))].map((index) => selectedDocs[index].id)
+      const { data, error } = await vaultApi.createToken(companyId, email, 'Investor', selectedDocs.map((doc) => doc.id), downloadIds)
       if (error) { toast('Failed to generate token: ' + error, 'error'); return }
       setTokens((prev) => [
         { 
-          id: data.token, 
-          recipient: email, 
-          scope: 'view_summary', 
+          id: data.id,
+          recipient: email,
+          scope: `${selectedDocs.length} selected documents`,
+          link: data.invite_url, 
           created: new Date().toISOString().slice(0, 10), 
           expires: (data.expires_at || '').split('T')[0], 
           lastAccessed: '—',
@@ -107,20 +119,25 @@ export default function InvestorPortal({ compliance, profileComplete, isPremium,
         },
         ...prev,
       ])
-      toast('Vault token generated.', 'success')
+      navigator.clipboard?.writeText(data.invite_url).catch(() => {})
+      toast('Invitation created. The private access link was copied; send it to the invited investor.', 'success')
     }
   }
 
   const copyToken = (id) => {
-    navigator.clipboard?.writeText(id).catch(() => {})
+    const invite = tokens.find((item) => item.id === id)
+    if (!invite?.link) { toast('The invitation link is only available when first created. Revoke and create a new invitation if you need another link.', 'error'); return }
+    navigator.clipboard?.writeText(invite.link).catch(() => {})
     setCopied(id)
     setTimeout(() => setCopied(null), 1500)
   }
   
   const revokeToken = async (id) => {
+    if (!companyId) return
+    const { error } = await vaultApi.revokeToken(id, companyId)
+    if (error) { toast('Unable to revoke this invitation: ' + error, 'error'); return }
     setTokens((prev) => prev.filter((t) => t.id !== id))
-    if (companyId) await vaultApi.revokeToken(id)
-    toast('Token revoked.', 'info')
+    toast('Investor invitation revoked.', 'info')
   }
 
   const handleDocAction = (docId, action) => {
@@ -214,7 +231,7 @@ export default function InvestorPortal({ compliance, profileComplete, isPremium,
         <div className="flex items-center justify-between px-6 py-4 border-b border-neutral-200">
           <div>
             <h3 className="text-sm font-semibold text-ink flex items-center gap-2">
-              Access Tokens
+              Investor Invitations
               {!isPremium && <Crown size={13} className="text-brand" />}
             </h3>
             <p className="text-xs text-muted mt-0.5">
@@ -228,9 +245,9 @@ export default function InvestorPortal({ compliance, profileComplete, isPremium,
             disabled={!isPremium || !profileComplete}
           >
             {isPremium ? (
-              <><Plus size={14} /> Generate Token</>
+              <><Plus size={14} /> Invite Investor</>
             ) : (
-              <><Crown size={14} /> Upgrade to Generate</>
+              <><Crown size={14} /> Upgrade to Invite</>
             )}
           </Button>
         </div>
@@ -249,8 +266,8 @@ export default function InvestorPortal({ compliance, profileComplete, isPremium,
             ))
           ) : (
             <EmptyState
-              title="No active tokens"
-              description="Generate a token to grant investor access to your company vault."
+              title="No investor invitations"
+              description="Invite an investor and choose exactly which verified documents they can view or download."
               className="py-12"
             />
           )}

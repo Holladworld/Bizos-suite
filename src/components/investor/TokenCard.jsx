@@ -4,7 +4,7 @@
 
 import React from 'react'
 import { Card, Badge } from '../ui'
-import { Copy, Check, X, Clock, Eye, User, Calendar } from 'lucide-react'
+import { Copy, Check, X, Clock, User, Calendar } from 'lucide-react'
 
 const TokenCard = ({
   token,
@@ -56,7 +56,7 @@ const TokenCard = ({
       <div className="mt-3 pt-3 border-t border-neutral-100 flex items-center justify-between">
         <span className="text-xs text-muted">Scope: {token.scope || 'View Summary'}</span>
         <div className="flex items-center gap-1.5">
-          {isActive && !isExpired && (
+          {isActive && !isExpired && token.link && (
             <>
               <button
                 onClick={() => onView?.(token)}

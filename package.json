@@ -8,7 +8,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run src/__tests__/app.test.js",
-    "build:cloudflare": "npm run build"
+    "build:cloudflare": "npm run build",
+    "test:ci": "vitest run src/__tests__/unit/security.test.js src/__tests__/unit/storage.test.js src/__tests__/unit/validation.test.js src/__tests__/unit/governanceScore.test.js"
   },
   "dependencies": {
     "@sentry/react": "^10.70.0",
