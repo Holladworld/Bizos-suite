@@ -89,7 +89,7 @@ Deno.serve(async (req: Request) => {
     const company = { ...invite.companies, name: invite.companies.company_name };
     const logRes = await fetch(`${url}/rest/v1/data_access_logs`, {
       method: "POST", headers: { ...headers, Prefer: "return=minimal" },
-      body: JSON.stringify({ company_id: company.id, action: "investor_invitation_access", user_agent: req.headers.get("user-agent") || null }),
+      body: JSON.stringify({ company_id: company.id, investor_id: user.id, action: "investor_invitation_access", user_agent: req.headers.get("user-agent") || null }),
     });
     if (!logRes.ok) {
       console.error("Investor vault access could not be audited", logRes.status);
