@@ -62,7 +62,7 @@ export default function LedgerOverlay({
   dateFormat = 'DD/MM/YYYY',
   isPageMode = false,  // ✅ When true, renders as a normal page (not overlay)
 }) {
-  const { transactions, editTransaction, deleteTransaction, lockTransaction, addTransaction } = useLedger()
+  const { transactions, editTransaction, deleteTransaction, postCorrection, addTransaction } = useLedger()
   const { company } = useAuth()
   const { toast } = useToast()
   const fileRef = useRef(null)
@@ -164,20 +164,14 @@ export default function LedgerOverlay({
         }
       }
 
-      await addTransaction({
+      await postCorrection(correction.id, {
         description: offsetDescription,
         amount: offsetAmount,
         date: new Date().toISOString().slice(0, 10),
-        category: 'Other',
-        type: offsetAmount >= 0 ? 'Income' : 'Expense',
-        reference: correction.id,
         receipt_url: receiptUrl,
-        correctionOf: correction.id,
         correctionType: correctionForm.type,
         correctionReason: correctionForm.reason.trim(),
       })
-
-      await lockTransaction(correction.id)
 
       toast('Correction journal entry posted. Original transaction locked.', 'success')
       setCorrection(null)
