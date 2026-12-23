@@ -69,7 +69,59 @@ Deno.serve(async (req: Request) => {
     }
     const reservation = await reserveRes.json()
     if (reservation?.status === 'pending_exists') {
-      return json({ error: 'A payment is already pending for this company. Complete it or contact support before starting another.', reference: reservation.reference }, 409, origin)
+      const existingRes = await fetch(
+        `${supabaseUrl}/rest/v1/payments?reference=eq.${encodeURIComponent(reservation.reference)}&select=reference,company_id,user_id,plan,amount,currency,authorization_url,status`,
+        { headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` } },
+      )
+      const existingRows = existingRes.ok ? await existingRes.json() : []
+      const existing = Array.isArray(existingRows) ? existingRows[0] : null
+      if (!existing || existing.company_id !== companyId || existing.user_id !== user.id) {
+        return json({ error: 'The pending payment could not be recovered safely. Please contact support.', reference: reservation.reference }, 503, origin)
+      }
+
+      // A previous webhook may have been missed. Verify with Paystack and process idempotently.
+      const verifyRes = await fetch(
+        `https://api.paystack.co/transaction/verify/${encodeURIComponent(reservation.reference)}`,
+        { headers: { Authorization: `Bearer ${paystackKey}` } },
+      )
+      if (verifyRes.ok) {
+        const verifyData = await verifyRes.json()
+        const verifiedPayment = verifyData?.data
+        if (verifyData?.status === true && verifiedPayment?.status === 'success') {
+          if (verifiedPayment.reference !== reservation.reference ||
+              verifiedPayment.currency !== 'NGN' ||
+              verifiedPayment.amount !== Number(existing.amount) * 100) {
+            return json({ error: 'The verified payment does not match the pending BizOS checkout.', reference: reservation.reference }, 409, origin)
+          }
+          const recovered = await rpc(supabaseUrl, serviceKey, 'process_paystack_payment', {
+            p_reference: reservation.reference,
+            p_company_id: existing.company_id,
+            p_user_id: existing.user_id,
+            p_plan: existing.plan,
+            p_amount: Number(existing.amount),
+            p_currency: existing.currency,
+          })
+          if (recovered.ok) {
+            const recoveredData = await recovered.json()
+            if (recoveredData?.status === 'success' || recoveredData?.status === 'already_processed') {
+              return json({
+                success: true, already_paid: true, reference: reservation.reference,
+                amount: Number(existing.amount), plan: PLAN_PRICES[existing.plan]?.label || existing.plan,
+              }, 200, origin)
+            }
+          }
+          return json({ error: 'Payment was verified but subscription recovery is pending. Please retry shortly.', reference: reservation.reference }, 503, origin)
+        }
+      }
+
+      if (typeof existing.authorization_url === 'string' && existing.authorization_url.startsWith('https://')) {
+        return json({
+          success: true, authorization_url: existing.authorization_url,
+          reference: existing.reference, amount: Number(existing.amount),
+          plan: PLAN_PRICES[existing.plan]?.label || existing.plan,
+        }, 200, origin)
+      }
+      return json({ error: 'A checkout is already being prepared. Please retry in a moment.', reference: reservation.reference }, 409, origin)
     }
     if (reservation?.status === 'company_access_denied') return json({ error: 'Company access denied' }, 403, origin)
     if (reservation?.status === 'already_subscribed') return json({ error: 'Company is already subscribed to this plan' }, 409, origin)
@@ -110,10 +162,11 @@ Deno.serve(async (req: Request) => {
     const stored = await fetch(`${supabaseUrl}/rest/v1/payments?reference=eq.${encodeURIComponent(reference)}&status=eq.pending`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json', apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, Prefer: 'return=minimal' },
-      body: JSON.stringify({ paystack_access_code: paystackData.data.access_code || null, updated_at: new Date().toISOString() }),
+      body: JSON.stringify({ paystack_access_code: paystackData.data.access_code || null, authorization_url: paystackData.data.authorization_url, updated_at: new Date().toISOString() }),
     })
     if (!stored.ok) {
       console.error('Checkout access code could not be persisted', stored.status)
+      await rpc(supabaseUrl, serviceKey, 'release_paystack_checkout', { p_reference: reference, p_user_id: user.id }).catch(() => null)
       return json({ error: 'Payment checkout could not be prepared. Please contact support with your payment reference.', reference }, 502, origin)
     }
 
