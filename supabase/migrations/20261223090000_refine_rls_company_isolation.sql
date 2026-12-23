@@ -453,3 +453,34 @@ REVOKE ALL ON FUNCTION public.accept_investor_invitation(uuid, uuid, text)
   FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.accept_investor_invitation(uuid, uuid, text)
   TO service_role;
+
+-- A company member must not be able to attach a document belonging to another
+-- company to an agent request, even if they know or guess its UUID.
+CREATE OR REPLACE FUNCTION public.guard_agent_request_company_scope()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+BEGIN
+  IF NEW.document_id IS NOT NULL AND NOT EXISTS (
+    SELECT 1
+    FROM public.governance_documents d
+    WHERE d.id = NEW.document_id
+      AND d.company_id = NEW.company_id
+  ) THEN
+    RAISE EXCEPTION 'Agent request document must belong to the same company'
+      USING ERRCODE = '42501';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS agent_request_company_scope_guard ON public.agent_requests;
+CREATE TRIGGER agent_request_company_scope_guard
+  BEFORE INSERT OR UPDATE OF company_id, document_id
+  ON public.agent_requests
+  FOR EACH ROW EXECUTE FUNCTION public.guard_agent_request_company_scope();
+
+REVOKE ALL ON FUNCTION public.guard_agent_request_company_scope()
+  FROM PUBLIC, anon, authenticated;
