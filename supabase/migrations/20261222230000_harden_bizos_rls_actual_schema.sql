@@ -255,7 +255,7 @@ REVOKE ALL ON TABLE public.profiles, public.staff_members, public.agents,
   public.agent_requests, public.invoices, public.data_access_logs,
   public.companies, public.governance_documents, public.access_requests,
   public.service_tokens, public.document_permissions, public.activity_feed,
-  public.team_messages FROM anon;
+  public.team_messages FROM PUBLIC, anon;
 GRANT SELECT (id, company_name, country, currency, industry, governance_score, public_visibility, created_at)
   ON public.companies TO anon;
 
