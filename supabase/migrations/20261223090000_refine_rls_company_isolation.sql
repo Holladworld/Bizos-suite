@@ -87,6 +87,11 @@ CREATE POLICY companies_update_scoped ON public.companies
     OR (SELECT public.bizos_is_platform_admin())
   );
 
+-- The existing generic updated_at trigger targets companies, but the actual
+-- companies schema has no updated_at column. Remove that invalid trigger so
+-- permitted company updates do not fail at runtime.
+DROP TRIGGER IF EXISTS handle_updated_at ON public.companies;
+
 -- Owners/admins may edit the fields granted to them. Staff members may update
 -- governance_score only; column grants alone cannot express this role distinction.
 CREATE OR REPLACE FUNCTION public.guard_company_update()
