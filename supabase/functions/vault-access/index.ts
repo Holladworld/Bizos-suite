@@ -94,14 +94,16 @@ Deno.serve(async (req: Request) => {
       p_ip_address: req.headers.get("cf-connecting-ip") || null,
       p_user_agent: req.headers.get("user-agent") || null,
     };
+    const accessibleDocuments = documents.filter(
+      (doc): doc is NonNullable<typeof doc> => doc !== null && typeof doc.signed_url === "string",
+    );
     const accessEvents = [
       { ...auditBase, p_document_id: null, p_action: "investor_invitation_access" },
-      ...documents.filter((doc: Record<string, unknown>) => typeof doc.signed_url === "string")
-        .map((doc: Record<string, unknown>) => ({
-          ...auditBase,
-          p_document_id: doc.id,
-          p_action: "investor_document_url_issued",
-        })),
+      ...accessibleDocuments.map((doc) => ({
+        ...auditBase,
+        p_document_id: doc.id,
+        p_action: "investor_document_url_issued",
+      })),
     ];
     const auditResults = await Promise.all(accessEvents.map((event) =>
       fetch(auditUrl, {
