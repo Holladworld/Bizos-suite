@@ -489,3 +489,61 @@ CREATE TRIGGER agent_request_company_scope_guard
 
 REVOKE ALL ON FUNCTION public.guard_agent_request_company_scope()
   FROM PUBLIC, anon, authenticated;
+
+-- Agent records contain private contact and commission fields. Keep full records
+-- admin-only, allow an authenticated agent to read only their own record, and
+-- expose a deliberately limited public directory view for marketplace browsing.
+ALTER TABLE public.agents
+  ADD COLUMN IF NOT EXISTS user_id uuid REFERENCES auth.users(id) ON DELETE SET NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS agents_user_id_uidx
+  ON public.agents(user_id) WHERE user_id IS NOT NULL;
+
+DROP POLICY IF EXISTS agents_admin_only ON public.agents;
+DROP POLICY IF EXISTS agents_select_admin_or_self ON public.agents;
+DROP POLICY IF EXISTS agents_insert_admin ON public.agents;
+DROP POLICY IF EXISTS agents_update_admin ON public.agents;
+DROP POLICY IF EXISTS agents_delete_admin ON public.agents;
+
+CREATE POLICY agents_select_admin_or_self ON public.agents
+  FOR SELECT TO authenticated
+  USING (
+    user_id = (SELECT auth.uid())
+    OR (SELECT public.bizos_is_platform_admin())
+  );
+CREATE POLICY agents_insert_admin ON public.agents
+  FOR INSERT TO authenticated
+  WITH CHECK ((SELECT public.bizos_is_platform_admin()));
+CREATE POLICY agents_update_admin ON public.agents
+  FOR UPDATE TO authenticated
+  USING ((SELECT public.bizos_is_platform_admin()))
+  WITH CHECK ((SELECT public.bizos_is_platform_admin()));
+CREATE POLICY agents_delete_admin ON public.agents
+  FOR DELETE TO authenticated
+  USING ((SELECT public.bizos_is_platform_admin()));
+
+CREATE OR REPLACE VIEW public.public_agent_directory
+WITH (security_barrier = true)
+AS
+SELECT id, full_name, country, status, created_at
+FROM public.agents
+WHERE status = 'active';
+
+REVOKE ALL ON public.public_agent_directory FROM PUBLIC;
+GRANT SELECT ON public.public_agent_directory TO anon, authenticated;
+
+-- Assigned agents can see only the requests explicitly assigned to their
+-- linked agent record. Company members/admins retain their existing visibility.
+DROP POLICY IF EXISTS agent_requests_company_members ON public.agent_requests;
+CREATE POLICY agent_requests_company_members ON public.agent_requests
+  FOR SELECT TO authenticated
+  USING (
+    (SELECT public.bizos_is_company_member(company_id))
+    OR (SELECT public.bizos_is_platform_admin())
+    OR EXISTS (
+      SELECT 1
+      FROM public.agents a
+      WHERE a.id = agent_requests.agent_id
+        AND a.user_id = (SELECT auth.uid())
+        AND a.status = 'active'
+    )
+  );
