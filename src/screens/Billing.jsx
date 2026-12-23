@@ -40,13 +40,13 @@ export default function Billing({ currentPlan = 'seed', onNavigateBilling, compa
     ;(async () => {
       const { data: sub } = await subscriptionsApi.get(companyId)
       if (!mounted) return
-      const isActive = sub?.status === 'active' && !!sub?.renewal_date && new Date(sub.renewal_date) >= new Date(new Date().toDateString())
+      const isActive = sub?.status === 'active' && !!sub?.renewal_date && sub.renewal_date >= new Date().toISOString().slice(0, 10)
       setHasActiveSubscription(isActive)
       if (sub?.plan) setPlan(sub.plan)
       else setPlan(currentPlan || 'seed')
       if (sub?.renewal_date) setRenewalDate(sub.renewal_date)
       else setRenewalDate('—')
-      setSubStatus(isActive ? 'Active' : (sub?.status ? sub.status.charAt(0).toUpperCase() + sub.status.slice(1) : 'Inactive'))
+      setSubStatus(isActive ? 'Active' : (sub?.status === 'active' ? 'Expired' : (sub?.status ? sub.status.charAt(0).toUpperCase() + sub.status.slice(1) : 'Inactive')))
       const { data: wallet } = await tokensApi.getWallet(companyId)
       if (!mounted) return
       if (wallet?.available != null) setTokens(wallet.available)
