@@ -5,7 +5,7 @@
 CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
 
 ALTER TABLE public.audit_logs
-  ADD COLUMN IF NOT EXISTS document_id uuid REFERENCES public.governance_documents(id) ON DELETE RESTRICT,
+  ADD COLUMN IF NOT EXISTS document_id uuid,
   ADD COLUMN IF NOT EXISTS event text,
   ADD COLUMN IF NOT EXISTS target text,
   ADD COLUMN IF NOT EXISTS severity text NOT NULL DEFAULT 'info',
@@ -15,6 +15,11 @@ ALTER TABLE public.audit_logs
   ADD COLUMN IF NOT EXISTS prev_hash text,
   ADD COLUMN IF NOT EXISTS hash text,
   ADD COLUMN IF NOT EXISTS sequence_no bigint;
+
+ALTER TABLE public.audit_logs
+  DROP CONSTRAINT IF EXISTS audit_logs_company_id_fkey,
+  DROP CONSTRAINT IF EXISTS audit_logs_actor_id_fkey,
+  DROP CONSTRAINT IF EXISTS audit_logs_document_id_fkey;
 
 UPDATE public.audit_logs
    SET event = coalesce(event, action),
