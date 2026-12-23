@@ -10,9 +10,7 @@ const ALLOWED_ACTIONS = new Set([
   "auth.login", "auth.logout", "auth.login_failed", "auth.password_reset", "auth.password_change",
   "user.created", "user.updated", "user.deleted", "user.role_changed",
   "company.created", "company.updated", "company.verified",
-  "document.uploaded", "document.status_changed", "document.verified",
-  "document.rejected", "document.deleted", "document.staff_upload_approved",
-  "document.permission_granted", "document.permission_revoked", "document.access",
+  "document.access",
   "transaction.created", "transaction.updated", "transaction.deleted",
   "token.generated", "token.revoked", "token.accessed",
   "api_key.created", "api_key.revoked",
@@ -21,12 +19,8 @@ const ALLOWED_ACTIONS = new Set([
 ]);
 
 const ADMIN_ONLY = new Set([
-  "user.created", "user.updated", "user.deleted", "user.role_changed",
-  "company.verified", "document.verified", "api_key.created", "api_key.revoked",
 ]);
 const OWNER_OR_ADMIN_ONLY = new Set([
-  "company.updated", "document.status_changed", "document.rejected", "document.deleted",
-  "document.staff_upload_approved", "document.permission_granted", "document.permission_revoked",
   "subscription.upgraded", "subscription.downgraded", "subscription.cancelled",
   "transaction.created", "transaction.updated", "transaction.deleted",
   "token.generated", "token.revoked", "token.accessed",
