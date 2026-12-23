@@ -111,10 +111,6 @@ BEGIN
  ELSE
   UPDATE public.subscriptions SET plan=p_plan,status='active',renewal_date=v_renewal_date WHERE id=v_subscription_id;
  END IF;
-
- INSERT INTO public.audit_logs(company_id,action,actor,actor_id,details)
-  VALUES(p_company_id,'payment.success','system',NULL,
-   format('Plan: %s, Reference: %s, Amount: %s %s',p_plan,p_reference,p_amount,p_currency));
  RETURN jsonb_build_object('status','success');
 END;
 $$;
