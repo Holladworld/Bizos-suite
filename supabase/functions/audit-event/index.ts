@@ -120,7 +120,7 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Company owner access required" }, 403, origin);
     }
 
-    if (documentId) {
+    if (documentId && action !== "document.deleted") {
       const docUrl = new URL(`${url}/rest/v1/governance_documents`);
       docUrl.searchParams.set("id", `eq.${documentId}`);
       docUrl.searchParams.set("company_id", `eq.${companyId}`);
