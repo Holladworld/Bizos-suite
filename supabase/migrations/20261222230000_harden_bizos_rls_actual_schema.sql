@@ -210,7 +210,11 @@ CREATE POLICY document_permissions_select_members ON public.document_permissions
 CREATE POLICY document_permissions_insert_owner ON public.document_permissions
   FOR INSERT TO authenticated
   WITH CHECK (EXISTS (
-    SELECT 1 FROM public.governance_documents d
+    SELECT 1
+      FROM public.governance_documents d
+      JOIN public.staff_members sm
+        ON sm.company_id = d.company_id
+       AND sm.user_id = document_permissions.staff_id
     WHERE d.id = document_permissions.document_id
       AND public.bizos_is_company_owner(d.company_id)
   ));
@@ -318,6 +322,11 @@ CREATE POLICY company_documents_select_members ON storage.objects
              THEN split_part(name, '/', 1)::uuid ELSE NULL END
            AND d.file_url = name
            AND dp.staff_id = auth.uid()
+           AND EXISTS (
+             SELECT 1 FROM public.staff_members sm
+             WHERE sm.company_id = d.company_id
+               AND sm.user_id = dp.staff_id
+           )
            AND dp.permission_type IN ('view', 'edit', 'review')
            AND (dp.expires_at IS NULL OR dp.expires_at > now())
       )
