@@ -219,6 +219,8 @@ export function sanitizeFormData(data, schema = {}) {
   return preventPrototypePollution(sanitized)
 }
 
+export const sanitizeText = (input, options = {}) => sanitizeString(input, options)
+
 export default {
   escapeHtml,
   unescapeHtml,
