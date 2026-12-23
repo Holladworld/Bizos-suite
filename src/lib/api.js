@@ -1,6 +1,5 @@
 import { supabase } from '../lib/supabase'
 import { recalculateScore } from '../lib/governanceScore'
-import { logAuditEvent } from '../lib/audit'
 import { uploadFile, STORAGE_LIMITS } from '../lib/storage'
 
 // src/lib/api.js - Add rate limiting wrapper
@@ -325,15 +324,6 @@ export const documentsApi = {
           entityId: data.id,
           targetId: company_id,
         })
-
-        await logAuditEvent({ 
-          company_id, 
-          document_id: data.id, 
-          action: 'Uploaded', 
-          actor: uploaded_by || 'Founder', 
-          actor_id: user?.id,
-          details: `File: ${sanitizedName}, Size: ${(file.size / 1024).toFixed(1)}KB`
-        })
       }
       
       return error ? handleError(error) : { data, error: null }
@@ -357,12 +347,6 @@ export const documentsApi = {
       .single()
     if (!error && data?.company_id) {
       await recalculateScore(data.company_id)
-      await logAuditEvent({ 
-        company_id: data.company_id, 
-        document_id: id, 
-        action: `Status changed to ${status}`, 
-        details: extra.reject_reason 
-      })
       
       // ✅ Add activity stamp for status change
       await activityApi.addActivity({
@@ -395,13 +379,6 @@ export const documentsApi = {
       .single()
     if (!error && data?.company_id) {
       await recalculateScore(data.company_id)
-      await logAuditEvent({ 
-        company_id: data.company_id, 
-        document_id: id, 
-        action: 'Platform Verified', 
-        actor: 'Platform Admin', 
-        actor_id: user?.id 
-      })
       
       await activityApi.addActivity({
         companyId: data.company_id,
@@ -431,12 +408,6 @@ export const documentsApi = {
       .single()
     if (!error && data?.company_id) {
       await recalculateScore(data.company_id)
-      await logAuditEvent({ 
-        company_id: data.company_id, 
-        document_id: id, 
-        action: 'Rejected', 
-        details: reason 
-      })
       
       await activityApi.addActivity({
         companyId: data.company_id,
@@ -458,11 +429,6 @@ export const documentsApi = {
     const { error } = await supabase.from('governance_documents').delete().eq('id', id)
     if (!error && data?.company_id) {
       await recalculateScore(data.company_id)
-      await logAuditEvent({ 
-        company_id: data.company_id, 
-        document_id: id, 
-        action: 'Deleted' 
-      })
     }
     return error ? handleError(error) : { error: null }
   },
@@ -510,12 +476,6 @@ export const documentsApi = {
       
     if (!error && data?.company_id) {
       await recalculateScore(data.company_id)
-      await logAuditEvent({ 
-        company_id: data.company_id, 
-        document_id: id, 
-        action: 'Founder Approved Staff Upload',
-        details: `Document approved by founder for verification`
-      })
       
       await activityApi.addActivity({
         companyId: data.company_id,
