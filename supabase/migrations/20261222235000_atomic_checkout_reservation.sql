@@ -5,20 +5,44 @@ CREATE OR REPLACE FUNCTION public.reserve_paystack_checkout(
  p_company_id uuid,p_user_id uuid,p_plan text,p_amount numeric,p_reference text
 ) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp
 AS $$
-DECLARE v_owner uuid; v_tier text; v_pending public.payments%ROWTYPE; v_expected numeric;
+DECLARE
+ v_owner uuid;
+ v_currency text;
+ v_pending public.payments%ROWTYPE;
+ v_expected numeric;
 BEGIN
  v_expected := CASE p_plan WHEN 'seed' THEN 15000 WHEN 'growth' THEN 45000 WHEN 'enterprise' THEN 150000 ELSE NULL END;
  IF p_company_id IS NULL OR p_user_id IS NULL OR p_reference IS NULL OR
-    p_plan NOT IN ('seed','growth','enterprise') OR p_amount IS DISTINCT FROM v_expected THEN
+    length(p_reference) > 200 OR p_plan IS NULL OR p_plan NOT IN ('seed','growth','enterprise') OR
+    p_amount IS NULL OR p_amount IS DISTINCT FROM v_expected THEN
   RETURN jsonb_build_object('status','invalid_payload');
  END IF;
- SELECT founder_id,subscription_tier INTO v_owner,v_tier
+
+ -- Keep lock ordering consistent with payment processing: company, then payment.
+ SELECT founder_id,currency INTO v_owner,v_currency
   FROM public.companies WHERE id=p_company_id FOR UPDATE;
- IF NOT FOUND OR v_owner<>p_user_id THEN RETURN jsonb_build_object('status','company_access_denied'); END IF;
- IF v_tier=p_plan THEN RETURN jsonb_build_object('status','already_subscribed'); END IF;
+ IF NOT FOUND OR v_owner<>p_user_id THEN
+  RETURN jsonb_build_object('status','company_access_denied');
+ END IF;
+ IF v_currency IS DISTINCT FROM 'NGN' THEN
+  RETURN jsonb_build_object('status','unsupported_currency');
+ END IF;
+
+ -- The companies.subscription_tier default is not proof of a paid subscription.
+ IF EXISTS (
+   SELECT 1 FROM public.subscriptions
+    WHERE company_id=p_company_id AND plan=p_plan
+      AND status='active' AND renewal_date >= CURRENT_DATE
+ ) THEN
+  RETURN jsonb_build_object('status','already_subscribed');
+ END IF;
+
  SELECT * INTO v_pending FROM public.payments
   WHERE company_id=p_company_id AND status='pending' FOR UPDATE;
- IF FOUND THEN RETURN jsonb_build_object('status','pending_exists','reference',v_pending.reference); END IF;
+ IF FOUND THEN
+  RETURN jsonb_build_object('status','pending_exists','reference',v_pending.reference);
+ END IF;
+
  INSERT INTO public.payments(company_id,user_id,reference,amount,currency,plan,status)
  VALUES(p_company_id,p_user_id,p_reference,p_amount,'NGN',p_plan,'pending');
  RETURN jsonb_build_object('status','reserved','reference',p_reference);
@@ -44,14 +68,26 @@ CREATE OR REPLACE FUNCTION public.process_paystack_payment(
  p_reference text,p_company_id uuid,p_user_id uuid,p_plan text,p_amount numeric,p_currency text
 ) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp
 AS $$
-DECLARE v_payment public.payments%ROWTYPE; v_owner uuid; v_subscription_id uuid;
- v_renewal_date date := (CURRENT_DATE + interval '1 year')::date;
+DECLARE
+ v_payment public.payments%ROWTYPE;
+ v_owner uuid;
+ v_company_currency text;
+ v_subscription_id uuid;
+ v_renewal_date date := (CURRENT_DATE + interval '1 month')::date;
 BEGIN
  IF p_reference IS NULL OR p_company_id IS NULL OR p_user_id IS NULL OR
     p_plan IS NULL OR p_plan NOT IN ('seed','growth','enterprise') OR
     p_amount IS NULL OR p_amount<=0 OR p_currency IS DISTINCT FROM 'NGN' THEN
   RETURN jsonb_build_object('status','invalid_payload');
  END IF;
+
+ -- Same lock order as reservation avoids company/payment deadlocks.
+ SELECT founder_id,currency INTO v_owner,v_company_currency
+  FROM public.companies WHERE id=p_company_id FOR UPDATE;
+ IF NOT FOUND OR v_owner<>p_user_id OR v_company_currency IS DISTINCT FROM 'NGN' THEN
+  RETURN jsonb_build_object('status','payment_mismatch');
+ END IF;
+
  SELECT * INTO v_payment FROM public.payments WHERE reference=p_reference FOR UPDATE;
  IF NOT FOUND THEN RETURN jsonb_build_object('status','payment_not_found'); END IF;
  IF v_payment.company_id<>p_company_id OR v_payment.user_id<>p_user_id OR
@@ -59,11 +95,14 @@ BEGIN
   RETURN jsonb_build_object('status','payment_mismatch');
  END IF;
  IF v_payment.status='success' THEN RETURN jsonb_build_object('status','already_processed'); END IF;
- IF v_payment.status<>'pending' THEN RETURN jsonb_build_object('status','invalid_payment_state'); END IF;
- SELECT founder_id INTO v_owner FROM public.companies WHERE id=p_company_id FOR UPDATE;
- IF NOT FOUND OR v_owner<>p_user_id THEN RETURN jsonb_build_object('status','payment_mismatch'); END IF;
+ -- A verified provider success may recover a reservation marked failed after a timeout.
+ IF v_payment.status NOT IN ('pending','failed') THEN
+  RETURN jsonb_build_object('status','invalid_payment_state');
+ END IF;
+
  UPDATE public.payments SET status='success',updated_at=now() WHERE id=v_payment.id;
  UPDATE public.companies SET subscription_tier=p_plan WHERE id=p_company_id;
+
  SELECT id INTO v_subscription_id FROM public.subscriptions
   WHERE company_id=p_company_id ORDER BY created_at DESC LIMIT 1 FOR UPDATE;
  IF v_subscription_id IS NULL THEN
@@ -72,6 +111,7 @@ BEGIN
  ELSE
   UPDATE public.subscriptions SET plan=p_plan,status='active',renewal_date=v_renewal_date WHERE id=v_subscription_id;
  END IF;
+
  INSERT INTO public.audit_logs(company_id,action,actor,actor_id,details)
   VALUES(p_company_id,'payment.success','system',NULL,
    format('Plan: %s, Reference: %s, Amount: %s %s',p_plan,p_reference,p_amount,p_currency));
