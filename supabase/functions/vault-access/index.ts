@@ -55,11 +55,19 @@ Deno.serve(async (req: Request) => {
     if (!identityRes.ok || !Array.isArray(identities) || identities.length !== 1) return response({ error: "Unable to establish investor identity" }, 500);
     const identity = identities[0];
 
-    const acceptRes = await fetch(`${url}/rest/v1/investor_invitations?id=eq.${invite.id}`, {
-      method: "PATCH", headers: { ...headers, Prefer: "return=minimal" },
-      body: JSON.stringify({ status: "accepted", investor_identity_id: identity.id, accepted_at: invite.status === "accepted" ? undefined : new Date().toISOString() }),
+    const acceptRes = await fetch(`${url}/rest/v1/rpc/accept_investor_invitation`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        p_invitation_id: invite.id,
+        p_user_id: user.id,
+        p_email: email,
+      }),
     });
-    if (!acceptRes.ok) return response({ error: "Unable to accept invitation" }, 500);
+    const accepted = acceptRes.ok ? await acceptRes.json() : false;
+    if (!acceptRes.ok || accepted !== true) {
+      return response({ error: "This invitation is no longer active or does not match your verified email" }, 403);
+    }
 
     const permissionsUrl = new URL(`${url}/rest/v1/investor_document_permissions`);
     permissionsUrl.searchParams.set("select", "can_view,can_download,governance_documents!inner(id,document_name,category,status,file_url,updated_at)");
