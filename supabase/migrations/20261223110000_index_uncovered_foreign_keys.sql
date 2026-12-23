@@ -36,3 +36,18 @@ CREATE INDEX IF NOT EXISTS staff_members_user_id_idx
   ON public.staff_members (user_id);
 CREATE INDEX IF NOT EXISTS team_messages_sender_id_idx
   ON public.team_messages (sender_id);
+
+-- Additional foreign keys introduced by the security, investor, ledger and
+-- payment migrations above. Keep the final schema fully covered as well.
+CREATE INDEX IF NOT EXISTS investor_document_permissions_document_id_idx
+  ON public.investor_document_permissions (document_id);
+CREATE INDEX IF NOT EXISTS investor_invitations_invited_by_idx
+  ON public.investor_invitations (invited_by);
+CREATE INDEX IF NOT EXISTS investor_invitations_investor_identity_id_idx
+  ON public.investor_invitations (investor_identity_id);
+CREATE INDEX IF NOT EXISTS ledger_entries_correction_of_idx
+  ON public.ledger_entries (correction_of);
+CREATE INDEX IF NOT EXISTS ledger_entries_created_by_idx
+  ON public.ledger_entries (created_by);
+CREATE INDEX IF NOT EXISTS payments_user_id_idx
+  ON public.payments (user_id);
