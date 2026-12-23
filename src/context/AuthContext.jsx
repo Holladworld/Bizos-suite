@@ -25,14 +25,21 @@ export function AuthProvider({ children }) {
     return data
   }, [])
 
-  const fetchCompany = useCallback(async (companyId) => {
-    if (!companyId) return null
-    const { data } = await supabase
+  const fetchCompany = useCallback(async (userId) => {
+    if (!userId) return null
+    const { data: owned } = await supabase
       .from('companies')
       .select('*')
-      .eq('id', companyId)
+      .eq('founder_id', userId)
       .maybeSingle()
-    return data
+    if (owned) return owned
+    const { data: membership } = await supabase
+      .from('staff_members')
+      .select('companies(*)')
+      .eq('user_id', userId)
+      .limit(1)
+      .maybeSingle()
+    return membership?.companies || null
   }, [])
 
   const refreshProfile = useCallback(async () => {
@@ -44,10 +51,8 @@ export function AuthProvider({ children }) {
     setUser(user)
     const p = await fetchProfile(user.id)
     setProfile(p)
-    if (p?.company_id) {
-      const c = await fetchCompany(p.company_id)
-      setCompany(c)
-    }
+    const c = await fetchCompany(user.id)
+    setCompany(c)
   }, [fetchProfile, fetchCompany])
 
   useEffect(() => {
@@ -61,11 +66,9 @@ export function AuthProvider({ children }) {
         const p = await fetchProfile(session.user.id)
         if (!mounted) return
         setProfile(p)
-        if (p?.company_id) {
-          const c = await fetchCompany(p.company_id)
-          if (!mounted) return
-          setCompany(c)
-        }
+        const c = await fetchCompany(session.user.id)
+        if (!mounted) return
+        setCompany(c)
       }
       setIsLoading(false)
     }
