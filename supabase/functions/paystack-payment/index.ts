@@ -112,7 +112,7 @@ Deno.serve(async (req: Request) => {
 
     // 3. COMPANY VERIFICATION
     const companyRes = await fetch(
-      `${supabaseUrl}/rest/v1/companies?id=eq.${company_id}&select=owner_id,name,subscription_tier`,
+      `${supabaseUrl}/rest/v1/companies?id=eq.${company_id}&select=founder_id,company_name,subscription_tier`,
       {
         headers: {
           "Content-Type": "application/json",
@@ -137,7 +137,7 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    if (companies[0].owner_id !== user.id) {
+    if (companies[0].founder_id !== user.id) {
       return new Response(
         JSON.stringify({ error: "You do not own this company" }),
         { status: 403, headers: corsHeaders }
